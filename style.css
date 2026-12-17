@@ -1,6 +1,7 @@
 /* ============================================================================
    style.css
    iOS Safari 노치 안전 영역 & 삼성 인터넷 강제 다크모드 대응 스타일
+   (모바일 세로 스크롤 및 당겨서 새로고침 정상 동작 버전)
 ============================================================================ */
 
 :root {
@@ -33,12 +34,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* html, body에 overflow-y: auto나 height: 100%를 두지 않아야
+   모바일 브라우저의 기본 스크롤 및 당겨서 새로고침이 정상 작동합니다. */
 html {
   width: 100%;
-  max-width: 100%;
-  min-height: 100%;
-  overflow-x: clip;
-  overflow-y: auto;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -46,18 +45,14 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  max-width: 100%;
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--bg);
   color: var(--text-main);
   font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic',
     'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.45;
-  overflow-x: clip;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y pinch-zoom;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -130,9 +125,8 @@ textarea {
   padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 24px);
   padding-left: calc(14px + var(--safe-left));
   padding-right: calc(14px + var(--safe-right));
-  min-height: 100%;
   min-width: 0;
-  overflow: visible;
+  overflow-x: clip;
 }
 
 .card {
@@ -145,7 +139,7 @@ textarea {
   padding: 16px;
   margin-bottom: 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .card-title {
