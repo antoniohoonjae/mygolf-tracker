@@ -65,6 +65,7 @@ const state = {
   activeRoundId: null,
   selectedHoleNo: 1,
   editingShotId: null,
+  editingTeeId: null,
   shotDraftZone: null,
   shotDraftGridPos: null,
   draftLie: null,
@@ -91,6 +92,58 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function normalizeText(str) {
+  return String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function isClubNameMatched(existingClubName, inputClubName) {
+  const a = normalizeText(existingClubName);
+  const b = normalizeText(inputClubName);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 2 && b.length >= 2) {
+    return a.includes(b) || b.includes(a);
+  }
+  return false;
+}
+
+function findDuplicateCourseTee({
+  clubName,
+  courseName,
+  teeCode,
+  clubs,
+  courses,
+  tees,
+  excludeTeeId = null
+}) {
+  const normCourse = normalizeText(courseName);
+  const targetTeeCode = Number(teeCode);
+
+  for (const t of tees) {
+    if (excludeTeeId != null && Number(t.id) === Number(excludeTeeId)) continue;
+    if (Number(t.tee_code) !== targetTeeCode) continue;
+
+    const course = courses.find((c) => Number(c.id) === Number(t.course_id));
+    if (!course) continue;
+    if (normalizeText(course.name) !== normCourse) continue;
+
+    const club = clubs.find((cl) => Number(cl.id) === Number(course.club_id));
+    if (!club) continue;
+
+    if (isClubNameMatched(club.name, clubName)) {
+      return {
+        tee: t,
+        course,
+        club
+      };
+    }
+  }
+  return null;
 }
 
 function renderColoredShotLineHtml(shot) {
@@ -176,6 +229,7 @@ export async function initApp() {
 
 export async function switchTab(tabName) {
   state.currentTab = tabName;
+  state.editingTeeId = null;
   resetShotDraft();
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -1899,40 +1953,78 @@ async function renderRoundTab(container) {
   });
 }
 
-async function renderCoursesAndPlayersTab(container) {
-  const [clubs, courses, tees, players] = await Promise.all([
-    getAll('club_info'),
-    getAll('course_info'),
-    getAll('tee_info'),
-    getAll('player_info')
-  ]);
-
-  const me = players.find((p) => Number(p.id) === 1);
-  const companions = players.filter((p) => Number(p.id) !== 1);
-
-  const holeInputRows = Array.from({ length: 18 }, (_, i) => {
+function buildHoleInputRowsHtml(holesData = []) {
+  return Array.from({ length: 18 }, (_, i) => {
     const holeNo = i + 1;
+    const existingHole = holesData.find((h) => Number(h.hole_no) === holeNo);
+    const parVal = Number(existingHole?.par ?? 4);
+    const hcpVal = Number(existingHole?.handicap ?? holeNo);
+    const distVal = Number(existingHole?.distance ?? 350);
+
     return `
       <tr>
         <td style="text-align:center; font-weight:700; padding:6px 4px;">${holeNo}H</td>
         <td style="padding:4px;">
           <select name="par_${holeNo}" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; background:#fff;">
-            <option value="3">3</option>
-            <option value="4" selected>4</option>
-            <option value="5">5</option>
+            <option value="3" ${parVal === 3 ? 'selected' : ''}>3</option>
+            <option value="4" ${parVal === 4 ? 'selected' : ''}>4</option>
+            <option value="5" ${parVal === 5 ? 'selected' : ''}>5</option>
           </select>
         </td>
         <td style="padding:4px;">
-          <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${holeNo}" required
+          <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${hcpVal}" required
             style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
         <td style="padding:4px;">
-          <input type="number" name="dist_${holeNo}" min="50" max="700" value="350" required
+          <input type="number" name="dist_${holeNo}" min="50" max="700" value="${distVal}" required
             style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
       </tr>
     `;
   }).join('');
+}
+
+async function renderCoursesAndPlayersTab(container) {
+  const [clubs, courses, tees, holes, players, rounds] = await Promise.all([
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('hole_info'),
+    getAll('player_info'),
+    getAll('rounds')
+  ]);
+
+  const me = players.find((p) => Number(p.id) === 1);
+  const companions = players.filter((p) => Number(p.id) !== 1);
+
+  const editingTee =
+    state.editingTeeId != null
+      ? tees.find((t) => Number(t.id) === Number(state.editingTeeId)) || null
+      : null;
+
+  if (state.editingTeeId != null && !editingTee) {
+    state.editingTeeId = null;
+  }
+
+  const editingCourse = editingTee
+    ? courses.find((c) => Number(c.id) === Number(editingTee.course_id)) || null
+    : null;
+  const editingClub = editingCourse
+    ? clubs.find((cl) => Number(cl.id) === Number(editingCourse.club_id)) || null
+    : null;
+
+  const editingTeeHoles = editingTee
+    ? holes.filter((h) => Number(h.tee_id) === Number(editingTee.id)).sort((a, b) => a.hole_no - b.hole_no)
+    : [];
+  const fallbackCourseHoles =
+    editingTeeHoles.length === 0 && editingCourse
+      ? holes
+          .filter((h) => Number(h.course_id) === Number(editingCourse.id))
+          .sort((a, b) => a.hole_no - b.hole_no)
+      : [];
+  const activeEditingHoles = editingTeeHoles.length > 0 ? editingTeeHoles : fallbackCourseHoles;
+
+  const holeInputRows = buildHoleInputRowsHtml([]);
 
   container.innerHTML = `
     <div class="card">
@@ -1983,6 +2075,79 @@ async function renderCoursesAndPlayersTab(container) {
         }
       </div>
     </div>
+
+    ${
+      editingTee
+        ? `
+      <div class="card" id="edit-course-master-card" style="border-color:var(--primary-light);">
+        <h2 class="card-title">
+          <span>✏️ 등록 구장/코스/티박스 변경</span>
+          <button type="button" id="btn-cancel-edit-tee" class="btn btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px;">
+            취소
+          </button>
+        </h2>
+        <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
+              <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
+                style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">코스 이름</label>
+              <input type="text" name="course_name" value="${escapeHtml(editingCourse?.name || '')}" required
+                style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">티박스 색상</label>
+              <select name="tee_code" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${Object.entries(TEE_CODES)
+                  .map(
+                    ([k, v]) =>
+                      `<option value="${k}" ${Number(editingTee.tee_code) === Number(k) ? 'selected' : ''}>${v.label}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
+              <input type="number" step="0.1" name="course_rating" value="${editingTee.course_rating ?? 72.0}" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Slope Rating</label>
+              <input type="number" name="slope_rating" value="${editingTee.slope_rating ?? 125}" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+          </div>
+
+          <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; max-width:100%;">
+            <table style="width:100%; border-collapse:collapse; font-size:13px;">
+              <thead>
+                <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+                  <th style="padding:8px 4px; width:18%;">홀</th>
+                  <th style="padding:8px 4px; width:24%;">Par</th>
+                  <th style="padding:8px 4px; width:26%;">HCP (1~18)</th>
+                  <th style="padding:8px 4px; width:32%;">거리 (m)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${buildHoleInputRowsHtml(activeEditingHoles)}
+              </tbody>
+            </table>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            💾 구장 및 18홀 수정 내용 저장
+          </button>
+        </form>
+      </div>
+    `
+        : ''
+    }
 
     <div class="card">
       <h2 class="card-title"><span>⛳ 새 골프장 & 18홀 마스터 등록</span></h2>
@@ -2056,12 +2221,26 @@ async function renderCoursesAndPlayersTab(container) {
                 const course = courses.find((c) => Number(c.id) === Number(t.course_id));
                 const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
                 return `
-                  <div style="padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:14px;">
-                    <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
-                    <div style="color:var(--text-sub); font-size:13px;">
-                      티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
+                  <div style="padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:14px; min-width:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                      <div style="min-width:0;">
+                        <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
+                        <div style="color:var(--text-sub); font-size:13px;">
+                          티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
                   t.course_rating
                 } / SR ${t.slope_rating}
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:6px; flex-shrink:0;">
+                        <button type="button" class="btn btn-outline btn-edit-tee" data-id="${t.id}"
+                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--primary);">
+                          변경
+                        </button>
+                        <button type="button" class="btn btn-outline btn-del-tee" data-id="${t.id}"
+                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--danger);">
+                          삭제
+                        </button>
+                      </div>
                     </div>
                   </div>
                 `;
@@ -2111,6 +2290,30 @@ async function renderCoursesAndPlayersTab(container) {
     e.preventDefault();
     const fd = new FormData(e.target);
 
+    const clubName = String(fd.get('club_name') || '').trim();
+    const courseName = String(fd.get('course_name') || '').trim();
+    const teeCode = Number(fd.get('tee_code'));
+
+    const dup = findDuplicateCourseTee({
+      clubName,
+      courseName,
+      teeCode,
+      clubs,
+      courses,
+      tees
+    });
+
+    if (dup) {
+      const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
+      const ok = confirm(
+        `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 새로 저장하시겠습니까?`
+      );
+      if (!ok) {
+        showToast('⚠️ 같은 구장·코스·티박스가 이미 있어 저장을 취소했습니다.', 3000);
+        return;
+      }
+    }
+
     let totalPar = 0;
     const holesPayload = [];
     for (let i = 1; i <= 18; i++) {
@@ -2125,7 +2328,7 @@ async function renderCoursesAndPlayersTab(container) {
     }
 
     const clubId = await addRecord('club_info', {
-      name: String(fd.get('club_name') || '').trim(),
+      name: clubName,
       address: '',
       tel: '',
       email: ''
@@ -2133,14 +2336,14 @@ async function renderCoursesAndPlayersTab(container) {
 
     const courseId = await addRecord('course_info', {
       club_id: clubId,
-      name: String(fd.get('course_name') || '').trim(),
+      name: courseName,
       hole_count: 18,
       par: totalPar
     });
 
     const teeId = await addRecord('tee_info', {
       course_id: courseId,
-      tee_code: Number(fd.get('tee_code')),
+      tee_code: teeCode,
       course_rating: Number(fd.get('course_rating')),
       slope_rating: Number(fd.get('slope_rating'))
     });
@@ -2148,12 +2351,170 @@ async function renderCoursesAndPlayersTab(container) {
     for (const h of holesPayload) {
       await addRecord('hole_info', {
         tee_id: teeId,
+        course_id: courseId,
         ...h
       });
     }
 
-    showToast(`${String(fd.get('club_name') || '').trim()} (Par ${totalPar}) 18홀 등록 완료!`);
+    showToast(`${clubName} (Par ${totalPar}) 18홀 등록 완료!`);
     await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-edit-tee').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.editingTeeId = Number(btn.dataset.id);
+      await renderCurrentTab();
+      document.getElementById('edit-course-master-card')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    });
+  });
+
+  document.getElementById('btn-cancel-edit-tee')?.addEventListener('click', async () => {
+    state.editingTeeId = null;
+    await renderCurrentTab();
+  });
+
+  document.getElementById('edit-course-master-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingTee) return;
+
+    const fd = new FormData(e.target);
+    const clubName = String(fd.get('club_name') || '').trim();
+    const courseName = String(fd.get('course_name') || '').trim();
+    const teeCode = Number(fd.get('tee_code'));
+
+    const dup = findDuplicateCourseTee({
+      clubName,
+      courseName,
+      teeCode,
+      clubs,
+      courses,
+      tees,
+      excludeTeeId: editingTee.id
+    });
+
+    if (dup) {
+      const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
+      const ok = confirm(
+        `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 변경 내용을 저장하시겠습니까?`
+      );
+      if (!ok) {
+        showToast('⚠️ 중복 구장·코스·티박스가 있어 변경을 취소했습니다.', 3000);
+        return;
+      }
+    }
+
+    let totalPar = 0;
+    const holesPayload = [];
+    for (let i = 1; i <= 18; i++) {
+      const parVal = Number(fd.get(`par_${i}`));
+      totalPar += parVal;
+      holesPayload.push({
+        hole_no: i,
+        par: parVal,
+        handicap: Number(fd.get(`hcp_${i}`)),
+        distance: Number(fd.get(`dist_${i}`))
+      });
+    }
+
+    if (editingClub) {
+      await putRecord('club_info', {
+        ...editingClub,
+        name: clubName
+      });
+    }
+
+    if (editingCourse) {
+      await putRecord('course_info', {
+        ...editingCourse,
+        name: courseName,
+        hole_count: 18,
+        par: totalPar
+      });
+    }
+
+    await putRecord('tee_info', {
+      ...editingTee,
+      tee_code: teeCode,
+      course_rating: Number(fd.get('course_rating')),
+      slope_rating: Number(fd.get('slope_rating'))
+    });
+
+    const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
+    for (const h of targetHoles) {
+      await deleteRecord('hole_info', h.id);
+    }
+
+    for (const h of holesPayload) {
+      await addRecord('hole_info', {
+        tee_id: editingTee.id,
+        course_id: editingCourse ? editingCourse.id : editingTee.course_id,
+        ...h
+      });
+    }
+
+    state.editingTeeId = null;
+    showToast(`${clubName} - ${courseName} 정보가 수정되었습니다.`);
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-del-tee').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const teeId = Number(btn.dataset.id);
+      const targetTee = tees.find((t) => Number(t.id) === teeId);
+      if (!targetTee) return;
+
+      const targetCourse = courses.find((c) => Number(c.id) === Number(targetTee.course_id));
+      const targetClub = targetCourse
+        ? clubs.find((cl) => Number(cl.id) === Number(targetCourse.club_id))
+        : null;
+
+      const usedRoundCount = rounds.filter((r) => Number(r.tee_id) === teeId).length;
+      const warnExtra =
+        usedRoundCount > 0
+          ? `\n※ 이 티박스로 기록된 라운딩 ${usedRoundCount}건이 있습니다.`
+          : '';
+
+      const ok = confirm(
+        `"${targetClub?.name || '구장'} - ${targetCourse?.name || '코스'} (${
+          TEE_CODES[targetTee.tee_code]?.label || targetTee.tee_code
+        })" 등록 정보를 삭제하시겠습니까?${warnExtra}`
+      );
+      if (!ok) return;
+
+      const targetHoles = holes.filter((h) => Number(h.tee_id) === teeId);
+      for (const h of targetHoles) {
+        await deleteRecord('hole_info', h.id);
+      }
+      await deleteRecord('tee_info', teeId);
+
+      const remainingTeesInCourse = tees.filter(
+        (t) => Number(t.id) !== teeId && Number(t.course_id) === Number(targetTee.course_id)
+      );
+      if (targetCourse && remainingTeesInCourse.length === 0) {
+        const courseHoles = holes.filter((h) => Number(h.course_id) === Number(targetCourse.id));
+        for (const ch of courseHoles) {
+          await deleteRecord('hole_info', ch.id);
+        }
+        await deleteRecord('course_info', targetCourse.id);
+
+        const remainingCoursesInClub = courses.filter(
+          (c) => Number(c.id) !== Number(targetCourse.id) && Number(c.club_id) === Number(targetCourse.club_id)
+        );
+        if (targetClub && remainingCoursesInClub.length === 0) {
+          await deleteRecord('club_info', targetClub.id);
+        }
+      }
+
+      if (state.editingTeeId === teeId) {
+        state.editingTeeId = null;
+      }
+
+      showToast('등록된 골프장 정보가 삭제되었습니다.');
+      await renderCurrentTab();
+    });
   });
 }
 
