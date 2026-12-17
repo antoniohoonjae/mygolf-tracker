@@ -274,23 +274,23 @@ async function renderHomeTab(container) {
         </button>
       `
           : `
-        <form id="new-round-form" style="display: grid; gap: 12px;">
-          <div>
+        <form id="new-round-form" style="display: grid; gap: 12px; min-width: 0;">
+          <div style="min-width: 0;">
             <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">구장 / 티박스 선택</label>
-            <select name="tee_id" required style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <select name="tee_id" required style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
               ${teeOptions.map((o) => `<option value="${o.id}">${escapeHtml(o.label)}</option>`).join('')}
             </select>
           </div>
 
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-            <div>
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px;">
+            <div style="min-width:0;">
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">라운딩 날짜</label>
               <input type="date" name="round_date" value="${getTodayISO()}" required
-                style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+                style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
             </div>
-            <div>
+            <div style="min-width:0;">
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">게임 방식</label>
-              <select name="game_mode" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <select name="game_mode" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 ${Object.entries(GAME_MODES)
                   .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
                   .join('')}
@@ -298,17 +298,17 @@ async function renderHomeTab(container) {
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
-            <div>
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px;">
+            <div style="min-width:0;">
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디캡 (${escapeHtml(
                 formatPlayerName(me)
               )})</label>
               <input type="number" step="0.1" name="my_handi" value="${me.handicap ?? 18}" required
-                style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+                style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
             </div>
-            <div>
+            <div style="min-width:0;">
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">날씨</label>
-              <select name="weather" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <select name="weather" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 ${Object.entries(WEATHER_CODES)
                   .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
                   .join('')}
@@ -316,30 +316,30 @@ async function renderHomeTab(container) {
             </div>
           </div>
 
-          <div style="border-top:1px solid var(--border); padding-top:10px;">
+          <div style="border-top:1px solid var(--border); padding-top:10px; min-width:0;">
             <div style="font-size:13px; font-weight:700; margin-bottom:8px; color:var(--text-sub);">
               동반자 선택 (좌충우돌 시 3명 모두 선택)
             </div>
             ${[1, 2, 3]
               .map(
                 (idx) => `
-              <div style="display:grid; grid-template-columns: 2fr 1fr; gap:8px; margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:8px;">
                 <select name="comp${idx}_id" class="comp-select" data-idx="${idx}"
-                  style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                   <option value="">동반자${idx} 없음</option>
                   ${companionSelectOptions}
                 </select>
                 <input type="number" step="0.1" name="comp${idx}_handi" id="comp${idx}_handi" placeholder="핸디"
-                  style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px;" />
               </div>
             `
               )
               .join('')}
           </div>
 
-          <div>
+          <div style="min-width:0;">
             <input type="text" name="memo" placeholder="라운딩 메모 (선택)"
-              style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
           </div>
 
           <button type="submit" class="btn btn-primary btn-block">
@@ -366,8 +366,8 @@ async function renderHomeTab(container) {
                   : `<span style="background:#e8f5ee; color:#0f5132; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700;">완료됨</span>`;
 
                 return `
-                  <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; min-width:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
                       <strong style="font-size:15px;">${escapeHtml(r.round_date)} · ${escapeHtml(
                   club ? club.name : '구장'
                 )}</strong>
@@ -513,9 +513,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
   const allShots = await getAll('shots');
   const cardIdSet = new Set(holeCards.map((h) => Number(h.id)));
-  const roundShots = allShots.filter(
-    (s) => Number(s.round_id) === Number(round.id) || cardIdSet.has(Number(s.hole_card_id))
-  );
+  const roundShots = allShots.filter((s) => cardIdSet.has(Number(s.hole_card_id)));
 
   const playerScoreSummary = [
     {
@@ -549,19 +547,19 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   container.innerHTML = `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-        <div>
+        <div style="min-width:0;">
           <span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;">완료된 스코어카드</span>
           <h2 style="margin:6px 0 2px 0; font-size:17px;">${escapeHtml(round.round_date)} · ${escapeHtml(club?.name || '구장')}</h2>
           <div style="font-size:12px; color:var(--text-sub);">${escapeHtml(course?.name || '')} · ${escapeHtml(
     GAME_MODES[round.game_mode] || ''
   )}</div>
         </div>
-        <button type="button" id="btn-reopen-round" class="btn btn-outline" style="min-height:36px; padding:6px 10px; font-size:12px;">
+        <button type="button" id="btn-reopen-round" class="btn btn-outline" style="min-height:36px; padding:6px 10px; font-size:12px; flex-shrink:0;">
           진행 중으로 전환
         </button>
       </div>
 
-      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; text-align:center; background:var(--bg); padding:10px; border-radius:10px;">
+      <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; background:var(--bg); padding:10px; border-radius:10px;">
         <div>
           <div style="font-size:11px; color:var(--text-sub);">총 타수</div>
           <strong style="font-size:16px; color:var(--primary);">${stats.totalScore} (${
@@ -659,7 +657,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
               .sort((a, b) => a.shot_no - b.shot_no);
 
             return `
-              <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff;">
+              <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; min-width:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                   <strong style="font-size:13px; color:var(--primary);">
                     ${hc.hole_no}H (Par ${hc.par}) · 내 점수 ${hc.my_score ?? '-'}타
@@ -911,7 +909,7 @@ async function renderRoundTab(container) {
     }
     return `
       <button type="button" class="hole-pill-btn" data-hole="${h.hole_no}"
-        style="width:100%; height:38px; border-radius:8px; border:1.5px solid ${border}; background:${bg}; color:${color}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:2px; font-size:12px; font-weight:800;">
+        style="width:100%; min-width:0; height:38px; border-radius:8px; border:1.5px solid ${border}; background:${bg}; color:${color}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:2px; font-size:12px; font-weight:800;">
         ${h.hole_no}H
       </button>
     `;
@@ -922,7 +920,7 @@ async function renderRoundTab(container) {
 
   container.innerHTML = `
     <div class="card" style="padding:12px 14px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <span style="font-size:13px; font-weight:700; color:var(--text-sub);">
           ${escapeHtml(round.round_date)} · ${stats.playedHoles}/${holeCards.length}홀 · v${escapeHtml(APP_VERSION)}
         </span>
@@ -931,12 +929,12 @@ async function renderRoundTab(container) {
             Number(round.status) === 1 ? '#fef3c7' : '#e5e7eb'
           }; color:${
             Number(round.status) === 1 ? '#b45309' : '#374151'
-          }; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer;">
+          }; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; flex-shrink:0;">
           ${Number(round.status) === 1 ? '진행 중 (완료 처리)' : '완료됨 (재개)'}
         </button>
       </div>
 
-      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; text-align:center; background:var(--bg); padding:8px; border-radius:10px;">
+      <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; background:var(--bg); padding:8px; border-radius:10px;">
         <div>
           <div style="font-size:11px; color:var(--text-sub);">스코어</div>
           <strong style="font-size:16px;">${stats.totalScore} (${
@@ -959,12 +957,12 @@ async function renderRoundTab(container) {
     </div>
 
     <div class="card" style="padding:8px; margin-bottom:10px;">
-      <div style="display:grid; grid-template-columns: repeat(9, 1fr); gap:4px; margin-bottom:${backNineHoles.length > 0 ? '4px' : '0'};">
+      <div style="display:grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap:4px; margin-bottom:${backNineHoles.length > 0 ? '4px' : '0'};">
         ${frontNineHoles.map(renderHolePill).join('')}
       </div>
       ${
         backNineHoles.length > 0
-          ? `<div style="display:grid; grid-template-columns: repeat(9, 1fr); gap:4px;">
+          ? `<div style="display:grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap:4px;">
               ${backNineHoles.map(renderHolePill).join('')}
             </div>`
           : ''
@@ -972,11 +970,11 @@ async function renderRoundTab(container) {
     </div>
 
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
         <button type="button" class="btn btn-outline" id="btn-prev-hole" style="min-height:40px; padding:6px 12px;">
           ◀ 이전
         </button>
-        <div style="text-align:center;">
+        <div style="text-align:center; min-width:0;">
           <div style="font-size:20px; font-weight:800; color:var(--primary);">
             Hole ${currentCard.hole_no} · Par ${currentCard.par}
           </div>
@@ -1004,10 +1002,10 @@ async function renderRoundTab(container) {
                 : `<span style="color:var(--text-sub); font-size:12px;">(+${diff})</span>`;
 
             return `
-              <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 10px; border:1.5px solid ${
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1.5px solid ${
                 p.isPartner ? 'var(--primary)' : 'var(--border)'
-              }; background:${p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px;">
-                <div>
+              }; background:${p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
+                <div style="min-width:0;">
                   <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                     <span style="font-size:14px; font-weight:700;">${escapeHtml(p.name)}</span>
                     ${
@@ -1023,7 +1021,7 @@ async function renderRoundTab(container) {
                         : ''
                     }
                   </div>
-                  <div style="display:flex; align-items:center; gap:6px;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
                       style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
                         p.handi > 0 ? '#f59e0b' : 'var(--border)'
@@ -1036,12 +1034,12 @@ async function renderRoundTab(container) {
                   </div>
                 </div>
 
-                <div style="display:flex; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                   <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="-1"
-                    style="width:42px; height:42px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
-                  <span style="min-width:30px; text-align:center; font-size:20px; font-weight:800;">${displayScore}</span>
+                    style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
+                  <span style="min-width:26px; text-align:center; font-size:19px; font-weight:800;">${displayScore}</span>
                   <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="1"
-                    style="width:42px; height:42px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-size:20px; font-weight:700; cursor:pointer;">+</button>
+                    style="width:40px; height:40px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-size:20px; font-weight:700; cursor:pointer;">+</button>
                 </div>
               </div>
             `;
@@ -1049,35 +1047,35 @@ async function renderRoundTab(container) {
           .join('')}
       </div>
 
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
-        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between;">
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
           <span style="font-size:13px; font-weight:700;">퍼팅</span>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <div style="display:flex; align-items:center; gap:4px;">
             <button type="button" class="btn-putt-step" data-delta="-1"
-              style="width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
-            <strong style="min-width:20px; text-align:center; font-size:17px;">${
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
+            <strong style="min-width:18px; text-align:center; font-size:16px;">${
               currentCard.putts ?? '-'
             }</strong>
             <button type="button" class="btn-putt-step" data-delta="1"
-              style="width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
           </div>
         </div>
 
-        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between;">
+        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
           <span style="font-size:13px; font-weight:700;">벌타</span>
-          <div style="display:flex; align-items:center; gap:6px;">
+          <div style="display:flex; align-items:center; gap:4px;">
             <button type="button" class="btn-pen-step" data-delta="-1"
-              style="width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
-            <strong style="min-width:20px; text-align:center; font-size:17px; color:${
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
+            <strong style="min-width:18px; text-align:center; font-size:16px; color:${
               currentCard.penalty_strokes > 0 ? TROUBLE_TEXT_COLOR : 'inherit'
             };">${currentCard.penalty_strokes || 0}</strong>
             <button type="button" class="btn-pen-step" data-delta="1"
-              style="width:34px; height:34px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
           </div>
         </div>
 
         <button type="button" id="btn-toggle-fir" ${Number(currentCard.par) < 4 ? 'disabled' : ''}
-          style="min-height:42px; border-radius:10px; border:1.5px solid ${
+          style="width:100%; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid ${
             Number(currentCard.fir) === 1 ? 'var(--primary)' : 'var(--border)'
           }; background:${
             Number(currentCard.fir) === 1
@@ -1100,7 +1098,7 @@ async function renderRoundTab(container) {
         </button>
 
         <button type="button" id="btn-toggle-gir"
-          style="min-height:42px; border-radius:10px; border:1.5px solid ${
+          style="width:100%; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid ${
             Number(currentCard.gir) === 1 ? 'var(--primary)' : 'var(--border)'
           }; background:${
             Number(currentCard.gir) === 1
@@ -1133,12 +1131,12 @@ async function renderRoundTab(container) {
           )}</span>
         </h2>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:10px;">
-          <div>
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+          <div style="min-width:0;">
             <label style="display:block; font-size:11px; font-weight:600; color:var(--text-sub); margin-bottom:3px;">
               현재 홀 내 파트너
             </label>
-            <select id="select-hole-partner" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+            <select id="select-hole-partner" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
               <option value="1" ${activePartnerIdx === 1 ? 'selected' : ''}>1: ${escapeHtml(
             playerNames.comp1
           )}</option>
@@ -1150,7 +1148,7 @@ async function renderRoundTab(container) {
           )}</option>
             </select>
           </div>
-          <div>
+          <div style="min-width:0;">
             <label style="display:block; font-size:11px; font-weight:600; color:var(--text-sub); margin-bottom:3px;">
               수동 보정 (내 점수)
             </label>
@@ -1223,7 +1221,7 @@ async function renderRoundTab(container) {
         ${
           holeShots.length > 0
             ? `<button type="button" id="btn-sync-shots-to-card"
-                style="border:none; background:var(--primary-soft); color:var(--primary); font-size:12px; font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer;">
+                style="border:none; background:var(--primary-soft); color:var(--primary); font-size:12px; font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">
                 타수·FIR·GIR 자동반영
               </button>`
             : ''
@@ -1252,8 +1250,8 @@ async function renderRoundTab(container) {
                 : 'transparent';
 
               return `
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:${rowBg}; border:1px solid ${rowBorder}; padding:8px 10px; border-radius:8px; font-size:12px;">
-                  <div style="flex:1; white-space:nowrap; overflow-x:auto;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:${rowBg}; border:1px solid ${rowBorder}; padding:8px 10px; border-radius:8px; font-size:12px; min-width:0;">
+                  <div style="flex:1; min-width:0; white-space:nowrap; overflow-x:auto;">
                     ${renderColoredShotLineHtml(s)}
                   </div>
                   <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
@@ -1293,22 +1291,22 @@ async function renderRoundTab(container) {
             : ''
         }
 
-        <form id="add-shot-form" style="display:grid; gap:10px; border-top:1px solid var(--border); padding-top:12px;">
-          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-            <div>
+        <form id="add-shot-form" style="display:grid; gap:10px; border-top:1px solid var(--border); padding-top:12px; min-width:0;">
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">
                 #${editingShot ? editingShot.shot_no : holeShots.length + 1}샷 사용 클럽 <span style="color:var(--danger);">*필수</span>
               </label>
-              <select name="club" id="shot-club-select" style="width:100%; padding:9px; border:1.5px solid var(--primary-light); border-radius:8px; background:#fff;">
+              <select name="club" id="shot-club-select" style="width:100%; min-width:0; padding:9px; border:1.5px solid var(--primary-light); border-radius:8px; background:#fff;">
                 <option value="" ${!editingShot ? 'selected' : ''}>선택 안 함 (필수선택)</option>
                 ${clubSelectHtml}
               </select>
             </div>
-            <div>
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
                 현재 라이 (Lie) ${prevShot ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>' : ''}
               </label>
-              <select name="lie" id="shot-lie-select" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <select name="lie" id="shot-lie-select" style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(LIE_CODES)
                   .map(([k, v]) => {
@@ -1320,10 +1318,10 @@ async function renderRoundTab(container) {
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px;">
-            <div>
+          <div style="display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap:8px;">
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">에이밍 방향</label>
-              <select name="aiming" style="width:100%; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+              <select name="aiming" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(AIMING_CODES)
                   .map(([k, v]) => {
@@ -1333,20 +1331,20 @@ async function renderRoundTab(container) {
                   .join('')}
               </select>
             </div>
-            <div>
+            <div style="min-width:0;">
               <label id="shot-distance-label" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
                 ${isPutterSelected ? '거리(발걸음)' : '비거리(m)'}
               </label>
               <input type="number" name="distance" id="shot-distance-input" value="${editingShot?.distance ?? ''}"
                 placeholder="${isPutterSelected ? '걸음수' : '선택'}"
-                style="width:100%; padding:8px 6px; border:1px solid var(--border); border-radius:8px; font-size:12px;" />
+                style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; font-size:12px;" />
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px;">
-            <div>
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px;">
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">컨택 (Contact)</label>
-              <select name="contact" style="width:100%; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+              <select name="contact" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(CONTACT_CODES)
                   .map(([k, v]) => {
@@ -1356,9 +1354,9 @@ async function renderRoundTab(container) {
                   .join('')}
               </select>
             </div>
-            <div>
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">공방향 (출발)</label>
-              <select name="target_dir" style="width:100%; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+              <select name="target_dir" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(DIRECTION_CODES)
                   .map(([k, v]) => {
@@ -1368,9 +1366,9 @@ async function renderRoundTab(container) {
                   .join('')}
               </select>
             </div>
-            <div>
+            <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">구질 (휘어짐)</label>
-              <select name="curve" style="width:100%; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+              <select name="curve" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(CURVE_CODES)
                   .map(([k, v]) => {
@@ -1383,14 +1381,14 @@ async function renderRoundTab(container) {
             </div>
           </div>
 
-          <div style="background:var(--bg); padding:10px; border-radius:10px;">
-            <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:8px; align-items:end; margin-bottom:8px;">
+          <div style="background:var(--bg); padding:10px; border-radius:10px; min-width:0;">
+            <div style="display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap:8px; align-items:end; margin-bottom:8px;">
               <div style="font-size:12px; font-weight:700;">
                 1) 일반 구역 낙하 위치 (선택)
               </div>
-              <div>
+              <div style="min-width:0;">
                 <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:var(--text-sub);">벌타 (선택)</label>
-                <select name="penalty" style="width:100%; padding:6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+                <select name="penalty" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                   ${Object.entries(PENALTY_CODES)
                     .map(([k, v]) => {
                       const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
@@ -1430,13 +1428,13 @@ async function renderRoundTab(container) {
               2) 그린 및 그린 주변 30m 이내 위치 (GS 벙커·GS 러프는 그린 주변 30m 내 위치)
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:4px; margin-bottom:8px;">
+            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:4px; margin-bottom:8px;">
               ${Object.entries(RESULT_SPOT_ZONES)
                 .map(([zCode, zLabel]) => {
                   const isZoneActive = state.shotDraftZone != null && Number(state.shotDraftZone) === Number(zCode);
                   return `
                     <button type="button" class="btn-zone-tab" data-zone="${zCode}"
-                      style="padding:6px 2px; border-radius:6px; border:1.5px solid ${
+                      style="width:100%; min-width:0; padding:6px 2px; border-radius:6px; border:1.5px solid ${
                         isZoneActive ? 'var(--primary)' : 'var(--border)'
                       }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
                     isZoneActive ? '#fff' : 'var(--text-main)'
@@ -1448,14 +1446,14 @@ async function renderRoundTab(container) {
                 .join('')}
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:5px; max-width:280px; margin:0 auto 8px auto;">
+            <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:5px; max-width:280px; margin:0 auto 8px auto;">
               ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
                 .map((pos) => {
                   const isActive = state.shotDraftGridPos != null && Number(state.shotDraftGridPos) === pos;
                   const posName = GRID_3X3_LABELS[pos].split(' ')[0];
                   return `
                     <button type="button" class="btn-grid-cell" data-pos="${pos}"
-                      style="height:42px; border-radius:8px; border:1.5px solid ${
+                      style="width:100%; min-width:0; height:42px; border-radius:8px; border:1.5px solid ${
                         isActive ? 'var(--primary)' : 'var(--border)'
                       }; background:${isActive ? 'var(--primary-soft)' : '#fff'}; color:${
                         isActive ? 'var(--primary)' : 'var(--text-main)'
@@ -1918,7 +1916,7 @@ async function renderCoursesAndPlayersTab(container) {
       <tr>
         <td style="text-align:center; font-weight:700; padding:6px 4px;">${holeNo}H</td>
         <td style="padding:4px;">
-          <select name="par_${holeNo}" style="width:100%; padding:6px; border:1px solid var(--border); border-radius:6px; background:#fff;">
+          <select name="par_${holeNo}" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; background:#fff;">
             <option value="3">3</option>
             <option value="4" selected>4</option>
             <option value="5">5</option>
@@ -1926,11 +1924,11 @@ async function renderCoursesAndPlayersTab(container) {
         </td>
         <td style="padding:4px;">
           <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${holeNo}" required
-            style="width:100%; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
+            style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
         <td style="padding:4px;">
           <input type="number" name="dist_${holeNo}" min="50" max="700" value="350" required
-            style="width:100%; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
+            style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
       </tr>
     `;
@@ -1939,14 +1937,14 @@ async function renderCoursesAndPlayersTab(container) {
   container.innerHTML = `
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
-      <form id="my-profile-form" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">
+      <form id="my-profile-form" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; min-width:0;">
         <input type="text" name="second_name" value="${escapeHtml(me?.second_name || '이')}" placeholder="성" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <input type="text" name="first_name" value="${escapeHtml(me?.first_name || '훈제')}" placeholder="이름" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="0.1" name="handicap" value="${me?.handicap ?? 18.0}" placeholder="핸디" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
-        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; min-height:42px;">
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:42px;">
           내 정보 저장
         </button>
       </form>
@@ -1954,14 +1952,14 @@ async function renderCoursesAndPlayersTab(container) {
 
     <div class="card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
-      <form id="add-player-form" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin-bottom:12px;">
+      <form id="add-player-form" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:12px; min-width:0;">
         <input type="text" name="second_name" placeholder="성 (예: 김)" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <input type="text" name="first_name" placeholder="이름 (예: 철수)" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="0.1" name="handicap" placeholder="핸디캡" value="18.0" required
-          style="padding:9px; border:1px solid var(--border); border-radius:8px;" />
-        <button type="submit" class="btn btn-primary" style="grid-column: span 3; min-height:42px;">
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        <button type="submit" class="btn btn-primary" style="grid-column: span 3; width:100%; min-width:0; min-height:42px;">
           + 동반자 추가
         </button>
       </form>
@@ -1973,7 +1971,7 @@ async function renderCoursesAndPlayersTab(container) {
             : companions
                 .map(
                   (p) => `
-                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--border); padding:6px 10px; border-radius:999px; font-size:13px;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--border); padding:6px 10px; border-radius:999px; font-size:13px; max-width:100%;">
                   <strong>${escapeHtml(formatPlayerName(p))}</strong>
                   <span style="color:var(--text-sub);">HC ${p.handicap}</span>
                   <button type="button" class="btn-del-player" data-id="${p.id}"
@@ -1988,24 +1986,24 @@ async function renderCoursesAndPlayersTab(container) {
 
     <div class="card">
       <h2 class="card-title"><span>⛳ 새 골프장 & 18홀 마스터 등록</span></h2>
-      <form id="add-course-master-form" style="display:grid; gap:10px;">
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-          <div>
+      <form id="add-course-master-form" style="display:grid; gap:10px; min-width:0;">
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+          <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
             <input type="text" name="club_name" placeholder="예: Golf National" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           </div>
-          <div>
+          <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">코스 이름</label>
             <input type="text" name="course_name" placeholder="예: Albatros" value="Main Course" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px;">
-          <div>
+        <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
+          <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">티박스 색상</label>
-            <select name="tee_code" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <select name="tee_code" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
               ${Object.entries(TEE_CODES)
                 .map(
                   ([k, v]) =>
@@ -2014,19 +2012,19 @@ async function renderCoursesAndPlayersTab(container) {
                 .join('')}
             </select>
           </div>
-          <div>
+          <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
             <input type="number" step="0.1" name="course_rating" value="72.0" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
-          <div>
+          <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Slope Rating</label>
             <input type="number" name="slope_rating" value="125" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
 
-        <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">
+        <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; max-width:100%;">
           <table style="width:100%; border-collapse:collapse; font-size:13px;">
             <thead>
               <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
@@ -2078,20 +2076,21 @@ async function renderCoursesAndPlayersTab(container) {
     const fd = new FormData(e.target);
     await putRecord('player_info', {
       id: 1,
-      second_name: fd.get('second_name'),
-      first_name: fd.get('first_name'),
+      second_name: String(fd.get('second_name') || '').trim(),
+      first_name: String(fd.get('first_name') || '').trim(),
       handicap: Number(fd.get('handicap')),
       default_tee: me?.default_tee || 3
     });
     showToast('내 프로필 정보가 저장되었습니다.');
+    await renderCurrentTab();
   });
 
   document.getElementById('add-player-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
     await addRecord('player_info', {
-      second_name: fd.get('second_name'),
-      first_name: fd.get('first_name'),
+      second_name: String(fd.get('second_name') || '').trim(),
+      first_name: String(fd.get('first_name') || '').trim(),
       handicap: Number(fd.get('handicap')),
       default_tee: 3
     });
@@ -2126,7 +2125,7 @@ async function renderCoursesAndPlayersTab(container) {
     }
 
     const clubId = await addRecord('club_info', {
-      name: fd.get('club_name'),
+      name: String(fd.get('club_name') || '').trim(),
       address: '',
       tel: '',
       email: ''
@@ -2134,7 +2133,7 @@ async function renderCoursesAndPlayersTab(container) {
 
     const courseId = await addRecord('course_info', {
       club_id: clubId,
-      name: fd.get('course_name'),
+      name: String(fd.get('course_name') || '').trim(),
       hole_count: 18,
       par: totalPar
     });
@@ -2153,7 +2152,7 @@ async function renderCoursesAndPlayersTab(container) {
       });
     }
 
-    showToast(`${fd.get('club_name')} (Par ${totalPar}) 18홀 등록 완료!`);
+    showToast(`${String(fd.get('club_name') || '').trim()} (Par ${totalPar}) 18홀 등록 완료!`);
     await renderCurrentTab();
   });
 }
@@ -2212,7 +2211,7 @@ async function renderStatsTab(container) {
   container.innerHTML = `
     <div class="card">
       <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
-      <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; text-align:center;">
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
         <div style="background:var(--bg); padding:12px; border-radius:10px;">
           <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
           <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
@@ -2331,7 +2330,7 @@ async function renderStatsTab(container) {
     <div class="card">
       <h2 class="card-title">
         <span>🎒 내 골프백 구성 편집</span>
-        <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px;">
+        <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
           보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
         </span>
       </h2>
@@ -2344,19 +2343,19 @@ async function renderStatsTab(container) {
           .map((item) => {
             const codeInfo = CLUB_CODES[item.club_code];
             return `
-              <div style="display:grid; grid-template-columns: 32px 54px 1fr 68px 32px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
+              <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 64px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
                 Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
-              };">
+              }; min-width:0;">
                 <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
               Number(item.is_active) === 1 ? 'checked' : ''
             } style="width:18px; height:18px;" />
                 <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
                 <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
               item.brand_model || ''
-            )}" placeholder="모델명" style="width:100%; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
+            )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
                 <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
               item.carry_distance ?? 0
-            }" placeholder="m" style="width:100%; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
+            }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
                 <button type="button" class="btn-del-bag" data-id="${item.id}"
                   style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
               </div>
@@ -2369,17 +2368,17 @@ async function renderStatsTab(container) {
         💾 골프백 변경사항 저장
       </button>
 
-      <form id="add-bag-club-form" style="display:grid; grid-template-columns: 1fr 1.3fr 0.8fr; gap:6px; border-top:1px solid var(--border); padding-top:10px;">
-        <select name="club_code" style="padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+      <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+        <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
           ${Object.entries(CLUB_CODES)
             .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
             .join('')}
         </select>
         <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
-          style="padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
         <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
-          style="padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; min-height:40px;">
+          style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
           + 내 골프백에 클럽 추가
         </button>
       </form>
@@ -2422,7 +2421,7 @@ async function renderStatsTab(container) {
     const fd = new FormData(e.target);
     await addRecord('my_bag', {
       club_code: Number(fd.get('club_code')),
-      brand_model: fd.get('brand_model'),
+      brand_model: String(fd.get('brand_model') || '').trim(),
       carry_distance: Number(fd.get('carry_distance') || 0),
       is_active: 1
     });
@@ -2453,14 +2452,14 @@ async function renderDriveSyncTab(container) {
         <span>☁️ Google Drive 동기화 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span>
         <span style="font-size:12px;padding:3px 10px;border-radius:999px;font-weight:700;background:${
           isLoggedIn ? 'var(--primary-soft)' : '#fef3c7'
-        };color:${isLoggedIn ? 'var(--primary)' : '#b45309'};">
+        };color:${isLoggedIn ? 'var(--primary)' : '#b45309'}; flex-shrink:0;">
           ${isLoggedIn ? '연결됨' : '미로그인'}
         </span>
       </h2>
       <p style="font-size:14px; color:var(--text-sub); margin-top:0;">
         하루 첫 시작 시 1회 불러오고, 라운딩 종료 시 라운딩 임시 파일을 <code>MyGolfTracker_Backup/golf_db_backup.json</code>에 병합한 뒤 임시 파일을 삭제합니다.
       </p>
-      <div style="background:var(--bg); padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px;">
+      <div style="background:var(--bg); padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px; word-break:break-all;">
         <strong>버전:</strong> v${escapeHtml(APP_VERSION)} · <strong>마지막 동기화:</strong> ${escapeHtml(lastSyncStr)}<br/>
         <span style="font-size:12px; color:var(--text-sub);">승인 원본: <code>${escapeHtml(AUTHORIZED_JS_ORIGIN)}</code></span>
       </div>
