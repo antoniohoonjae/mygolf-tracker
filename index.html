@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+
+  <meta name="color-scheme" content="light only" />
+  <meta name="theme-color" content="#0F5132" />
+
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MyGolf" />
+
+  <title>MyGolf Tracker</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <h1 class="app-title" id="header-title">⛳ MyGolf Tracker</h1>
+      <span class="header-badge" id="network-status">오프라인 준비됨</span>
+    </div>
+  </header>
+
+  <main class="app-main" id="app-content">
+    <div class="card">
+      <h2 class="card-title">데이터베이스 초기화 중...</h2>
+      <p style="color: var(--text-sub); margin: 0;">잠시만 기다려 주세요.</p>
+    </div>
+  </main>
+
+  <div class="toast" id="app-toast"></div>
+
+  <nav class="bottom-nav" aria-label="주요 메뉴">
+    <div class="nav-inner">
+      <button type="button" class="nav-btn active" data-tab="home">
+        <span class="nav-icon">🏠</span>
+        <span>홈</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="round">
+        <span class="nav-icon">🏌️</span>
+        <span>스코어카드</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="courses">
+        <span class="nav-icon">⛳</span>
+        <span>구장/동반자</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="stats">
+        <span class="nav-icon">📊</span>
+        <span>통계</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="sync">
+        <span class="nav-icon">☁️</span>
+        <span>드라이브</span>
+      </button>
+    </div>
+  </nav>
+
+  <script type="module">
+    import { openDB, seedInitialData } from './db.js';
+    import { initApp } from './app.js';
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('./sw.js')
+          .catch((err) => console.warn('[SW] 등록 실패:', err));
+      });
+    }
+
+    function updateNetworkBadge() {
+      const badge = document.getElementById('network-status');
+      if (!badge) return;
+      if (navigator.onLine) {
+        badge.textContent = '온라인';
+        badge.style.background = 'rgba(255, 255, 255, 0.22)';
+      } else {
+        badge.textContent = '오프라인 모드';
+        badge.style.background = 'rgba(245, 158, 11, 0.85)';
+      }
+    }
+    window.addEventListener('online', updateNetworkBadge);
+    window.addEventListener('offline', updateNetworkBadge);
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      updateNetworkBadge();
+      try {
+        await openDB();
+        await seedInitialData();
+        await initApp();
+      } catch (err) {
+        console.error('앱 초기화 오류:', err);
+        document.getElementById('app-content').innerHTML = `
+          <div class="card">
+            <h2 class="card-title" style="color: var(--danger);">초기화 오류</h2>
+            <p>${err.message}</p>
+          </div>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>
