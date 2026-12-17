@@ -66,6 +66,7 @@ const state = {
   selectedHoleNo: 1,
   editingShotId: null,
   editingTeeId: null,
+  editingPlayerId: null,
   shotDraftZone: null,
   shotDraftGridPos: null,
   draftLie: null,
@@ -230,6 +231,7 @@ export async function initApp() {
 export async function switchTab(tabName) {
   state.currentTab = tabName;
   state.editingTeeId = null;
+  state.editingPlayerId = null;
   resetShotDraft();
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -567,7 +569,13 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
   const allShots = await getAll('shots');
   const cardIdSet = new Set(holeCards.map((h) => Number(h.id)));
-  const roundShots = allShots.filter((s) => cardIdSet.has(Number(s.hole_card_id)));
+  const uniqueShotsById = new Map();
+  for (const s of allShots) {
+    if (cardIdSet.has(Number(s.hole_card_id)) && !uniqueShotsById.has(Number(s.id))) {
+      uniqueShotsById.set(Number(s.id), s);
+    }
+  }
+  const roundShots = Array.from(uniqueShotsById.values());
 
   const playerScoreSummary = [
     {
@@ -829,6 +837,8 @@ async function renderRoundTab(container) {
     resetShotDraft();
   }
 
+  const isFirstNewShot = !editingShot && holeShots.length === 0;
+
   const prevShot = editingShot
     ? holeShots.find((s) => Number(s.shot_no) === Number(editingShot.shot_no) - 1) || null
     : holeShots.length > 0
@@ -844,6 +854,8 @@ async function renderRoundTab(container) {
   if (state.draftLie == null) {
     if (editingShot && editingShot.lie != null && editingShot.lie !== '') {
       state.draftLie = Number(editingShot.lie);
+    } else if (isFirstNewShot) {
+      state.draftLie = 1;
     } else if (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '') {
       state.draftLie = spotToLieCode(prevShot.result_spot);
     }
@@ -971,6 +983,12 @@ async function renderRoundTab(container) {
 
   const frontNineHoles = holeCards.filter((h) => h.hole_no >= 1 && h.hole_no <= 9);
   const backNineHoles = holeCards.filter((h) => h.hole_no >= 10 && h.hole_no <= 18);
+
+  const lieHintHtml = isFirstNewShot
+    ? '<span style="font-size:11px; color:var(--primary);">(첫 샷 자동 티박스)</span>'
+    : prevShot
+    ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>'
+    : '';
 
   container.innerHTML = `
     <div class="card" style="padding:12px 14px;">
@@ -1358,7 +1376,7 @@ async function renderRoundTab(container) {
             </div>
             <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
-                현재 라이 (Lie) ${prevShot ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>' : ''}
+                현재 라이 (Lie) ${lieHintHtml}
               </label>
               <select name="lie" id="shot-lie-select" style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
@@ -1875,7 +1893,9 @@ async function renderRoundTab(container) {
     const spotVal = spotRaw ? Number(spotRaw) : null;
 
     const payload = {
+      round_id: Number(round.id),
       hole_card_id: currentCard.id,
+      hole_no: Number(currentCard.hole_no),
       shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
       club: Number(clubVal),
       lie: lieVal ? Number(lieVal) : null,
@@ -1997,6 +2017,15 @@ async function renderCoursesAndPlayersTab(container) {
   const me = players.find((p) => Number(p.id) === 1);
   const companions = players.filter((p) => Number(p.id) !== 1);
 
+  const editingPlayer =
+    state.editingPlayerId != null
+      ? companions.find((p) => Number(p.id) === Number(state.editingPlayerId)) || null
+      : null;
+
+  if (state.editingPlayerId != null && !editingPlayer) {
+    state.editingPlayerId = null;
+  }
+
   const editingTee =
     state.editingTeeId != null
       ? tees.find((t) => Number(t.id) === Number(state.editingTeeId)) || null
@@ -2042,19 +2071,40 @@ async function renderCoursesAndPlayersTab(container) {
       </form>
     </div>
 
-    <div class="card">
+    <div class="card" id="companion-manager-card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
-      <form id="add-player-form" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:12px; min-width:0;">
-        <input type="text" name="second_name" placeholder="성 (예: 김)" required
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="text" name="first_name" placeholder="이름 (예: 철수)" required
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+      <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
+        <input type="text" name="player_name" placeholder="동반자 이름 (예: 김철수)" required
+          style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="0.1" name="handicap" placeholder="핸디캡" value="18.0" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-        <button type="submit" class="btn btn-primary" style="grid-column: span 3; width:100%; min-width:0; min-height:42px;">
+        <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:42px;">
           + 동반자 추가
         </button>
       </form>
+
+      ${
+        editingPlayer
+          ? `
+        <form id="edit-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; padding:10px; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; margin-bottom:12px; min-width:0;">
+          <div style="grid-column: span 2; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#92400e;">
+            <span>✏️ 동반자 정보 수정 (${escapeHtml(formatPlayerName(editingPlayer))})</span>
+            <button type="button" id="btn-cancel-edit-player"
+              style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+              취소
+            </button>
+          </div>
+          <input type="text" name="player_name" value="${escapeHtml(formatPlayerName(editingPlayer))}" placeholder="이름" required
+            style="width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+          <input type="number" step="0.1" name="handicap" value="${editingPlayer.handicap ?? 18.0}" placeholder="핸디캡" required
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+          <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:38px;">
+            💾 동반자 수정 저장
+          </button>
+        </form>
+      `
+          : ''
+      }
 
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         ${
@@ -2063,11 +2113,17 @@ async function renderCoursesAndPlayersTab(container) {
             : companions
                 .map(
                   (p) => `
-                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid var(--border); padding:6px 10px; border-radius:999px; font-size:13px; max-width:100%;">
+                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid ${
+                  editingPlayer && Number(editingPlayer.id) === Number(p.id)
+                    ? '#f59e0b'
+                    : 'var(--border)'
+                }; padding:6px 10px; border-radius:999px; font-size:13px; max-width:100%;">
                   <strong>${escapeHtml(formatPlayerName(p))}</strong>
                   <span style="color:var(--text-sub);">HC ${p.handicap}</span>
+                  <button type="button" class="btn-edit-player" data-id="${p.id}"
+                    style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:11px; padding:2px 7px; border-radius:999px; cursor:pointer;">수정</button>
                   <button type="button" class="btn-del-player" data-id="${p.id}"
-                    style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0 4px;">×</button>
+                    style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0 2px;">×</button>
                 </div>
               `
                 )
@@ -2267,9 +2323,12 @@ async function renderCoursesAndPlayersTab(container) {
   document.getElementById('add-player-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
+
     await addRecord('player_info', {
-      second_name: String(fd.get('second_name') || '').trim(),
-      first_name: String(fd.get('first_name') || '').trim(),
+      second_name: '',
+      first_name: fullName,
       handicap: Number(fd.get('handicap')),
       default_tee: 3
     });
@@ -2277,10 +2336,46 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
+  container.querySelectorAll('.btn-edit-player').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.editingPlayerId = Number(btn.dataset.id);
+      await renderCurrentTab();
+      document.getElementById('edit-player-form')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    });
+  });
+
+  document.getElementById('btn-cancel-edit-player')?.addEventListener('click', async () => {
+    state.editingPlayerId = null;
+    await renderCurrentTab();
+  });
+
+  document.getElementById('edit-player-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingPlayer) return;
+    const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
+
+    await putRecord('player_info', {
+      ...editingPlayer,
+      second_name: '',
+      first_name: fullName,
+      handicap: Number(fd.get('handicap'))
+    });
+    state.editingPlayerId = null;
+    showToast('동반자 정보가 수정되었습니다.');
+    await renderCurrentTab();
+  });
+
   container.querySelectorAll('.btn-del-player').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!confirm('이 동반자를 목록에서 삭제하시겠습니까?')) return;
-      await deleteRecord('player_info', Number(btn.dataset.id));
+      const targetId = Number(btn.dataset.id);
+      await deleteRecord('player_info', targetId);
+      if (state.editingPlayerId === targetId) state.editingPlayerId = null;
       showToast('동반자가 삭제되었습니다.');
       await renderCurrentTab();
     });
@@ -2526,8 +2621,22 @@ async function renderStatsTab(container) {
     getAll('my_bag')
   ]);
 
+  const sortedRecentRounds = [...rounds]
+    .sort((a, b) => {
+      const dateCmp = String(b.round_date || '').localeCompare(String(a.round_date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return Number(b.id) - Number(a.id);
+    })
+    .slice(0, 10);
+
+  const recentRoundIds = new Set(sortedRecentRounds.map((r) => Number(r.id)));
+  const recentCardIds = new Set(
+    allCards.filter((hc) => recentRoundIds.has(Number(hc.round_id))).map((hc) => Number(hc.id))
+  );
+  const recent10Shots = allShots.filter((s) => recentCardIds.has(Number(s.hole_card_id)));
+
   const overall = calculateRoundStats(allCards);
-  const shotStats = analyzeShotTendencies(allShots);
+  const shotStats = analyzeShotTendencies(allShots, recent10Shots);
 
   const avg18Score =
     overall.playedHoles > 0
@@ -2628,8 +2737,25 @@ async function renderStatsTab(container) {
     </div>
 
     <div class="card">
-      <h2 class="card-title"><span>💥 컨택 품질 분포</span></h2>
-      ${renderFreqList(shotStats.topContacts, '기록된 컨택 데이터가 없습니다.')}
+      <h2 class="card-title">
+        <span>💥 컨택 품질 분포</span>
+        <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R (${shotStats.totalRecent10Shots}샷)</span>
+      </h2>
+      <div style="display:grid; gap:6px;">
+        ${shotStats.keyContactMetrics
+          .map(
+            (m) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
+            <span style="font-weight:700;">${escapeHtml(m.label)}</span>
+            <span style="text-align:right; font-weight:700; color:var(--primary);">
+              전체 ${m.allPct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.allCount}샷)</span>
+              · 최근10R ${m.recent10Pct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.recent10Count}샷)</span>
+            </span>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
     </div>
 
     <div class="card">

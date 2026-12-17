@@ -124,9 +124,6 @@ export function deleteIndexedDBDatabase() {
   });
 }
 
-/**
- * 1) MyGolfTrackerDB (IndexedDB)만 삭제 후 기본 마스터 데이터 재초기화
- */
 export async function resetIndexedDBOnly() {
   await deleteIndexedDBDatabase();
   await initDB();
@@ -134,17 +131,11 @@ export async function resetIndexedDBOnly() {
   return { ok: true, mode: 'indexeddb_only' };
 }
 
-/**
- * 2) localStorage만 초기화 (드라이브 연결 메타 삭제 시 드라이브 연결 상태도 함께 해제됨)
- */
 export function resetLocalStorageOnly() {
   localStorage.clear();
   return { ok: true, mode: 'localstorage_only' };
 }
 
-/**
- * 3) 전체 초기화 (MyGolfTrackerDB + localStorage 모두 삭제 후 initDB() 및 seedInitialData()로 복구)
- */
 export async function resetAllLocalData() {
   await deleteIndexedDBDatabase();
   localStorage.clear();
@@ -382,6 +373,7 @@ export async function buildRoundPacket(roundId) {
     .filter((s) => Number(s.round_id) === Number(round.id) || hcIdSet.has(Number(s.hole_card_id)))
     .map((s) => ({
       ...s,
+      round_id: Number(round.id),
       _round_uid: round.round_uid,
       updated_at: s.updated_at || round.updated_at
     }));
@@ -568,6 +560,7 @@ export async function mergePayloadIntoLocalDB(payload) {
   const existingCards = await getAll('hole_cards');
   const cardKeyToLocal = new Map();
   const oldCardIdToKey = new Map();
+  const localCardIdToObj = new Map(existingCards.map((hc) => [Number(hc.id), hc]));
 
   for (const hc of existingCards) {
     const parentRound = existingRounds.find((r) => Number(r.id) === Number(hc.round_id));
@@ -598,24 +591,31 @@ export async function mergePayloadIntoLocalDB(payload) {
       const winner = pickNewerRecord(existing, copy, false);
       await putRecord('hole_cards', winner);
       cardKeyToLocal.set(cKey, winner);
+      localCardIdToObj.set(Number(existing.id), winner);
     } else {
       delete copy.id;
       const newId = await putRecord('hole_cards', copy);
-      cardKeyToLocal.set(cKey, { ...copy, id: newId });
+      const createdObj = { ...copy, id: newId };
+      cardKeyToLocal.set(cKey, createdObj);
+      localCardIdToObj.set(Number(newId), createdObj);
     }
   }
 
   const existingShots = await getAll('shots');
   const shotKeyToLocal = new Map();
   for (const s of existingShots) {
-    const parentRound = existingRounds.find((r) => Number(r.id) === Number(s.round_id));
-    const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${s.round_id}`;
-    const sKey = `${rUid}__h${s.hole_no ?? ''}__s${s.shot_no ?? s.id}`;
+    const linkedCard = localCardIdToObj.get(Number(s.hole_card_id));
+    const effectiveRoundId = s.round_id ?? linkedCard?.round_id;
+    const parentRound = existingRounds.find((r) => Number(r.id) === Number(effectiveRoundId));
+    const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${effectiveRoundId}`;
+    const holePart = s.hole_no ?? linkedCard?.hole_no ?? '';
+    const sKey = `${rUid}__h${holePart}__s${s.shot_no ?? s.id}`;
     shotKeyToLocal.set(sKey, s);
   }
 
   for (const incShot of incTables.shots || []) {
     const cKey = oldCardIdToKey.get(Number(incShot.hole_card_id));
+    const matchedCard = cKey ? cardKeyToLocal.get(cKey) : null;
     const rUid =
       incShot._round_uid ||
       oldRoundIdToUid.get(Number(incShot.round_id)) ||
@@ -624,8 +624,8 @@ export async function mergePayloadIntoLocalDB(payload) {
     const targetRoundId = uidToNewRoundId.get(rUid);
     if (!targetRoundId) continue;
 
-    const matchedCard = cKey ? cardKeyToLocal.get(cKey) : null;
-    const sKey = `${rUid}__h${incShot.hole_no ?? matchedCard?.hole_no ?? ''}__s${incShot.shot_no ?? incShot.id}`;
+    const holePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
+    const sKey = `${rUid}__h${holePart}__s${incShot.shot_no ?? incShot.id}`;
 
     const copy = {
       ...incShot,
@@ -642,9 +642,11 @@ export async function mergePayloadIntoLocalDB(payload) {
     if (existing) {
       const winner = pickNewerRecord(existing, copy, false);
       await putRecord('shots', winner);
+      shotKeyToLocal.set(sKey, winner);
     } else {
       delete copy.id;
-      await putRecord('shots', copy);
+      const newShotId = await putRecord('shots', copy);
+      shotKeyToLocal.set(sKey, { ...copy, id: newShotId });
     }
   }
 

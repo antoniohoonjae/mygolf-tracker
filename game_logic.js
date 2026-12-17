@@ -340,7 +340,41 @@ export function getShotFormattedParts(shot) {
   };
 }
 
-export function analyzeShotTendencies(shots) {
+/**
+ * 뒷땅(3), 탑핑(4), 하이볼/스카이(8), 생크(7)의
+ * 전체 샷 대비 % 및 최근 10 라운딩 기준 % 계산
+ */
+export function calculateKeyContactMetrics(allShots, recent10Shots) {
+  const totalAllShots = Array.isArray(allShots) ? allShots.length : 0;
+  const totalRecent10Shots = Array.isArray(recent10Shots) ? recent10Shots.length : 0;
+
+  const targets = [
+    { code: 3, label: '뒷땅' },
+    { code: 4, label: '탑핑' },
+    { code: 8, label: '하이볼 (스카이/뽕샷)' },
+    { code: 7, label: '생크' }
+  ];
+
+  return targets.map((t) => {
+    const allCount = (allShots || []).filter((s) => Number(s.contact) === t.code).length;
+    const recent10Count = (recent10Shots || []).filter((s) => Number(s.contact) === t.code).length;
+
+    const allPct = totalAllShots > 0 ? Math.round((allCount / totalAllShots) * 1000) / 10 : 0;
+    const recent10Pct =
+      totalRecent10Shots > 0 ? Math.round((recent10Count / totalRecent10Shots) * 1000) / 10 : 0;
+
+    return {
+      code: t.code,
+      label: t.label,
+      allCount,
+      allPct,
+      recent10Count,
+      recent10Pct
+    };
+  });
+}
+
+export function analyzeShotTendencies(shots, recent10Shots = []) {
   const clubMap = {};
   const aimingMap = {};
   const contactMap = {};
@@ -412,8 +446,12 @@ export function analyzeShotTendencies(shots) {
     .map(([k, count]) => ({ code: Number(k), label: CURVE_CODES[k], count }))
     .sort((a, b) => b.count - a.count);
 
+  const keyContactMetrics = calculateKeyContactMetrics(shots, recent10Shots);
+
   return {
     totalShotsRecorded: shots.length,
+    totalRecent10Shots: recent10Shots.length,
+    keyContactMetrics,
     clubList,
     topAimings,
     topContacts,
