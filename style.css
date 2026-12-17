@@ -33,7 +33,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html,
+html {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -46,8 +54,10 @@ body {
     'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.45;
-  overscroll-behavior-y: contain;
-  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -120,9 +130,9 @@ textarea {
   padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 24px);
   padding-left: calc(14px + var(--safe-left));
   padding-right: calc(14px + var(--safe-right));
-  min-height: 100vh;
+  min-height: 100%;
   min-width: 0;
-  overflow-x: hidden;
+  overflow: visible;
 }
 
 .card {
