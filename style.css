@@ -154,6 +154,14 @@ textarea {
   min-width: 0;
 }
 
+.shot-line-wrap {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  overflow-x: visible;
+}
+
 /* 가로 입력 행(성/이름, 레이팅 등)이 카드 밖으로 밀리지 않도록 보호 */
 .form-row,
 .input-row,

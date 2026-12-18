@@ -6,13 +6,17 @@
 
 import {
   CLUB_CODES,
-  LIE_CODES,
+  SHORT_LIE_CODES,
+  SHORT_AIMING_CODES,
+  SHORT_CONTACT_CODES,
+  SHORT_DIRECTION_CODES,
+  SHORT_CURVE_CODES,
+  SHORT_PENALTY_CODES,
   AIMING_CODES,
   CONTACT_CODES,
   DIRECTION_CODES,
   CURVE_CODES,
-  PENALTY_CODES,
-  getResultSpotLabel
+  getShortResultSpotLabel
 } from './codes.js';
 
 export function calculateRoundStats(holeCards) {
@@ -254,63 +258,51 @@ export function deriveHoleMetricsFromShots(par, shots) {
   };
 }
 
-function formatCurveLabel(curveCode) {
-  if (!curveCode || !CURVE_CODES[curveCode]) return '-';
-  const full = CURVE_CODES[curveCode];
-  const koPart = full.split('(')[0].trim();
-  return koPart || '-';
-}
-
 export function formatShotSingleLine(shot) {
-  const dash = '-';
-  const club = shot?.club && CLUB_CODES[shot.club] ? CLUB_CODES[shot.club].short : dash;
-  const aiming =
-    shot?.aiming && AIMING_CODES[shot.aiming] ? AIMING_CODES[shot.aiming].split(' ')[0] : dash;
-  const lie = shot?.lie && LIE_CODES[shot.lie] ? LIE_CODES[shot.lie].split(' ')[0] : dash;
-  const contact =
-    shot?.contact && CONTACT_CODES[shot.contact] ? CONTACT_CODES[shot.contact].split(' ')[0] : dash;
-  const dir =
-    shot?.target_dir && DIRECTION_CODES[shot.target_dir]
-      ? DIRECTION_CODES[shot.target_dir].split(' ')[0]
-      : dash;
-  const curveCode = shot?.curve || shot?.miss_shape;
-  const curve = formatCurveLabel(curveCode);
-  const spotLabel = getResultSpotLabel(shot?.result_spot);
-  const spot = spotLabel && spotLabel !== '선택 안 함' ? spotLabel : dash;
-  const penNum = Number(shot?.penalty || 0);
-  const penalty =
-    penNum > 0 ? PENALTY_CODES[penNum]?.split(' ')[0] || `+${penNum}벌타` : dash;
-
-  return `${club} | ${aiming} | ${lie} | ${contact} | ${dir} | ${curve} | ${spot} | ${penalty}`;
+  const p = getShotFormattedParts(shot);
+  return `${p.club} | ${p.lie} | ${p.aiming} | ${p.remainDist} | ${p.contact} | ${p.dir} | ${p.curve} | ${p.spot} | ${p.penalty}`;
 }
 
 export function getShotFormattedParts(shot) {
   const dash = '-';
-  const club = shot?.club && CLUB_CODES[shot.club] ? CLUB_CODES[shot.club].short : dash;
+  const clubCode = shot?.club ? Number(shot.club) : null;
+  const club = clubCode && CLUB_CODES[clubCode] ? CLUB_CODES[clubCode].short : dash;
+
+  const lieCode = shot?.lie ? Number(shot.lie) : null;
+  const lie = lieCode && SHORT_LIE_CODES[lieCode] ? SHORT_LIE_CODES[lieCode] : dash;
+  const isTroubleLie = lieCode === 8;
+
+  const aimingCode = shot?.aiming ? Number(shot.aiming) : null;
   const aiming =
-    shot?.aiming && AIMING_CODES[shot.aiming] ? AIMING_CODES[shot.aiming].split(' ')[0] : dash;
-  const lie = shot?.lie && LIE_CODES[shot.lie] ? LIE_CODES[shot.lie].split(' ')[0] : dash;
+    aimingCode && SHORT_AIMING_CODES[aimingCode] ? SHORT_AIMING_CODES[aimingCode] : dash;
+
+  const rawRemain =
+    shot?.remain_distance !== null && shot?.remain_distance !== undefined && shot?.remain_distance !== ''
+      ? shot.remain_distance
+      : shot?.distance;
+  const remainDist =
+    rawRemain !== null && rawRemain !== undefined && rawRemain !== '' && Number(rawRemain) > 0
+      ? String(Number(rawRemain))
+      : dash;
 
   const contactCode = shot?.contact ? Number(shot.contact) : null;
   const contact =
-    contactCode && CONTACT_CODES[contactCode] ? CONTACT_CODES[contactCode].split(' ')[0] : dash;
+    contactCode && SHORT_CONTACT_CODES[contactCode] ? SHORT_CONTACT_CODES[contactCode] : dash;
   const isTroubleContact = contactCode != null && [3, 4, 7, 8].includes(contactCode);
 
-  const dir =
-    shot?.target_dir && DIRECTION_CODES[shot.target_dir]
-      ? DIRECTION_CODES[shot.target_dir].split(' ')[0]
-      : dash;
+  const dirCode = shot?.target_dir ? Number(shot.target_dir) : null;
+  const dir = dirCode && SHORT_DIRECTION_CODES[dirCode] ? SHORT_DIRECTION_CODES[dirCode] : dash;
 
   const curveCodeRaw = shot?.curve || shot?.miss_shape;
   const curveCode = curveCodeRaw ? Number(curveCodeRaw) : null;
-  const curve = formatCurveLabel(curveCode);
+  const curve = curveCode && SHORT_CURVE_CODES[curveCode] ? SHORT_CURVE_CODES[curveCode] : dash;
   const isTroubleCurve = curveCode != null && [4, 7].includes(curveCode);
 
   const spotRaw =
     shot?.result_spot !== null && shot?.result_spot !== undefined && shot?.result_spot !== ''
       ? Number(shot.result_spot)
       : null;
-  const spotLabel = getResultSpotLabel(spotRaw);
+  const spotLabel = getShortResultSpotLabel(spotRaw);
   const spot = spotLabel && spotLabel !== '선택 안 함' ? spotLabel : dash;
   const isTroubleSpot =
     spotRaw != null &&
@@ -319,15 +311,16 @@ export function getShotFormattedParts(shot) {
       (spotRaw >= 90 && spotRaw <= 98));
 
   const penNum = Number(shot?.penalty || 0);
-  const penalty =
-    penNum > 0 ? PENALTY_CODES[penNum]?.split(' ')[0] || `+${penNum}벌타` : dash;
+  const penalty = penNum > 0 ? SHORT_PENALTY_CODES[penNum] || String(penNum) : dash;
   const isTroublePenalty = penNum > 0;
 
   return {
     shotNo: shot?.shot_no ?? '',
     club,
-    aiming,
     lie,
+    isTroubleLie,
+    aiming,
+    remainDist,
     contact,
     isTroubleContact,
     dir,
@@ -395,8 +388,9 @@ export function analyzeShotTendencies(shots, recent10Shots = []) {
         };
       }
       clubMap[cCode].count += 1;
-      if (s.distance && Number(s.distance) > 0) {
-        clubMap[cCode].distSum += Number(s.distance);
+      const distVal = s.remain_distance ?? s.distance;
+      if (distVal && Number(distVal) > 0) {
+        clubMap[cCode].distSum += Number(distVal);
         clubMap[cCode].distCount += 1;
       }
     }

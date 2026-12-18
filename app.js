@@ -74,6 +74,7 @@ const state = {
 };
 
 const TROUBLE_TEXT_COLOR = '#8b3a2b';
+const SHOT_FORMAT_GUIDE = '클럽 | 라이 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
 
 export function showToast(message, duration = 2400) {
   const toastEl = document.getElementById('app-toast');
@@ -154,14 +155,16 @@ function renderColoredShotLineHtml(shot) {
       ? `<span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">${escapeHtml(text)}</span>`
       : escapeHtml(text);
 
-  return `<strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${escapeHtml(
-    p.aiming
-  )} | ${escapeHtml(p.lie)} | ${red(p.contact, p.isTroubleContact)} | ${escapeHtml(
-    p.dir
-  )} | ${red(p.curve, p.isTroubleCurve)} | ${red(p.spot, p.isTroubleSpot)} | ${red(
-    p.penalty,
-    p.isTroublePenalty
-  )}`;
+  return `<strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
+    p.lie,
+    p.isTroubleLie
+  )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
+    p.contact,
+    p.isTroubleContact
+  )} | ${escapeHtml(p.dir)} | ${red(p.curve, p.isTroubleCurve)} | ${red(
+    p.spot,
+    p.isTroubleSpot
+  )} | ${red(p.penalty, p.isTroublePenalty)}`;
 }
 
 function getTodayISO() {
@@ -709,7 +712,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     <div class="card">
       <h2 class="card-title"><span>🎯 전 홀 샷 기록 (탭하여 수정)</span></h2>
       <div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">
-        형식: 클럽 | 에이밍 | 라이 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타 · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+        형식: ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
       </div>
       <div style="display:grid; gap:10px;">
         ${holeCards
@@ -731,13 +734,13 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
                 </div>
                 ${
                   hShots.length === 0
-                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | -</div>`
+                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
                     : `<div style="display:grid; gap:4px;">
                         ${hShots
                           .map(
                             (s) => `
-                              <div class="report-shot-line" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
-                                style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer; white-space:nowrap; overflow-x:auto;">
+                              <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
+                                style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
                                 ${renderColoredShotLineHtml(s)}
                               </div>
                             `
@@ -899,6 +902,7 @@ async function renderRoundTab(container) {
 
   const selectedClubCode = editingShot ? Number(editingShot.club) : null;
   const isPutterSelected = selectedClubCode === 90;
+  const editingRemainVal = editingShot?.remain_distance ?? editingShot?.distance ?? '';
 
   const clubSelectHtml =
     activeClubs.length > 0
@@ -1304,7 +1308,7 @@ async function renderRoundTab(container) {
         holeShots.length > 0
           ? `
         <div style="font-size:11px; color:var(--text-sub); margin-bottom:6px;">
-          클럽 | 에이밍 | 라이 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타 · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+          ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
         </div>
         <div style="display:grid; gap:6px; margin-bottom:${showShotForm ? '14px' : '8px'};">
           ${holeShots
@@ -1323,7 +1327,7 @@ async function renderRoundTab(container) {
 
               return `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:${rowBg}; border:1px solid ${rowBorder}; padding:8px 10px; border-radius:8px; font-size:12px; min-width:0;">
-                  <div style="flex:1; min-width:0; white-space:nowrap; overflow-x:auto;">
+                  <div class="shot-line-wrap" style="flex:1; min-width:0;">
                     ${renderColoredShotLineHtml(s)}
                   </div>
                   <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
@@ -1405,10 +1409,10 @@ async function renderRoundTab(container) {
             </div>
             <div style="min-width:0;">
               <label id="shot-distance-label" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
-                ${isPutterSelected ? '거리(발걸음)' : '비거리(m)'}
+                ${isPutterSelected ? '남은거리(걸음)' : '남은거리(m)'}
               </label>
-              <input type="number" name="distance" id="shot-distance-input" value="${editingShot?.distance ?? ''}"
-                placeholder="${isPutterSelected ? '걸음수' : '선택'}"
+              <input type="number" name="remain_distance" id="shot-distance-input" value="${escapeHtml(editingRemainVal)}"
+                placeholder="${isPutterSelected ? '걸음수' : '남은 m'}"
                 style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; font-size:12px;" />
             </div>
           </div>
@@ -1721,8 +1725,8 @@ async function renderRoundTab(container) {
     const isPt = Number(e.target.value) === 90;
     const distLabel = document.getElementById('shot-distance-label');
     const distInput = document.getElementById('shot-distance-input');
-    if (distLabel) distLabel.textContent = isPt ? '거리(발걸음)' : '비거리(m)';
-    if (distInput) distInput.placeholder = isPt ? '걸음수' : '선택';
+    if (distLabel) distLabel.textContent = isPt ? '남은거리(걸음)' : '남은거리(m)';
+    if (distInput) distInput.placeholder = isPt ? '걸음수' : '남은 m';
   });
 
   document.getElementById('shot-lie-select')?.addEventListener('change', async (e) => {
@@ -1891,6 +1895,7 @@ async function renderRoundTab(container) {
     const dirVal = fd.get('target_dir');
     const curveVal = fd.get('curve');
     const spotVal = spotRaw ? Number(spotRaw) : null;
+    const remainVal = fd.get('remain_distance') ? Number(fd.get('remain_distance')) : null;
 
     const payload = {
       round_id: Number(round.id),
@@ -1900,7 +1905,8 @@ async function renderRoundTab(container) {
       club: Number(clubVal),
       lie: lieVal ? Number(lieVal) : null,
       aiming: aimingVal ? Number(aimingVal) : null,
-      distance: fd.get('distance') ? Number(fd.get('distance')) : null,
+      remain_distance: remainVal,
+      distance: remainVal,
       contact: contactVal ? Number(contactVal) : null,
       target_dir: dirVal ? Number(dirVal) : null,
       curve: curveVal ? Number(curveVal) : null,
@@ -2769,7 +2775,7 @@ async function renderStatsTab(container) {
     </div>
 
     <div class="card">
-      <h2 class="card-title"><span>🏌️ 클럽별 사용 통계 & 평균 비거리</span></h2>
+      <h2 class="card-title"><span>🏌️ 클럽별 사용 통계 & 평균 남은거리</span></h2>
       ${
         shotStats.clubList.length === 0
           ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">클럽을 선택해 샷을 기록하면 통계가 표시됩니다.</p>`
