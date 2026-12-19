@@ -498,12 +498,7 @@ async function renderHomeTab(container) {
         memo: fd.get('memo')
       });
 
-      const createdRound = await getById('rounds', newId);
-      if (createdRound) {
-        createdRound.round_uid = ensureRoundUid(createdRound);
-        stampUpdatedAt(createdRound);
-        await putRecord('rounds', createdRound);
-      }
+      // round_uid / updated_at은 createNewRound()에서 이미 설정되므로 재저장하지 않음
 
       state.activeRoundId = newId;
       state.selectedHoleNo = 1;
@@ -1938,9 +1933,14 @@ async function renderRoundTab(container) {
     const derived = deriveHoleMetricsFromShots(currentCard.par, updatedShots);
     if (derived) {
       Object.assign(currentCard, derived);
-      await putRecord('hole_cards', currentCard);
+    } else {
+      currentCard.my_score = null;
+      currentCard.putts = null;
+      currentCard.penalty_strokes = 0;
+      currentCard.fir = null;
+      currentCard.gir = null;
     }
-
+    await putRecord('hole_cards', currentCard);
     await renderCurrentTab();
   });
 
@@ -1960,8 +1960,14 @@ async function renderRoundTab(container) {
       const derived = deriveHoleMetricsFromShots(currentCard.par, remaining);
       if (derived) {
         Object.assign(currentCard, derived);
-        await putRecord('hole_cards', currentCard);
+      } else {
+        currentCard.my_score = null;
+        currentCard.putts = null;
+        currentCard.penalty_strokes = 0;
+        currentCard.fir = null;
+        currentCard.gir = null;
       }
+      await putRecord('hole_cards', currentCard);
 
       showToast('샷 기록이 삭제되었습니다.');
       await renderCurrentTab();
@@ -3055,15 +3061,36 @@ async function renderDriveSyncTab(container) {
   });
 
   document.getElementById('input-local-import')?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!confirm('선택한 백업 파일로 현재 데이터를 복원하시겠습니까?')) return;
+    const input = e.target;
+    const file = input.files?.[0];
+    // 같은 파일을 다시 선택해도 change 이벤트가 발생하도록 항상 값을 비움
+    const resetInput = () => {
+      try {
+        input.value = '';
+      } catch (_) {
+        /* 일부 브라우저에서 무시 */
+      }
+    };
+    if (!file) {
+      resetInput();
+      return;
+    }
+    if (!confirm('선택한 백업 파일로 현재 데이터를 복원하시겠습니까?')) {
+      resetInput();
+      return;
+    }
     try {
       await restoreFromLocalFile(file);
+      // 복원 후에는 DB id가 바뀔 수 있으므로 진행 중이던 라운딩 선택 상태를 초기화
+      state.activeRoundId = null;
+      state.selectedHoleNo = 1;
+      resetShotDraft();
       showToast('로컬 백업 파일 복원이 완료되었습니다.');
       await renderCurrentTab();
     } catch (err) {
-      alert(`파일 복원 오류: ${err.message}`);
+      alert(`파일 복원 오류: ${err.message}\n\n기존 데이터는 그대로 유지되었습니다.`);
+    } finally {
+      resetInput();
     }
   });
 

@@ -39,6 +39,8 @@
 html {
   width: 100%;
   -webkit-text-size-adjust: 100%;
+  /* 핀치 확대는 허용하되 더블탭 확대로 인한 오터치는 방지 */
+  touch-action: manipulation;
 }
 
 body {

@@ -240,7 +240,7 @@ export function deriveHoleMetricsFromShots(par, shots) {
   let gir = 0;
   for (let i = 0; i < sorted.length; i++) {
     const spot = Number(sorted[i].result_spot || 0);
-    const isGreen = (spot >= 71 && spot <= 79) || spot === 99;
+    const isGreen = (spot >= 70 && spot <= 79) || spot === 99; // 70 = 세부 위치 없이 구역만 저장된 그린
     const strokeCountAtMoment =
       i + 1 + sorted.slice(0, i + 1).reduce((acc, s) => acc + Number(s.penalty || 0), 0);
     if (isGreen && strokeCountAtMoment <= targetOnGreenShotNo) {
@@ -337,9 +337,13 @@ export function getShotFormattedParts(shot) {
  * 뒷땅(3), 탑핑(4), 하이볼/스카이(8), 생크(7)의
  * 전체 샷 대비 % 및 최근 10 라운딩 기준 % 계산
  */
-export function calculateKeyContactMetrics(allShots, recent10Shots) {
-  const totalAllShots = Array.isArray(allShots) ? allShots.length : 0;
-  const totalRecent10Shots = Array.isArray(recent10Shots) ? recent10Shots.length : 0;
+export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw) {
+  // 퍼팅은 컨택(뒷땅/탑핑 등) 대상이 아니므로 분모에서 제외
+  const notPutt = (s) => Number(s.club) !== 90;
+  const allShots = Array.isArray(allShotsRaw) ? allShotsRaw.filter(notPutt) : [];
+  const recent10Shots = Array.isArray(recent10ShotsRaw) ? recent10ShotsRaw.filter(notPutt) : [];
+  const totalAllShots = allShots.length;
+  const totalRecent10Shots = recent10Shots.length;
 
   const targets = [
     { code: 3, label: '뒷땅' },
@@ -349,8 +353,8 @@ export function calculateKeyContactMetrics(allShots, recent10Shots) {
   ];
 
   return targets.map((t) => {
-    const allCount = (allShots || []).filter((s) => Number(s.contact) === t.code).length;
-    const recent10Count = (recent10Shots || []).filter((s) => Number(s.contact) === t.code).length;
+    const allCount = allShots.filter((s) => Number(s.contact) === t.code).length;
+    const recent10Count = recent10Shots.filter((s) => Number(s.contact) === t.code).length;
 
     const allPct = totalAllShots > 0 ? Math.round((allCount / totalAllShots) * 1000) / 10 : 0;
     const recent10Pct =

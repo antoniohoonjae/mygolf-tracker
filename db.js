@@ -7,7 +7,7 @@ export const APP_VERSION = '1.001';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
-const DB_VERSION = 1;
+const DB_VERSION = 4; // 이전 빌드(v1~v3)가 설치된 기기에서도 VersionError 없이 열리도록 4로 상향
 const DEVICE_ID_KEY = 'mygolf_device_id';
 
 const STORE_NAMES = [
@@ -23,6 +23,7 @@ const STORE_NAMES = [
 ];
 
 let dbInstance = null;
+let dbOpening = null;
 
 export function getDeviceId() {
   let id = localStorage.getItem(DEVICE_ID_KEY);
@@ -52,59 +53,73 @@ export function stampUpdatedAt(record, ts = new Date().toISOString()) {
 
 export function initDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
+  if (dbOpening) return dbOpening;
 
-  return new Promise((resolve, reject) => {
+  dbOpening = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
+      const upgradeTx = event.target.transaction;
 
-      if (!db.objectStoreNames.contains('player_info')) {
-        db.createObjectStore('player_info', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains('club_info')) {
-        db.createObjectStore('club_info', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains('course_info')) {
-        db.createObjectStore('course_info', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains('tee_info')) {
-        const teeStore = db.createObjectStore('tee_info', { keyPath: 'id', autoIncrement: true });
-        teeStore.createIndex('course_id', 'course_id', { unique: false });
-      }
-      if (!db.objectStoreNames.contains('hole_info')) {
-        const holeStore = db.createObjectStore('hole_info', { keyPath: 'id', autoIncrement: true });
-        holeStore.createIndex('course_id', 'course_id', { unique: false });
-        holeStore.createIndex('hole_no', 'hole_no', { unique: false });
-      }
-      if (!db.objectStoreNames.contains('my_bag')) {
-        db.createObjectStore('my_bag', { keyPath: 'id', autoIncrement: true });
-      }
-      if (!db.objectStoreNames.contains('rounds')) {
-        const roundStore = db.createObjectStore('rounds', { keyPath: 'id', autoIncrement: true });
-        roundStore.createIndex('round_date', 'round_date', { unique: false });
-        roundStore.createIndex('status', 'status', { unique: false });
-      }
-      if (!db.objectStoreNames.contains('hole_cards')) {
-        const hcStore = db.createObjectStore('hole_cards', { keyPath: 'id', autoIncrement: true });
-        hcStore.createIndex('round_id', 'round_id', { unique: false });
-      }
-      if (!db.objectStoreNames.contains('shots')) {
-        const shotStore = db.createObjectStore('shots', { keyPath: 'id', autoIncrement: true });
-        shotStore.createIndex('round_id', 'round_id', { unique: false });
-        shotStore.createIndex('hole_card_id', 'hole_card_id', { unique: false });
-      }
+      // 스토어가 없으면 만들고, 이미 있으면(이전 버전) 필요한 인덱스만 보충
+      const ensureStore = (name, indexes = []) => {
+        const store = db.objectStoreNames.contains(name)
+          ? upgradeTx.objectStore(name)
+          : db.createObjectStore(name, { keyPath: 'id', autoIncrement: true });
+        for (const [idxName, keyPath] of indexes) {
+          if (!store.indexNames.contains(idxName)) {
+            store.createIndex(idxName, keyPath, { unique: false });
+          }
+        }
+        return store;
+      };
+
+      ensureStore('player_info');
+      ensureStore('club_info');
+      ensureStore('course_info');
+      ensureStore('tee_info', [['course_id', 'course_id']]);
+      ensureStore('hole_info', [
+        ['course_id', 'course_id'],
+        ['tee_id', 'tee_id'],
+        ['hole_no', 'hole_no']
+      ]);
+      ensureStore('my_bag');
+      ensureStore('rounds', [
+        ['round_date', 'round_date'],
+        ['status', 'status'],
+        ['round_uid', 'round_uid']
+      ]);
+      ensureStore('hole_cards', [['round_id', 'round_id']]);
+      ensureStore('shots', [
+        ['round_id', 'round_id'],
+        ['hole_card_id', 'hole_card_id']
+      ]);
     };
 
     request.onsuccess = (event) => {
       dbInstance = event.target.result;
+      // 다른 탭에서 업그레이드/삭제 요청이 오면 연결을 닫아 막힘 방지
+      dbInstance.onversionchange = () => {
+        dbInstance.close();
+        dbInstance = null;
+        dbOpening = null;
+      };
+      dbOpening = null;
       resolve(dbInstance);
     };
 
+    request.onblocked = () => {
+      console.warn('[DB] 다른 탭이 이전 버전 DB를 사용 중입니다. 해당 탭을 닫아 주세요.');
+    };
+
     request.onerror = (event) => {
+      dbOpening = null;
       reject(event.target.error || new Error('IndexedDB 초기화 실패'));
     };
   });
+
+  return dbOpening;
 }
 
 export function closeDBInstance() {
@@ -112,6 +127,7 @@ export function closeDBInstance() {
     dbInstance.close();
     dbInstance = null;
   }
+  dbOpening = null;
 }
 
 export function deleteIndexedDBDatabase() {
@@ -207,6 +223,22 @@ export async function putRecord(storeName, record) {
   });
 }
 
+/**
+ * 타임스탬프를 건드리지 않는 저장 함수 (병합/복원 전용)
+ * - addRecord/putRecord는 updated_at을 '지금'으로 덮어써서
+ *   병합 시 "더 최신 데이터 선택" 로직이 무력화되므로 별도로 둠
+ */
+export async function putRecordRaw(storeName, record) {
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const req = store.put({ ...record });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function deleteRecord(storeName, id) {
   const db = await initDB();
   return new Promise((resolve, reject) => {
@@ -279,12 +311,14 @@ export async function createNewRound(roundInput) {
   const courseId = tee ? tee.course_id : null;
 
   const allHoles = await getAll('hole_info');
-  let courseHoles = allHoles.filter((h) => {
-    if (courseId != null && h.course_id != null && Number(h.course_id) === Number(courseId)) {
-      return true;
-    }
-    return h.tee_id != null && Number(h.tee_id) === Number(roundInput.tee_id);
-  });
+  let courseHoles = allHoles.filter(
+    (h) => h.tee_id != null && Number(h.tee_id) === Number(roundInput.tee_id)
+  );
+  if (courseHoles.length === 0 && courseId != null) {
+    courseHoles = allHoles.filter(
+      (h) => h.course_id != null && Number(h.course_id) === Number(courseId)
+    );
+  }
   courseHoles.sort((a, b) => Number(a.hole_no) - Number(b.hole_no));
 
   if (courseHoles.length === 0) {
@@ -354,9 +388,12 @@ export async function buildRoundPacket(roundId) {
   if (!round) return null;
 
   const nowIso = new Date().toISOString();
-  round.round_uid = ensureRoundUid(round);
-  if (!round.updated_at) round.updated_at = nowIso;
-  await putRecord('rounds', round);
+  if (!round.round_uid) {
+    // round_uid가 없는 과거 데이터만 보정 저장 (updated_at은 유지)
+    round.round_uid = ensureRoundUid(round);
+    await putRecordRaw('rounds', round);
+  }
+  if (!round.updated_at) round.updated_at = round.created_at || nowIso;
 
   const allHoleCards = await getAll('hole_cards');
   const roundHoleCards = allHoleCards
@@ -497,8 +534,13 @@ export async function mergePayloadIntoLocalDB(payload) {
       if (store === 'tee_info' && copy.course_id && idMaps.course_info?.has(Number(copy.course_id))) {
         copy.course_id = idMaps.course_info.get(Number(copy.course_id));
       }
-      if (store === 'hole_info' && copy.course_id && idMaps.course_info?.has(Number(copy.course_id))) {
-        copy.course_id = idMaps.course_info.get(Number(copy.course_id));
+      if (store === 'hole_info') {
+        if (copy.course_id && idMaps.course_info?.has(Number(copy.course_id))) {
+          copy.course_id = idMaps.course_info.get(Number(copy.course_id));
+        }
+        if (copy.tee_id && idMaps.tee_info?.has(Number(copy.tee_id))) {
+          copy.tee_id = idMaps.tee_info.get(Number(copy.tee_id));
+        }
       }
       if (store === 'my_bag' && copy.club_info_id && idMaps.club_info?.has(Number(copy.club_info_id))) {
         copy.club_info_id = idMaps.club_info.get(Number(copy.club_info_id));
@@ -508,11 +550,11 @@ export async function mergePayloadIntoLocalDB(payload) {
       const matched = mk ? keyToExisting.get(mk) : null;
       if (matched) {
         const updated = pickNewerRecord(matched, copy, false);
-        await putRecord(store, updated);
+        await putRecordRaw(store, updated);
         if (oldId !== undefined) idMaps[store].set(Number(oldId), matched.id);
       } else {
         delete copy.id;
-        const newId = await putRecord(store, copy);
+        const newId = await putRecordRaw(store, copy);
         if (oldId !== undefined) idMaps[store].set(Number(oldId), newId);
       }
     }
@@ -526,7 +568,7 @@ export async function mergePayloadIntoLocalDB(payload) {
     const uid = ensureRoundUid(r);
     if (!r.round_uid) {
       r.round_uid = uid;
-      await putRecord('rounds', r);
+      await putRecordRaw('rounds', r);
     }
     uidToLocalRound.set(uid, r);
   }
@@ -548,11 +590,11 @@ export async function mergePayloadIntoLocalDB(payload) {
     const existing = uidToLocalRound.get(uid);
     if (existing) {
       const winner = pickNewerRecord(existing, remapped, true);
-      await putRecord('rounds', winner);
+      await putRecordRaw('rounds', winner);
       uidToLocalRound.set(uid, winner);
     } else {
       delete remapped.id;
-      const newId = await putRecord('rounds', remapped);
+      const newId = await putRecordRaw('rounds', remapped);
       uidToLocalRound.set(uid, { ...remapped, id: newId });
     }
   }
@@ -589,12 +631,12 @@ export async function mergePayloadIntoLocalDB(payload) {
     const existing = cardKeyToLocal.get(cKey);
     if (existing) {
       const winner = pickNewerRecord(existing, copy, false);
-      await putRecord('hole_cards', winner);
+      await putRecordRaw('hole_cards', winner);
       cardKeyToLocal.set(cKey, winner);
       localCardIdToObj.set(Number(existing.id), winner);
     } else {
       delete copy.id;
-      const newId = await putRecord('hole_cards', copy);
+      const newId = await putRecordRaw('hole_cards', copy);
       const createdObj = { ...copy, id: newId };
       cardKeyToLocal.set(cKey, createdObj);
       localCardIdToObj.set(Number(newId), createdObj);
@@ -641,11 +683,11 @@ export async function mergePayloadIntoLocalDB(payload) {
     const existing = shotKeyToLocal.get(sKey);
     if (existing) {
       const winner = pickNewerRecord(existing, copy, false);
-      await putRecord('shots', winner);
+      await putRecordRaw('shots', winner);
       shotKeyToLocal.set(sKey, winner);
     } else {
       delete copy.id;
-      const newShotId = await putRecord('shots', copy);
+      const newShotId = await putRecordRaw('shots', copy);
       shotKeyToLocal.set(sKey, { ...copy, id: newShotId });
     }
   }
@@ -667,18 +709,90 @@ export async function exportFullDatabaseJSON() {
   };
 }
 
-export async function importFullDatabaseJSON(jsonPayload) {
-  if (!jsonPayload || typeof jsonPayload !== 'object' || !jsonPayload.tables) {
+/**
+ * 백업 JSON 구조 검증 (복원 전에 먼저 호출 — 기존 데이터를 지우기 전에 걸러냄)
+ */
+function validateBackupPayload(jsonPayload) {
+  if (!jsonPayload || typeof jsonPayload !== 'object' || Array.isArray(jsonPayload)) {
     throw new Error('유효하지 않은 백업 JSON 파일 형식입니다.');
   }
-
-  await initDB();
-  for (const store of STORE_NAMES) {
-    await clearStore(store);
-    const rows = Array.isArray(jsonPayload.tables[store]) ? jsonPayload.tables[store] : [];
-    for (const row of rows) {
-      await putRecord(store, row);
-    }
+  const tables = jsonPayload.tables;
+  if (!tables || typeof tables !== 'object' || Array.isArray(tables)) {
+    throw new Error('유효하지 않은 백업 JSON 파일 형식입니다. (tables 없음)');
   }
-  return true;
+
+  let knownStoreCount = 0;
+  for (const store of STORE_NAMES) {
+    if (!(store in tables)) continue;
+    knownStoreCount += 1;
+    const rows = tables[store];
+    if (!Array.isArray(rows)) {
+      throw new Error(`백업 데이터 오류: ${store} 항목이 배열이 아닙니다.`);
+    }
+    rows.forEach((row, idx) => {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error(`백업 데이터 오류: ${store}[${idx}] 행 형식이 올바르지 않습니다.`);
+      }
+      if (row.id !== undefined && row.id !== null && !Number.isFinite(Number(row.id))) {
+        throw new Error(`백업 데이터 오류: ${store}[${idx}].id 값이 올바르지 않습니다.`);
+      }
+    });
+  }
+  if (knownStoreCount === 0) {
+    throw new Error('백업 파일에 이 앱의 데이터 테이블이 없습니다.');
+  }
+}
+
+/**
+ * 로컬 백업 복원 — 전부 성공하거나, 실패하면 기존 데이터를 그대로 유지(원자적)
+ * - 먼저 구조를 검증한 뒤
+ * - 단일 트랜잭션 안에서 비우기+저장을 수행하므로 중간 오류 시 자동 롤백됨
+ */
+export async function importFullDatabaseJSON(jsonPayload) {
+  validateBackupPayload(jsonPayload);
+
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAMES, 'readwrite');
+    let failed = false;
+
+    const fail = (err) => {
+      if (failed) return;
+      failed = true;
+      try {
+        tx.abort();
+      } catch (_) {
+        /* 이미 종료된 트랜잭션 */
+      }
+      reject(err instanceof Error ? err : new Error(String(err?.message || err || '복원 중 오류')));
+    };
+
+    tx.oncomplete = () => {
+      if (!failed) resolve(true);
+    };
+    tx.onabort = () => {
+      if (!failed) {
+        failed = true;
+        reject(tx.error || new Error('복원이 취소되어 기존 데이터를 유지했습니다.'));
+      }
+    };
+    tx.onerror = () => fail(tx.error);
+
+    try {
+      for (const store of STORE_NAMES) {
+        const os = tx.objectStore(store);
+        os.clear();
+        const rows = Array.isArray(jsonPayload.tables[store]) ? jsonPayload.tables[store] : [];
+        for (const row of rows) {
+          const req = os.put({ ...row }); // 타임스탬프 보존
+          req.onerror = (e) => {
+            e.preventDefault(); // 개별 오류를 아래 fail()로 일원화
+            fail(req.error);
+          };
+        }
+      }
+    } catch (err) {
+      fail(err);
+    }
+  });
 }

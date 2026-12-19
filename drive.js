@@ -50,8 +50,20 @@ function formatBackupTimestamp(date = new Date()) {
 export function clearDriveSessionState() {
   accessToken = null;
   tokenExpiresAt = 0;
+  settleToken(new Error('연결이 해제되었습니다.'));
   localStorage.removeItem(SYNC_META_KEY);
   localStorage.removeItem(DAILY_PULL_DATE_KEY);
+}
+
+let tokenWaiter = null; // 진행 중인 토큰 요청 (동시 호출 공유 + 중단 방지)
+
+function settleToken(err, token) {
+  if (!tokenWaiter) return;
+  const waiter = tokenWaiter;
+  tokenWaiter = null;
+  clearTimeout(waiter.timer);
+  if (err) waiter.reject(err);
+  else waiter.resolve(token);
 }
 
 export function initGoogleDriveAuth(clientId = GOOGLE_CLIENT_ID) {
@@ -62,7 +74,19 @@ export function initGoogleDriveAuth(clientId = GOOGLE_CLIENT_ID) {
   tokenClient = window.google.accounts.oauth2.initTokenClient({
     client_id: clientId,
     scope: DRIVE_SCOPE,
-    callback: () => {}
+    callback: (response) => {
+      if (!response || response.error) {
+        settleToken(new Error(`구글 인증 실패: ${response?.error || 'unknown'}`));
+        return;
+      }
+      accessToken = response.access_token;
+      tokenExpiresAt = Date.now() + Number(response.expires_in || 3600) * 1000;
+      settleToken(null, accessToken);
+    },
+    // 팝업 차단/닫힘 등은 callback이 아니라 error_callback으로 오므로 반드시 처리
+    error_callback: (err) => {
+      settleToken(new Error(`구글 인증 창 오류: ${err?.type || err?.message || 'unknown'}`));
+    }
   });
 }
 
@@ -80,28 +104,28 @@ export function ensureAccessToken(promptMode = '') {
   if (hasValidAccessToken()) {
     return Promise.resolve(accessToken);
   }
+  if (tokenWaiter && tokenWaiter.promise) {
+    return tokenWaiter.promise;
+  }
 
   if (!tokenClient) {
     initGoogleDriveAuth();
   }
 
-  return new Promise((resolve, reject) => {
-    tokenClient.callback = (response) => {
-      if (response.error) {
-        reject(new Error(`구글 인증 실패: ${response.error}`));
-        return;
-      }
-      accessToken = response.access_token;
-      tokenExpiresAt = Date.now() + Number(response.expires_in || 3600) * 1000;
-      resolve(accessToken);
-    };
+  const promise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      settleToken(new Error('구글 인증 응답 시간이 초과되었습니다.'));
+    }, 45000);
+    tokenWaiter = { resolve, reject, timer, promise: null };
 
     try {
       tokenClient.requestAccessToken({ prompt: promptMode });
     } catch (err) {
-      reject(err);
+      settleToken(err);
     }
   });
+  if (tokenWaiter) tokenWaiter.promise = promise;
+  return promise;
 }
 
 /**
@@ -139,12 +163,20 @@ export function disconnectGoogleDrive() {
   });
 }
 
-async function driveFetch(url, options = {}, promptMode = '') {
+async function driveFetch(url, options = {}, promptMode = '', retried = false) {
   const token = await ensureAccessToken(promptMode);
   const headers = new Headers(options.headers || {});
   headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(url, { ...options, headers });
+
+  // 토큰 만료(401): 토큰을 비우고 한 번만 재발급 후 재시도
+  if (res.status === 401 && !retried) {
+    accessToken = null;
+    tokenExpiresAt = 0;
+    return driveFetch(url, options, promptMode, true);
+  }
+
   if (!res.ok) {
     const errText = await res.text();
     throw new Error(`Google Drive API 오류 (${res.status}): ${errText}`);
@@ -336,8 +368,14 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     promptMode
   );
 
+  // 백업은 이미 올라간 상태이므로, 임시 파일 삭제 실패는 개별적으로 무시
+  // (남은 파일은 다음 동기화 때 중복 없이 다시 병합됨)
   for (const pf of pendingFiles) {
-    await deleteDriveFile(pf.id, promptMode);
+    try {
+      await deleteDriveFile(pf.id, promptMode);
+    } catch (err) {
+      console.warn('[Drive] 임시 파일 삭제 실패:', pf.name, err);
+    }
   }
 
   saveLocalSyncMeta(savedBackup, { mergedPendingCount: pendingFiles.length });

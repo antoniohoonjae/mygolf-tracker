@@ -4,13 +4,17 @@
  * iOS Safari / Android Chrome / Samsung Internet 공통
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v6';
+const CACHE_NAME = 'mygolf-pwa-cache-v8';
 
 const APP_SHELL_FILES = [
   './',
   './index.html',
   './style.css',
   './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
   './codes.js',
   './db.js',
   './game_logic.js',
@@ -20,9 +24,14 @@ const APP_SHELL_FILES = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL_FILES);
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      // 파일 하나가 404여도 서비스워커 설치 전체가 실패하지 않도록 개별 추가
+      Promise.allSettled(
+        APP_SHELL_FILES.map((file) =>
+          cache.add(file).catch((err) => console.warn('[SW] 캐시 추가 실패:', file, err))
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -66,6 +75,13 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          // 오프라인에서 페이지 이동 요청이면 앱 셸로 대체
+          if (event.request.mode === 'navigate') return caches.match('./index.html');
+          return Response.error();
+        })
+      )
   );
 });

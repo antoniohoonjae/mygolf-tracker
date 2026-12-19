@@ -210,6 +210,7 @@ export const SHORT_GRID_3X3_LABELS = {
 export function getResultSpotLabel(code) {
   if (code === null || code === undefined || code === '') return '-';
   const num = Number(code);
+  if (Number.isNaN(num)) return '-';
   if (RESULT_SPOT_BASE[num]) return RESULT_SPOT_BASE[num];
 
   const zone = Math.floor(num / 10) * 10;
@@ -219,6 +220,10 @@ export function getResultSpotLabel(code) {
 
   if (zoneLabel && posLabel) {
     return `${zoneLabel} - ${posLabel}`;
+  }
+  // 세부 위치 없이 구역 코드만 저장된 경우 (60/70/80/90)
+  if (zoneLabel && pos === 0) {
+    return zoneLabel;
   }
   return `위치 코드 #${num}`;
 }
@@ -242,8 +247,10 @@ export function getShortResultSpotLabel(code) {
 export function spotToLieCode(spotCode) {
   if (spotCode === null || spotCode === undefined || spotCode === '') return null;
   const num = Number(spotCode);
+  if (Number.isNaN(num)) return null;
+  if (num === 99) return 7; // 홀인 = 그린
   if (num === 10) return 2;
-  if (num === 20 || num === 90 || (num >= 91 && num <= 99)) return 3;
+  if (num === 20 || (num >= 90 && num <= 98)) return 3;
   if (num === 30) return 4;
   if (num === 60 || (num >= 61 && num <= 69)) return 5;
   if (num === 80 || (num >= 81 && num <= 89)) return 6;

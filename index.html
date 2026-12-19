@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta
     name="viewport"
-    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
   />
 
   <meta name="color-scheme" content="light only" />
@@ -18,6 +18,8 @@
   <title>MyGolf Tracker</title>
 
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="stylesheet" href="./style.css" />
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -98,12 +100,15 @@
         await initApp();
       } catch (err) {
         console.error('앱 초기화 오류:', err);
-        document.getElementById('app-content').innerHTML = `
+        const box = document.getElementById('app-content');
+        box.innerHTML = `
           <div class="card">
             <h2 class="card-title" style="color: var(--danger);">초기화 오류</h2>
-            <p>${err.message}</p>
+            <p id="init-error-msg"></p>
           </div>
         `;
+        // 오류 메시지는 HTML이 아닌 텍스트로 삽입 (XSS 방지)
+        box.querySelector('#init-error-msg').textContent = err && err.message ? err.message : String(err);
       }
     });
   </script>
