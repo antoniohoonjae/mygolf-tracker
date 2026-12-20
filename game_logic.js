@@ -1,7 +1,7 @@
 /**
  * game_logic.js
  * 라운딩 통계 계산, 좌충우돌 순위/이월/강등 로직,
- * 샷 기록 기반 홀 자동 집계 및 에이밍·컨택·공방향·구질·클럽별 통계
+ * 샷 기록 기반 홀 자동 집계 및 에이밍·컨택·공방향·구질 통계
  */
 
 import {
@@ -240,7 +240,7 @@ export function deriveHoleMetricsFromShots(par, shots) {
   let gir = 0;
   for (let i = 0; i < sorted.length; i++) {
     const spot = Number(sorted[i].result_spot || 0);
-    const isGreen = (spot >= 70 && spot <= 79) || spot === 99; // 70 = 세부 위치 없이 구역만 저장된 그린
+    const isGreen = (spot >= 70 && spot <= 79) || spot === 99;
     const strokeCountAtMoment =
       i + 1 + sorted.slice(0, i + 1).reduce((acc, s) => acc + Number(s.penalty || 0), 0);
     if (isGreen && strokeCountAtMoment <= targetOnGreenShotNo) {
@@ -288,7 +288,7 @@ export function getShotFormattedParts(shot) {
   const contactCode = shot?.contact ? Number(shot.contact) : null;
   const contact =
     contactCode && SHORT_CONTACT_CODES[contactCode] ? SHORT_CONTACT_CODES[contactCode] : dash;
-  const isTroubleContact = contactCode != null && [3, 4, 7, 8].includes(contactCode);
+  const isTroubleContact = contactCode != null && [3, 4, 7, 8, 10, 11, 12].includes(contactCode);
 
   const dirCode = shot?.target_dir ? Number(shot.target_dir) : null;
   const dir = dirCode && SHORT_DIRECTION_CODES[dirCode] ? SHORT_DIRECTION_CODES[dirCode] : dash;
@@ -296,7 +296,7 @@ export function getShotFormattedParts(shot) {
   const curveCodeRaw = shot?.curve || shot?.miss_shape;
   const curveCode = curveCodeRaw ? Number(curveCodeRaw) : null;
   const curve = curveCode && SHORT_CURVE_CODES[curveCode] ? SHORT_CURVE_CODES[curveCode] : dash;
-  const isTroubleCurve = curveCode != null && [4, 7].includes(curveCode);
+  const isTroubleCurve = curveCode != null && [4, 7, 9].includes(curveCode);
 
   const spotRaw =
     shot?.result_spot !== null && shot?.result_spot !== undefined && shot?.result_spot !== ''
@@ -308,7 +308,8 @@ export function getShotFormattedParts(shot) {
     spotRaw != null &&
     ([40, 50, 55].includes(spotRaw) ||
       (spotRaw >= 60 && spotRaw <= 69) ||
-      (spotRaw >= 90 && spotRaw <= 98));
+      (spotRaw >= 90 && spotRaw <= 98) ||
+      (spotRaw >= 100 && spotRaw <= 109));
 
   const penNum = Number(shot?.penalty || 0);
   const penalty = penNum > 0 ? SHORT_PENALTY_CODES[penNum] || String(penNum) : dash;
@@ -334,11 +335,10 @@ export function getShotFormattedParts(shot) {
 }
 
 /**
- * 뒷땅(3), 탑핑(4), 하이볼/스카이(8), 생크(7)의
+ * 뒷땅(3), 탑핑(4), 스카이(8), 생크(7), 약뒷땅(10), 약탑핑(11), 덜맞음(12)의
  * 전체 샷 대비 % 및 최근 10 라운딩 기준 % 계산
  */
 export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw) {
-  // 퍼팅은 컨택(뒷땅/탑핑 등) 대상이 아니므로 분모에서 제외
   const notPutt = (s) => Number(s.club) !== 90;
   const allShots = Array.isArray(allShotsRaw) ? allShotsRaw.filter(notPutt) : [];
   const recent10Shots = Array.isArray(recent10ShotsRaw) ? recent10ShotsRaw.filter(notPutt) : [];
@@ -348,8 +348,11 @@ export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw) {
   const targets = [
     { code: 3, label: '뒷땅' },
     { code: 4, label: '탑핑' },
-    { code: 8, label: '하이볼 (스카이/뽕샷)' },
-    { code: 7, label: '생크' }
+    { code: 8, label: '스카이' },
+    { code: 7, label: '생크' },
+    { code: 10, label: '약뒷땅' },
+    { code: 11, label: '약탑핑' },
+    { code: 12, label: '덜맞음' }
   ];
 
   return targets.map((t) => {
@@ -372,7 +375,6 @@ export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw) {
 }
 
 export function analyzeShotTendencies(shots, recent10Shots = []) {
-  const clubMap = {};
   const aimingMap = {};
   const contactMap = {};
   const dirMap = {};
@@ -380,25 +382,6 @@ export function analyzeShotTendencies(shots, recent10Shots = []) {
 
   for (const s of shots) {
     const cCode = Number(s.club);
-    if (cCode && CLUB_CODES[cCode]) {
-      if (!clubMap[cCode]) {
-        clubMap[cCode] = {
-          code: cCode,
-          short: CLUB_CODES[cCode].short,
-          isPutter: cCode === 90,
-          count: 0,
-          distSum: 0,
-          distCount: 0
-        };
-      }
-      clubMap[cCode].count += 1;
-      const distVal = s.remain_distance ?? s.distance;
-      if (distVal && Number(distVal) > 0) {
-        clubMap[cCode].distSum += Number(distVal);
-        clubMap[cCode].distCount += 1;
-      }
-    }
-
     if (cCode !== 90) {
       if (s.aiming && AIMING_CODES[s.aiming]) {
         aimingMap[s.aiming] = (aimingMap[s.aiming] || 0) + 1;
@@ -415,18 +398,6 @@ export function analyzeShotTendencies(shots, recent10Shots = []) {
       }
     }
   }
-
-  const clubList = Object.values(clubMap)
-    .map((item) => ({
-      ...item,
-      avgDistance:
-        item.distCount > 0
-          ? item.isPutter
-            ? Math.round((item.distSum / item.distCount) * 10) / 10
-            : Math.round(item.distSum / item.distCount)
-          : null
-    }))
-    .sort((a, b) => a.code - b.code);
 
   const topAimings = Object.entries(aimingMap)
     .map(([k, count]) => ({ code: Number(k), label: AIMING_CODES[k], count }))
@@ -450,7 +421,6 @@ export function analyzeShotTendencies(shots, recent10Shots = []) {
     totalShotsRecorded: shots.length,
     totalRecent10Shots: recent10Shots.length,
     keyContactMetrics,
-    clubList,
     topAimings,
     topContacts,
     topDirections,

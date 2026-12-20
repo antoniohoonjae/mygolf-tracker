@@ -4,11 +4,11 @@
  */
 
 export const TEE_CODES = {
-  1: { label: '블랙 (Championship)', color: '#1f2937' },
-  2: { label: '블루 (Back)', color: '#2563eb' },
-  3: { label: '화이트 (Regular)', color: '#f3f4f6' },
-  4: { label: '옐로우 (Senior)', color: '#eab308' },
-  5: { label: '레드 (Ladies)', color: '#dc2626' }
+  1: { label: '블랙티', color: '#1f2937' },
+  2: { label: '파란티', color: '#2563eb' },
+  3: { label: '흰티', color: '#f3f4f6' },
+  4: { label: '노란티', color: '#eab308' },
+  5: { label: '빨간티', color: '#dc2626' }
 };
 
 export const GAME_MODES = {
@@ -86,55 +86,75 @@ export const SHORT_AIMING_CODES = {
 };
 
 export const CONTACT_CODES = {
-  1: '정타 (Solid)',
-  9: '레이업 (Layup)',
-  2: '어프러치 (Approach)',
-  3: '뒷땅 (Fat / Chunk)',
-  4: '탑핑 (Thin / Top)',
-  7: '생크 (Shank)',
-  8: '스카이 / 뽕샷'
-};
-
-export const SHORT_CONTACT_CODES = {
   1: '정타',
+  2: '어프러치',
   9: '레이업',
-  2: '어프',
   3: '뒷땅',
   4: '탑핑',
   7: '생크',
-  8: '스카이'
+  8: '스카이',
+  10: '약뒷땅',
+  11: '약탑핑',
+  12: '덜맞음'
+};
+
+export const CONTACT_ORDER = [1, 2, 9, 3, 4, 7, 8, 10, 11, 12];
+
+export const SHORT_CONTACT_CODES = {
+  1: '정타',
+  2: '어프',
+  9: '레이업',
+  3: '뒷땅',
+  4: '탑핑',
+  7: '생크',
+  8: '스카이',
+  10: '약뒷땅',
+  11: '약탑핑',
+  12: '덜맞음'
 };
 
 export const DIRECTION_CODES = {
-  1: '스트레이트 (Straight - 정면)',
-  2: '푸시 (Push - 우측 출발)',
-  3: '풀 (Pull - 좌측 출발)'
+  1: '정면',
+  2: '푸쉬',
+  3: '풀',
+  4: '약한푸쉬',
+  5: '약한풀'
 };
 
+export const DIRECTION_ORDER = [1, 2, 3, 4, 5];
+
 export const SHORT_DIRECTION_CODES = {
-  1: '직진',
-  2: '푸시',
-  3: '당김'
+  1: '정면',
+  2: '푸쉬',
+  3: '풀',
+  4: '약푸쉬',
+  5: '약풀'
 };
 
 export const CURVE_CODES = {
-  1: '스트레이트 (직진)',
-  2: '드로우 (Draw)',
-  3: '훅 (Hook)',
-  4: '악성 훅 (Severe Hook)',
-  5: '페이드 (Fade)',
-  6: '슬라이스 (Slice)',
-  7: '악성 슬라이스 (Severe Slice)'
+  1: '스트레이트',
+  5: '페이드',
+  2: '드로우',
+  8: '번치샷',
+  6: '슬라이스',
+  3: '훅',
+  9: '뱀샷',
+  7: '악성슬라이스',
+  4: '악성 훅'
 };
+
+export const CURVE_ORDER = [1, 5, 2, 8, 6, 3, 9, 7, 4];
 
 export const SHORT_CURVE_CODES = {
   1: '직진',
-  2: '드로우',
-  3: '훅',
-  4: '악훅',
   5: '페이드',
+  2: '드로우',
+  8: '번치',
   6: '슬라이스',
-  7: '악슬'
+  3: '훅',
+  9: '뱀샷',
+  7: '악슬',
+  4: '악훅'
 };
 
 export const PENALTY_CODES = {
@@ -169,18 +189,19 @@ export const SHORT_RESULT_SPOT_BASE = {
   99: '홀인'
 };
 
+// GS 러프(90) + 우앞(9) = 99로 홀인(99)과 충돌하던 버그 수정: 홀인은 99 유지, GS 러프 존 코드를 100으로 분리
 export const RESULT_SPOT_ZONES = {
   60: 'GS 벙커 (30m내)',
-  70: '그린 (On Green)',
+  70: 'On Green (핀중심)',
   80: '프린지 (Fringe)',
-  90: 'GS 러프 (30m내)'
+  100: 'GS 러프 (30m내)'
 };
 
 export const SHORT_RESULT_SPOT_ZONES = {
   60: 'GSBK',
   70: '그린',
   80: 'EG',
-  90: 'GSRF'
+  100: 'GSRF'
 };
 
 export const GRID_3X3_LABELS = {
@@ -213,6 +234,14 @@ export function getResultSpotLabel(code) {
   if (Number.isNaN(num)) return '-';
   if (RESULT_SPOT_BASE[num]) return RESULT_SPOT_BASE[num];
 
+  // 기존 저장 데이터(90~98: 구 GS 러프 코드) 하위호환 처리
+  if (num >= 90 && num <= 98) {
+    const pos = num % 10;
+    const posLabel = GRID_3X3_LABELS[pos];
+    if (pos === 0) return RESULT_SPOT_ZONES[100];
+    if (posLabel) return `${RESULT_SPOT_ZONES[100]} - ${posLabel}`;
+  }
+
   const zone = Math.floor(num / 10) * 10;
   const pos = num % 10;
   const zoneLabel = RESULT_SPOT_ZONES[zone];
@@ -221,7 +250,6 @@ export function getResultSpotLabel(code) {
   if (zoneLabel && posLabel) {
     return `${zoneLabel} - ${posLabel}`;
   }
-  // 세부 위치 없이 구역 코드만 저장된 경우 (60/70/80/90)
   if (zoneLabel && pos === 0) {
     return zoneLabel;
   }
@@ -232,6 +260,13 @@ export function getShortResultSpotLabel(code) {
   if (code === null || code === undefined || code === '') return '-';
   const num = Number(code);
   if (SHORT_RESULT_SPOT_BASE[num]) return SHORT_RESULT_SPOT_BASE[num];
+
+  if (num >= 90 && num <= 98) {
+    const pos = num % 10;
+    const posShort = SHORT_GRID_3X3_LABELS[pos];
+    if (pos === 0) return SHORT_RESULT_SPOT_ZONES[100];
+    if (posShort) return `${SHORT_RESULT_SPOT_ZONES[100]}·${posShort}`;
+  }
 
   const zone = Math.floor(num / 10) * 10;
   const pos = num % 10;
@@ -250,7 +285,7 @@ export function spotToLieCode(spotCode) {
   if (Number.isNaN(num)) return null;
   if (num === 99) return 7; // 홀인 = 그린
   if (num === 10) return 2;
-  if (num === 20 || (num >= 90 && num <= 98)) return 3;
+  if (num === 20 || (num >= 90 && num <= 98) || (num >= 100 && num <= 109)) return 3;
   if (num === 30) return 4;
   if (num === 60 || (num >= 61 && num <= 69)) return 5;
   if (num === 80 || (num >= 81 && num <= 89)) return 6;

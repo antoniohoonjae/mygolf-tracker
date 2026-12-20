@@ -11,8 +11,11 @@ import {
   LIE_CODES,
   AIMING_CODES,
   CONTACT_CODES,
+  CONTACT_ORDER,
   DIRECTION_CODES,
+  DIRECTION_ORDER,
   CURVE_CODES,
+  CURVE_ORDER,
   RESULT_SPOT_BASE,
   RESULT_SPOT_ZONES,
   GRID_3X3_LABELS,
@@ -62,6 +65,7 @@ import {
 
 const state = {
   currentTab: 'home',
+  statsView: 'stats', // 'stats' | 'bag' 분리
   activeRoundId: null,
   selectedHoleNo: 1,
   editingShotId: null,
@@ -195,8 +199,15 @@ function syncSpotDraftStateFromCode(spotCode) {
   }
   const num = Number(spotCode);
   state.draftSpot = num;
-  if (num >= 61 && num <= 99 && num !== 99) {
+  if (num >= 61 && num <= 89) {
     state.shotDraftZone = Math.floor(num / 10) * 10;
+    state.shotDraftGridPos = num % 10;
+  } else if (num >= 91 && num <= 98) {
+    // 구 GS 러프 코드 하위호환
+    state.shotDraftZone = 100;
+    state.shotDraftGridPos = num % 10;
+  } else if (num >= 101 && num <= 109) {
+    state.shotDraftZone = 100;
     state.shotDraftGridPos = num % 10;
   } else {
     state.shotDraftZone = null;
@@ -497,8 +508,6 @@ async function renderHomeTab(container) {
         weather: Number(fd.get('weather')),
         memo: fd.get('memo')
       });
-
-      // round_uid / updated_at은 createNewRound()에서 이미 설정되므로 재저장하지 않음
 
       state.activeRoundId = newId;
       state.selectedHoleNo = 1;
@@ -989,6 +998,28 @@ async function renderRoundTab(container) {
     ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>'
     : '';
 
+  const orderedContactOptions = CONTACT_ORDER.filter((k) => CONTACT_CODES[k])
+    .map((k) => {
+      const sel = editingShot && Number(editingShot.contact) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(CONTACT_CODES[k])}</option>`;
+    })
+    .join('');
+
+  const orderedDirectionOptions = DIRECTION_ORDER.filter((k) => DIRECTION_CODES[k])
+    .map((k) => {
+      const sel = editingShot && Number(editingShot.target_dir) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(DIRECTION_CODES[k])}</option>`;
+    })
+    .join('');
+
+  const orderedCurveOptions = CURVE_ORDER.filter((k) => CURVE_CODES[k])
+    .map((k) => {
+      const curVal = editingShot ? editingShot.curve || editingShot.miss_shape : null;
+      const sel = Number(curVal) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(CURVE_CODES[k])}</option>`;
+    })
+    .join('');
+
   container.innerHTML = `
     <div class="card" style="padding:12px 14px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
@@ -1417,60 +1448,31 @@ async function renderRoundTab(container) {
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">컨택 (Contact)</label>
               <select name="contact" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
-                ${Object.entries(CONTACT_CODES)
-                  .map(([k, v]) => {
-                    const sel = editingShot && Number(editingShot.contact) === Number(k) ? 'selected' : '';
-                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
-                  })
-                  .join('')}
+                ${orderedContactOptions}
               </select>
             </div>
             <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">공방향 (출발)</label>
               <select name="target_dir" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
-                ${Object.entries(DIRECTION_CODES)
-                  .map(([k, v]) => {
-                    const sel = editingShot && Number(editingShot.target_dir) === Number(k) ? 'selected' : '';
-                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
-                  })
-                  .join('')}
+                ${orderedDirectionOptions}
               </select>
             </div>
             <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">구질 (휘어짐)</label>
               <select name="curve" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
                 <option value="">선택 안 함</option>
-                ${Object.entries(CURVE_CODES)
-                  .map(([k, v]) => {
-                    const curVal = editingShot ? editingShot.curve || editingShot.miss_shape : null;
-                    const sel = Number(curVal) === Number(k) ? 'selected' : '';
-                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
-                  })
-                  .join('')}
+                ${orderedCurveOptions}
               </select>
             </div>
           </div>
 
           <div style="background:var(--bg); padding:10px; border-radius:10px; min-width:0;">
-            <div style="display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap:8px; align-items:end; margin-bottom:8px;">
-              <div style="font-size:12px; font-weight:700;">
-                1) 일반 구역 낙하 위치 (선택)
-              </div>
-              <div style="min-width:0;">
-                <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:var(--text-sub);">벌타 (선택)</label>
-                <select name="penalty" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
-                  ${Object.entries(PENALTY_CODES)
-                    .map(([k, v]) => {
-                      const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
-                      return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
-                    })
-                    .join('')}
-                </select>
-              </div>
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px;">
+              1) 일반 구역 낙하 위치 (선택)
             </div>
 
-            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px;">
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
               ${Object.entries(RESULT_SPOT_BASE)
                 .map(([code, label]) => {
                   const isBaseActive = initialSpot !== '' && Number(initialSpot) === Number(code);
@@ -1495,6 +1497,18 @@ async function renderRoundTab(container) {
                 .join('')}
             </div>
 
+            <div style="margin-bottom:12px; min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:var(--text-sub);">벌타 (선택 · 해저드/OB 아래)</label>
+              <select name="penalty" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+                ${Object.entries(PENALTY_CODES)
+                  .map(([k, v]) => {
+                    const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
+                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+                  })
+                  .join('')}
+              </select>
+            </div>
+
             <div style="font-size:12px; font-weight:700; margin-bottom:6px; border-top:1px solid var(--border); padding-top:8px;">
               2) 그린 및 그린 주변 30m 이내 위치 (GS 벙커·GS 러프는 그린 주변 30m 내 위치)
             </div>
@@ -1510,7 +1524,7 @@ async function renderRoundTab(container) {
                       }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
                     isZoneActive ? '#fff' : 'var(--text-main)'
                   }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
-                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)')).replace('\n', '<br>')}
+                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀중심)', '\n(핀중심)')).replace('\n', '<br>')}
                     </button>
                   `;
                 })
@@ -2233,18 +2247,23 @@ async function renderCoursesAndPlayersTab(container) {
           </div>
         </div>
 
-        <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
-          <div style="min-width:0;">
-            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">티박스 색상</label>
-            <select name="tee_code" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-              ${Object.entries(TEE_CODES)
-                .map(
-                  ([k, v]) =>
-                    `<option value="${k}" ${Number(k) === 3 ? 'selected' : ''}>${v.label}</option>`
-                )
-                .join('')}
-            </select>
+        <div style="background:var(--bg); padding:10px; border-radius:8px;">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">저장할 티박스 선택 (체크된 티박스 저장)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            ${Object.entries(TEE_CODES)
+              .map(
+                ([k, v]) => `
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:600; cursor:pointer;">
+                  <input type="checkbox" name="selected_tees" value="${k}" ${Number(k) === 3 ? 'checked' : ''} style="width:16px; height:16px;" />
+                  ${escapeHtml(v.label)}
+                </label>
+              `
+              )
+              .join('')}
           </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
             <input type="number" step="0.1" name="course_rating" value="72.0" required
@@ -2399,26 +2418,11 @@ async function renderCoursesAndPlayersTab(container) {
 
     const clubName = String(fd.get('club_name') || '').trim();
     const courseName = String(fd.get('course_name') || '').trim();
-    const teeCode = Number(fd.get('tee_code'));
+    const selectedTees = fd.getAll('selected_tees').map((v) => Number(v));
 
-    const dup = findDuplicateCourseTee({
-      clubName,
-      courseName,
-      teeCode,
-      clubs,
-      courses,
-      tees
-    });
-
-    if (dup) {
-      const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
-      const ok = confirm(
-        `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 새로 저장하시겠습니까?`
-      );
-      if (!ok) {
-        showToast('⚠️ 같은 구장·코스·티박스가 이미 있어 저장을 취소했습니다.', 3000);
-        return;
-      }
+    if (selectedTees.length === 0) {
+      showToast('저장할 티박스를 최소 1개 이상 선택해 주세요.');
+      return;
     }
 
     let totalPar = 0;
@@ -2448,22 +2452,24 @@ async function renderCoursesAndPlayersTab(container) {
       par: totalPar
     });
 
-    const teeId = await addRecord('tee_info', {
-      course_id: courseId,
-      tee_code: teeCode,
-      course_rating: Number(fd.get('course_rating')),
-      slope_rating: Number(fd.get('slope_rating'))
-    });
-
-    for (const h of holesPayload) {
-      await addRecord('hole_info', {
-        tee_id: teeId,
+    for (const teeCode of selectedTees) {
+      const teeId = await addRecord('tee_info', {
         course_id: courseId,
-        ...h
+        tee_code: teeCode,
+        course_rating: Number(fd.get('course_rating')),
+        slope_rating: Number(fd.get('slope_rating'))
       });
+
+      for (const h of holesPayload) {
+        await addRecord('hole_info', {
+          tee_id: teeId,
+          course_id: courseId,
+          ...h
+        });
+      }
     }
 
-    showToast(`${clubName} (Par ${totalPar}) 18홀 등록 완료!`);
+    showToast(`${clubName} (${selectedTees.length}개 티박스 · Par ${totalPar}) 등록 완료!`);
     await renderCurrentTab();
   });
 
@@ -2690,199 +2696,180 @@ async function renderStatsTab(container) {
     `;
   };
 
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
-      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
-        <div style="background:var(--bg); padding:12px; border-radius:10px;">
-          <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
-          <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
-        </div>
-        <div style="background:var(--bg); padding:12px; border-radius:10px;">
-          <div style="font-size:12px; color:var(--text-sub);">홀당 평균 퍼팅</div>
-          <strong style="font-size:21px;">${overall.avgPuttsPerHole ?? '-'} 개</strong>
-        </div>
-        <div style="background:var(--bg); padding:12px; border-radius:10px;">
-          <div style="font-size:12px; color:var(--text-sub);">페어웨이 안착률 (FIR)</div>
-          <strong style="font-size:20px;">${overall.fir.rate ?? '-'}%</strong>
-          <div style="font-size:11px; color:var(--text-sub);">(${overall.fir.hits}/${overall.fir.opportunities})</div>
-        </div>
-        <div style="background:var(--bg); padding:12px; border-radius:10px;">
-          <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
-          <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
-          <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
-        </div>
-      </div>
+  const switcherHtml = `
+    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px;">
+      <button type="button" id="btn-view-stats" class="btn ${state.statsView === 'stats' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        📊 통계 보기
+      </button>
+      <button type="button" id="btn-view-bag" class="btn ${state.statsView === 'bag' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        🎒 내 가방 설정
+      </button>
     </div>
+  `;
 
-    <div class="card">
-      <h2 class="card-title"><span>🎯 홀별 스코어 분포</span></h2>
-      ${
-        overall.playedHoles === 0
-          ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">아직 기록된 홀 스코어가 없습니다.</p>`
-          : `
-        <div style="display:grid; gap:8px;">
-          ${distItems
+  if (state.statsView === 'bag') {
+    container.innerHTML = `
+      ${switcherHtml}
+      <div class="card">
+        <h2 class="card-title">
+          <span>🎒 내 가방 설정</span>
+          <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
+            보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
+          </span>
+        </h2>
+        <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
+          체크된 클럽만 스코어카드 샷 입력 목록에 표시됩니다. 모델명이나 캐리 거리를 수정한 뒤 저장하세요.
+        </p>
+
+        <div style="display:grid; gap:8px; margin-bottom:12px;">
+          ${sortedBag
             .map((item) => {
-              const pct = Math.round((item.count / overall.playedHoles) * 1000) / 10;
+              const codeInfo = CLUB_CODES[item.club_code];
               return `
-                <div>
-                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:3px;">
-                    <span style="font-weight:600;">${item.label}</span>
-                    <span><strong>${item.count}홀</strong> (${pct}%)</span>
-                  </div>
-                  <div style="width:100%; height:10px; background:var(--bg); border-radius:999px; overflow:hidden;">
-                    <div style="width:${pct}%; height:100%; background:${item.color}; border-radius:999px;"></div>
-                  </div>
+                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 64px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
+                  Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
+                }; min-width:0;">
+                  <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
+                Number(item.is_active) === 1 ? 'checked' : ''
+              } style="width:18px; height:18px;" />
+                  <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
+                  <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
+                item.brand_model || ''
+              )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
+                  <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
+                item.carry_distance ?? 0
+              }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
+                  <button type="button" class="btn-del-bag" data-id="${item.id}"
+                    style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
                 </div>
               `;
             })
             .join('')}
         </div>
-      `
-      }
-    </div>
 
-    <div class="card">
-      <h2 class="card-title"><span>🎯 에이밍 방향 분포</span></h2>
-      ${renderFreqList(shotStats.topAimings, '기록된 에이밍 데이터가 없습니다.')}
-    </div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-save-bag" style="margin-bottom:12px;">
+          💾 골프백 변경사항 저장
+        </button>
 
-    <div class="card">
-      <h2 class="card-title">
-        <span>💥 컨택 품질 분포</span>
-        <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R (${shotStats.totalRecent10Shots}샷)</span>
-      </h2>
-      <div style="display:grid; gap:6px;">
-        ${shotStats.keyContactMetrics
-          .map(
-            (m) => `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
-            <span style="font-weight:700;">${escapeHtml(m.label)}</span>
-            <span style="text-align:right; font-weight:700; color:var(--primary);">
-              전체 ${m.allPct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.allCount}샷)</span>
-              · 최근10R ${m.recent10Pct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.recent10Count}샷)</span>
-            </span>
+        <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+          <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+            ${Object.entries(CLUB_CODES)
+              .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
+              .join('')}
+          </select>
+          <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
+            + 내 골프백에 클럽 추가
+          </button>
+        </form>
+      </div>
+    `;
+  } else {
+    container.innerHTML = `
+      ${switcherHtml}
+      <div class="card">
+        <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
+            <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">홀당 평균 퍼팅</div>
+            <strong style="font-size:21px;">${overall.avgPuttsPerHole ?? '-'} 개</strong>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">페어웨이 안착률 (FIR)</div>
+            <strong style="font-size:20px;">${overall.fir.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">(${overall.fir.hits}/${overall.fir.opportunities})</div>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
+            <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🎯 홀별 스코어 분포</span></h2>
+        ${
+          overall.playedHoles === 0
+            ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">아직 기록된 홀 스코어가 없습니다.</p>`
+            : `
+          <div style="display:grid; gap:8px;">
+            ${distItems
+              .map((item) => {
+                const pct = Math.round((item.count / overall.playedHoles) * 1000) / 10;
+                return `
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:3px;">
+                      <span style="font-weight:600;">${item.label}</span>
+                      <span><strong>${item.count}홀</strong> (${pct}%)</span>
+                    </div>
+                    <div style="width:100%; height:10px; background:var(--bg); border-radius:999px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:${item.color}; border-radius:999px;"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
           </div>
         `
-          )
-          .join('')}
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title"><span>🧭 초기 공방향 분포</span></h2>
-      ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
-    </div>
-
-    <div class="card">
-      <h2 class="card-title"><span>🌀 구질(휘어짐) 분포</span></h2>
-      ${renderFreqList(shotStats.topCurves, '기록된 구질 데이터가 없습니다.')}
-    </div>
-
-    <div class="card">
-      <h2 class="card-title"><span>🏌️ 클럽별 사용 통계 & 평균 남은거리</span></h2>
-      ${
-        shotStats.clubList.length === 0
-          ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">클럽을 선택해 샷을 기록하면 통계가 표시됩니다.</p>`
-          : `
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:center;">
-            <thead>
-              <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
-                <th style="padding:8px 6px; text-align:left;">클럽</th>
-                <th style="padding:8px 6px;">사용 수</th>
-                <th style="padding:8px 6px;">실측 평균</th>
-                <th style="padding:8px 6px;">설정 캐리</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${shotStats.clubList
-                .map((c) => {
-                  const bagItem = sortedBag.find((b) => Number(b.club_code) === Number(c.code));
-                  const unitLabel = c.isPutter ? '걸음' : 'm';
-                  return `
-                    <tr style="border-bottom:1px solid var(--border);">
-                      <td style="padding:8px 6px; text-align:left; font-weight:700;">
-                        ${escapeHtml(c.short)} <span style="font-weight:400; color:var(--text-sub); font-size:12px;">${escapeHtml(
-                    bagItem?.brand_model || ''
-                  )}</span>
-                      </td>
-                      <td style="padding:8px 6px;">${c.count}회</td>
-                      <td style="padding:8px 6px; font-weight:700; color:var(--primary);">${
-                        c.avgDistance ? c.avgDistance + unitLabel : '-'
-                      }</td>
-                      <td style="padding:8px 6px; color:var(--text-sub);">${
-                        !c.isPutter && bagItem?.carry_distance ? bagItem.carry_distance + 'm' : '-'
-                      }</td>
-                    </tr>
-                  `;
-                })
-                .join('')}
-            </tbody>
-          </table>
-        </div>
-      `
-      }
-    </div>
-
-    <div class="card">
-      <h2 class="card-title">
-        <span>🎒 내 골프백 구성 편집</span>
-        <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
-          보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
-        </span>
-      </h2>
-      <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
-        체크된 클럽만 스코어카드 샷 입력 목록에 표시됩니다. 모델명이나 캐리 거리를 수정한 뒤 저장하세요.
-      </p>
-
-      <div style="display:grid; gap:8px; margin-bottom:12px;">
-        ${sortedBag
-          .map((item) => {
-            const codeInfo = CLUB_CODES[item.club_code];
-            return `
-              <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 64px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
-                Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
-              }; min-width:0;">
-                <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
-              Number(item.is_active) === 1 ? 'checked' : ''
-            } style="width:18px; height:18px;" />
-                <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
-                <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
-              item.brand_model || ''
-            )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
-                <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
-              item.carry_distance ?? 0
-            }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
-                <button type="button" class="btn-del-bag" data-id="${item.id}"
-                  style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
-              </div>
-            `;
-          })
-          .join('')}
+        }
       </div>
 
-      <button type="button" class="btn btn-primary btn-block" id="btn-save-bag" style="margin-bottom:12px;">
-        💾 골프백 변경사항 저장
-      </button>
+      <div class="card">
+        <h2 class="card-title"><span>🎯 에이밍 방향 분포</span></h2>
+        ${renderFreqList(shotStats.topAimings, '기록된 에이밍 데이터가 없습니다.')}
+      </div>
 
-      <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
-        <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
-          ${Object.entries(CLUB_CODES)
-            .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
+      <div class="card">
+        <h2 class="card-title">
+          <span>💥 컨택 품질 분포</span>
+          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R (${shotStats.totalRecent10Shots}샷)</span>
+        </h2>
+        <div style="display:grid; gap:6px;">
+          ${shotStats.keyContactMetrics
+            .map(
+              (m) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
+              <span style="font-weight:700;">${escapeHtml(m.label)}</span>
+              <span style="text-align:right; font-weight:700; color:var(--primary);">
+                전체 ${m.allPct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.allCount}샷)</span>
+                · 최근10R ${m.recent10Pct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.recent10Count}샷)</span>
+              </span>
+            </div>
+          `
+            )
             .join('')}
-        </select>
-        <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
-          style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-        <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
-          style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
-          + 내 골프백에 클럽 추가
-        </button>
-      </form>
-    </div>
-  `;
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🧭 초기 공방향 분포</span></h2>
+        ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🌀 구질(휘어짐) 분포</span></h2>
+        ${renderFreqList(shotStats.topCurves, '기록된 구질 데이터가 없습니다.')}
+      </div>
+    `;
+  }
+
+  document.getElementById('btn-view-stats')?.addEventListener('click', async () => {
+    state.statsView = 'stats';
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-view-bag')?.addEventListener('click', async () => {
+    state.statsView = 'bag';
+    await renderCurrentTab();
+  });
 
   container.querySelectorAll('.bag-active-chk').forEach((chk) => {
     chk.addEventListener('change', () => {
@@ -3063,13 +3050,10 @@ async function renderDriveSyncTab(container) {
   document.getElementById('input-local-import')?.addEventListener('change', async (e) => {
     const input = e.target;
     const file = input.files?.[0];
-    // 같은 파일을 다시 선택해도 change 이벤트가 발생하도록 항상 값을 비움
     const resetInput = () => {
       try {
         input.value = '';
-      } catch (_) {
-        /* 일부 브라우저에서 무시 */
-      }
+      } catch (_) {}
     };
     if (!file) {
       resetInput();
@@ -3081,7 +3065,6 @@ async function renderDriveSyncTab(container) {
     }
     try {
       await restoreFromLocalFile(file);
-      // 복원 후에는 DB id가 바뀔 수 있으므로 진행 중이던 라운딩 선택 상태를 초기화
       state.activeRoundId = null;
       state.selectedHoleNo = 1;
       resetShotDraft();
