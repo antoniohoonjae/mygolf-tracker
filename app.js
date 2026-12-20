@@ -8,6 +8,7 @@
 
 import {
   TEE_CODES,
+  GENDER_CODES,
   GAME_MODES,
   WEATHER_CODES,
   CLUB_CODES,
@@ -326,10 +327,11 @@ async function renderHomeTab(container) {
 
   const me = players.find((p) => Number(p.id) === 1) || {
     id: 1,
-    second_name: '이',
-    first_name: '훈제',
+    second_name: '',
+    first_name: '이훈제',
     handicap: 18.0,
-    default_tee: 3
+    default_tee: 3,
+    gender: 'M'
   };
   const companions = players.filter((p) => Number(p.id) !== 1);
 
@@ -2116,14 +2118,31 @@ async function renderCoursesAndPlayersTab(container) {
   container.innerHTML = `
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
-      <form id="my-profile-form" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; min-width:0;">
-        <input type="text" name="second_name" value="${escapeHtml(me?.second_name || '이')}" placeholder="성" required
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="text" name="first_name" value="${escapeHtml(me?.first_name || '훈제')}" placeholder="이름" required
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+      <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
+        <input type="text" name="player_name" value="${escapeHtml(me ? formatPlayerName(me) : '이훈제')}" placeholder="이름 (예: 이훈제)" required
+          style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="0.1" name="handicap" value="${me?.handicap ?? 18.0}" placeholder="핸디" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-        <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:42px;">
+        <select name="default_tee" aria-label="출발 티박스"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          ${Object.entries(TEE_CODES)
+            .map(
+              ([k, v]) =>
+                `<option value="${k}" ${Number(me?.default_tee ?? 3) === Number(k) ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+            )
+            .join('')}
+        </select>
+        <select name="gender" aria-label="성별"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" ${!me?.gender ? 'selected' : ''}>성별 미지정</option>
+          ${Object.entries(GENDER_CODES)
+            .map(
+              ([k, v]) =>
+                `<option value="${k}" ${String(me?.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+            )
+            .join('')}
+        </select>
+        <button type="submit" class="btn btn-secondary" style="grid-column: span 2; width:100%; min-width:0; min-height:42px;">
           내 정보 저장
         </button>
       </form>
@@ -2136,6 +2155,22 @@ async function renderCoursesAndPlayersTab(container) {
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="0.1" name="handicap" placeholder="핸디캡" value="18.0" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        <select name="default_tee" aria-label="출발 티박스"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          ${Object.entries(TEE_CODES)
+            .map(
+              ([k, v]) =>
+                `<option value="${k}" ${Number(k) === 3 ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+            )
+            .join('')}
+        </select>
+        <select name="gender" aria-label="성별"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" selected>성별 미지정</option>
+          ${Object.entries(GENDER_CODES)
+            .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
+            .join('')}
+        </select>
         <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:42px;">
           + 동반자 추가
         </button>
@@ -2156,6 +2191,25 @@ async function renderCoursesAndPlayersTab(container) {
             style="width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
           <input type="number" step="0.1" name="handicap" value="${editingPlayer.handicap ?? 18.0}" placeholder="핸디캡" required
             style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+          <select name="default_tee" aria-label="출발 티박스"
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            ${Object.entries(TEE_CODES)
+              .map(
+                ([k, v]) =>
+                  `<option value="${k}" ${Number(editingPlayer.default_tee ?? 3) === Number(k) ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+              )
+              .join('')}
+          </select>
+          <select name="gender" aria-label="성별"
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <option value="" ${!editingPlayer.gender ? 'selected' : ''}>성별 미지정</option>
+            ${Object.entries(GENDER_CODES)
+              .map(
+                ([k, v]) =>
+                  `<option value="${k}" ${String(editingPlayer.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+              )
+              .join('')}
+          </select>
           <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:38px;">
             💾 동반자 수정 저장
           </button>
@@ -2177,7 +2231,7 @@ async function renderCoursesAndPlayersTab(container) {
                     : 'var(--border)'
                 }; padding:6px 10px; border-radius:999px; font-size:13px; max-width:100%;">
                   <strong>${escapeHtml(formatPlayerName(p))}</strong>
-                  <span style="color:var(--text-sub);">HC ${p.handicap}</span>
+                  <span style="color:var(--text-sub);">HC ${p.handicap}${p.gender && GENDER_CODES[p.gender] ? ` · ${escapeHtml(GENDER_CODES[p.gender])}` : ''}${p.default_tee && TEE_CODES[p.default_tee] ? ` · ${escapeHtml(TEE_CODES[p.default_tee].label)}` : ''}</span>
                   <button type="button" class="btn-edit-player" data-id="${p.id}"
                     style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:11px; padding:2px 7px; border-radius:999px; cursor:pointer;">수정</button>
                   <button type="button" class="btn-del-player" data-id="${p.id}"
@@ -2372,12 +2426,15 @@ async function renderCoursesAndPlayersTab(container) {
   document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
     await putRecord('player_info', {
       id: 1,
-      second_name: String(fd.get('second_name') || '').trim(),
-      first_name: String(fd.get('first_name') || '').trim(),
+      second_name: '',
+      first_name: fullName,
       handicap: Number(fd.get('handicap')),
-      default_tee: me?.default_tee || 3
+      default_tee: Number(fd.get('default_tee') || 3),
+      gender: String(fd.get('gender') || '')
     });
     showToast('내 프로필 정보가 저장되었습니다.');
     await renderCurrentTab();
@@ -2393,7 +2450,8 @@ async function renderCoursesAndPlayersTab(container) {
       second_name: '',
       first_name: fullName,
       handicap: Number(fd.get('handicap')),
-      default_tee: 3
+      default_tee: Number(fd.get('default_tee') || 3),
+      gender: String(fd.get('gender') || '')
     });
     showToast('동반자가 추가되었습니다.');
     await renderCurrentTab();
@@ -2426,7 +2484,9 @@ async function renderCoursesAndPlayersTab(container) {
       ...editingPlayer,
       second_name: '',
       first_name: fullName,
-      handicap: Number(fd.get('handicap'))
+      handicap: Number(fd.get('handicap')),
+      default_tee: Number(fd.get('default_tee') || 3),
+      gender: String(fd.get('gender') || '')
     });
     state.editingPlayerId = null;
     showToast('동반자 정보가 수정되었습니다.');

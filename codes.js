@@ -16,6 +16,11 @@ export const GAME_MODES = {
   2: '좌충우돌 (6홀 로테이션)'
 };
 
+export const GENDER_CODES = {
+  M: '남성',
+  F: '여성'
+};
+
 export const WEATHER_CODES = {
   1: '맑음 ☀️',
   2: '구름/흐림 ⛅',
