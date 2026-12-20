@@ -310,7 +310,7 @@ export async function seedInitialData() {
     await putRecord('player_info', {
       id: 1,
       second_name: '',
-      first_name: '이훈제',
+      first_name: '',
       handicap: 18.0,
       default_tee: 3,
       gender: 'M'
