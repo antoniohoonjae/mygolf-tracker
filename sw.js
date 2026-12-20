@@ -4,7 +4,7 @@
  * iOS Safari / Android Chrome / Samsung Internet 공통
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v9';
+const CACHE_NAME = 'mygolf-pwa-cache-v11';
 
 const APP_SHELL_FILES = [
   './',

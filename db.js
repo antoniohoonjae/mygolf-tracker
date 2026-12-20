@@ -316,29 +316,8 @@ export async function seedInitialData() {
     });
   }
 
-  const existingBag = await getAll('my_bag');
-  if (!existingBag || existingBag.length === 0) {
-const defaultClubs = [
-      { club_code: 10, brand_model: '', carry_distance: 210, is_active: 1 },
-      { club_code: 21, brand_model: '', carry_distance: 190, is_active: 1 },
-      { club_code: 32, brand_model: '', carry_distance: 175, is_active: 1 },
-      { club_code: 34, brand_model: '', carry_distance: 160, is_active: 1 },
-      { club_code: 45, brand_model: '', carry_distance: 150, is_active: 1 },
-      { club_code: 46, brand_model: '', carry_distance: 140, is_active: 1 },
-      { club_code: 47, brand_model: '', carry_distance: 130, is_active: 1 },
-      { club_code: 48, brand_model: '', carry_distance: 120, is_active: 1 },
-      { club_code: 49, brand_model: '', carry_distance: 110, is_active: 1 },
-      { club_code: 50, brand_model: '', carry_distance: 100, is_active: 1 },
-      { club_code: 52, brand_model: '', carry_distance: 85, is_active: 1 },
-      { club_code: 56, brand_model: '', carry_distance: 70, is_active: 1 },
-      { club_code: 60, brand_model: '', carry_distance: 55, is_active: 1 },
-      { club_code: 90, brand_model: '', carry_distance: 0, is_active: 1 }
-    ];
-
-    for (const club of defaultClubs) {
-      await addRecord('my_bag', club);
-    }
-  }
+  // 초기 세팅/초기화 시 내 가방(my_bag)은 비어 있는 상태로 시작하며,
+  // 사용자가 '내 가방 설정' 화면 하단의 클럽 추가 폼으로 직접 추가합니다.
 
   return db;
 }
