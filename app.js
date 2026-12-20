@@ -1,13 +1,15 @@
 /**
- * app.js (v1.002)
+ * app.js (v1.001.261220-002)
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - 온라인 복귀 시 대기 큐(mygolf_dirty_round_uids) 자동 재전송
  * - 라운드 삭제 시 Tombstone 기록(recordRoundTombstone)
  * - 드라이브 동기화 탭에서 원격 modifiedTime vs 로컬 syncedAt 비교 및 대기 큐 경고 UI 표시
+ * - 새 구장 등록 시 중복 구장·코스·티박스 확인 및 폼 중복 제출 방지
  */
 
 import {
   TEE_CODES,
+  TEE_ORDER,
   GENDER_CODES,
   GAME_MODES,
   WEATHER_CODES,
@@ -328,10 +330,10 @@ async function renderHomeTab(container) {
   const me = players.find((p) => Number(p.id) === 1) || {
     id: 1,
     second_name: '',
-    first_name: '이훈제',
-    handicap: 18.0,
-    default_tee: 3,
-    gender: 'M'
+    first_name: '',
+    handicap: 0,
+    default_tee: null,
+    gender: ''
   };
   const companions = players.filter((p) => Number(p.id) !== 1);
 
@@ -400,7 +402,7 @@ async function renderHomeTab(container) {
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디캡 (${escapeHtml(
                 formatPlayerName(me)
               )})</label>
-              <input type="number" step="0.1" name="my_handi" value="${me.handicap ?? 18}" required
+              <input type="number" step="1" name="my_handi" value="${me.handicap ?? 0}" required
                 style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
             </div>
             <div style="min-width:0;">
@@ -426,7 +428,7 @@ async function renderHomeTab(container) {
                   <option value="">동반자${idx} 없음</option>
                   ${companionSelectOptions}
                 </select>
-                <input type="number" step="0.1" name="comp${idx}_handi" id="comp${idx}_handi" placeholder="핸디"
+                <input type="number" step="1" name="comp${idx}_handi" id="comp${idx}_handi" placeholder="핸디"
                   style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px;" />
               </div>
             `
@@ -506,45 +508,53 @@ async function renderHomeTab(container) {
     });
   });
 
-  document.getElementById('new-round-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
+  const newRoundForm = document.getElementById('new-round-form');
+  if (newRoundForm) {
+    let submitting = false;
+    newRoundForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      const fd = new FormData(e.target);
 
-    const gameMode = Number(fd.get('game_mode'));
-    const c1 = fd.get('comp1_id');
-    const c2 = fd.get('comp2_id');
-    const c3 = fd.get('comp3_id');
+      const gameMode = Number(fd.get('game_mode'));
+      const c1 = fd.get('comp1_id');
+      const c2 = fd.get('comp2_id');
+      const c3 = fd.get('comp3_id');
 
-    if (gameMode === 2 && (!c1 || !c2 || !c3)) {
-      showToast('좌충우돌 모드는 동반자 3명을 모두 선택해야 합니다.');
-      return;
-    }
+      if (gameMode === 2 && (!c1 || !c2 || !c3)) {
+        showToast('좌충우돌 모드는 동반자 3명을 모두 선택해야 합니다.');
+        return;
+      }
 
-    try {
-      const newId = await createNewRound({
-        tee_id: Number(fd.get('tee_id')),
-        round_date: fd.get('round_date'),
-        game_mode: gameMode,
-        my_handi: Number(fd.get('my_handi')),
-        comp1_id: c1 ? Number(c1) : null,
-        comp1_handi: c1 ? Number(fd.get('comp1_handi') || 0) : null,
-        comp2_id: c2 ? Number(c2) : null,
-        comp2_handi: c2 ? Number(fd.get('comp2_handi') || 0) : null,
-        comp3_id: c3 ? Number(c3) : null,
-        comp3_handi: c3 ? Number(fd.get('comp3_handi') || 0) : null,
-        weather: Number(fd.get('weather')),
-        memo: fd.get('memo')
-      });
+      submitting = true;
+      try {
+        const newId = await createNewRound({
+          tee_id: Number(fd.get('tee_id')),
+          round_date: fd.get('round_date'),
+          game_mode: gameMode,
+          my_handi: Number(fd.get('my_handi')),
+          comp1_id: c1 ? Number(c1) : null,
+          comp1_handi: c1 ? Number(fd.get('comp1_handi') || 0) : null,
+          comp2_id: c2 ? Number(c2) : null,
+          comp2_handi: c2 ? Number(fd.get('comp2_handi') || 0) : null,
+          comp3_id: c3 ? Number(c3) : null,
+          comp3_handi: c3 ? Number(fd.get('comp3_handi') || 0) : null,
+          weather: Number(fd.get('weather')),
+          memo: fd.get('memo')
+        });
 
-      state.activeRoundId = newId;
-      state.selectedHoleNo = 1;
-      resetShotDraft();
-      showToast('새 라운딩 18홀 카드가 생성되었습니다!');
-      await switchTab('round');
-    } catch (err) {
-      showToast(`라운딩 생성 오류: ${err.message}`);
-    }
-  });
+        state.activeRoundId = newId;
+        state.selectedHoleNo = 1;
+        resetShotDraft();
+        showToast('새 라운딩 18홀 카드가 생성되었습니다!');
+        await switchTab('round');
+      } catch (err) {
+        showToast(`라운딩 생성 오류: ${err.message}`);
+      } finally {
+        submitting = false;
+      }
+    });
+  }
 
   container.querySelectorAll('.btn-open-round').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -560,7 +570,6 @@ async function renderHomeTab(container) {
       const rId = Number(btn.dataset.id);
       if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
 
-      // 다른 기기 백업과 병합할 때 되살아나지 않도록 삭제 기록(Tombstone) 저장
       const targetRound = await getById('rounds', rId);
       if (targetRound) {
         const uid = ensureRoundUid(targetRound);
@@ -1915,82 +1924,92 @@ async function renderRoundTab(container) {
     });
   });
 
-  document.getElementById('add-shot-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
+  const addShotForm = document.getElementById('add-shot-form');
+  if (addShotForm) {
+    let savingShot = false;
+    addShotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (savingShot) return;
+      const fd = new FormData(e.target);
 
-    const clubVal = fd.get('club');
-    if (!clubVal) {
-      showToast('사용 클럽은 반드시 선택해야 저장됩니다.');
-      document.getElementById('shot-club-select')?.focus();
-      return;
-    }
+      const clubVal = fd.get('club');
+      if (!clubVal) {
+        showToast('사용 클럽은 반드시 선택해야 저장됩니다.');
+        document.getElementById('shot-club-select')?.focus();
+        return;
+      }
 
-    if (state.shotDraftGridPos != null && state.shotDraftZone == null) {
-      showToast('GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요.');
-      return;
-    }
+      if (state.shotDraftGridPos != null && state.shotDraftZone == null) {
+        showToast('GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요.');
+        return;
+      }
 
-    const spotRaw = fd.get('result_spot');
-    const lieVal = fd.get('lie');
-    const aimingVal = fd.get('aiming');
-    const contactVal = fd.get('contact');
-    const dirVal = fd.get('target_dir');
-    const curveVal = fd.get('curve');
-    const spotVal = spotRaw ? Number(spotRaw) : null;
-    const remainVal = fd.get('remain_distance') ? Number(fd.get('remain_distance')) : null;
+      savingShot = true;
+      try {
+        const spotRaw = fd.get('result_spot');
+        const lieVal = fd.get('lie');
+        const aimingVal = fd.get('aiming');
+        const contactVal = fd.get('contact');
+        const dirVal = fd.get('target_dir');
+        const curveVal = fd.get('curve');
+        const spotVal = spotRaw ? Number(spotRaw) : null;
+        const remainVal = fd.get('remain_distance') ? Number(fd.get('remain_distance')) : null;
 
-    const payload = {
-      round_id: Number(round.id),
-      hole_card_id: currentCard.id,
-      hole_no: Number(currentCard.hole_no),
-      shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
-      club: Number(clubVal),
-      lie: lieVal ? Number(lieVal) : null,
-      aiming: aimingVal ? Number(aimingVal) : null,
-      remain_distance: remainVal,
-      distance: remainVal,
-      contact: contactVal ? Number(contactVal) : null,
-      target_dir: dirVal ? Number(dirVal) : null,
-      curve: curveVal ? Number(curveVal) : null,
-      miss_shape: curveVal ? Number(curveVal) : null,
-      result_spot: spotVal,
-      penalty: Number(fd.get('penalty') || 0),
-      memo: editingShot?.memo || ''
-    };
+        const payload = {
+          round_id: Number(round.id),
+          hole_card_id: currentCard.id,
+          hole_no: Number(currentCard.hole_no),
+          shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
+          club: Number(clubVal),
+          lie: lieVal ? Number(lieVal) : null,
+          aiming: aimingVal ? Number(aimingVal) : null,
+          remain_distance: remainVal,
+          distance: remainVal,
+          contact: contactVal ? Number(contactVal) : null,
+          target_dir: dirVal ? Number(dirVal) : null,
+          curve: curveVal ? Number(curveVal) : null,
+          miss_shape: curveVal ? Number(curveVal) : null,
+          result_spot: spotVal,
+          penalty: Number(fd.get('penalty') || 0),
+          memo: editingShot?.memo || ''
+        };
 
-    if (editingShot) {
-      await putRecord('shots', { id: editingShot.id, ...payload });
-      resetShotDraft();
-      showToast(
-        spotVal === 99
-          ? `#${payload.shot_no}번 샷 홀인으로 수정되었습니다.`
-          : `#${payload.shot_no}번 샷이 수정되었습니다.`
-      );
-    } else {
-      await addRecord('shots', payload);
-      resetShotDraft();
-      showToast(
-        spotVal === 99
-          ? `⛳ 홀인! (#${holeShots.length + 1}타)`
-          : `#${holeShots.length + 1}번 샷이 저장되었습니다.`
-      );
-    }
+        if (editingShot) {
+          await putRecord('shots', { id: editingShot.id, ...payload });
+          resetShotDraft();
+          showToast(
+            spotVal === 99
+              ? `#${payload.shot_no}번 샷 홀인으로 수정되었습니다.`
+              : `#${payload.shot_no}번 샷이 수정되었습니다.`
+          );
+        } else {
+          await addRecord('shots', payload);
+          resetShotDraft();
+          showToast(
+            spotVal === 99
+              ? `⛳ 홀인! (#${holeShots.length + 1}타)`
+              : `#${holeShots.length + 1}번 샷이 저장되었습니다.`
+          );
+        }
 
-    const updatedShots = await getByIndex('shots', 'hole_card_id', currentCard.id);
-    const derived = deriveHoleMetricsFromShots(currentCard.par, updatedShots);
-    if (derived) {
-      Object.assign(currentCard, derived);
-    } else {
-      currentCard.my_score = null;
-      currentCard.putts = null;
-      currentCard.penalty_strokes = 0;
-      currentCard.fir = null;
-      currentCard.gir = null;
-    }
-    await putRecord('hole_cards', currentCard);
-    await renderCurrentTab();
-  });
+        const updatedShots = await getByIndex('shots', 'hole_card_id', currentCard.id);
+        const derived = deriveHoleMetricsFromShots(currentCard.par, updatedShots);
+        if (derived) {
+          Object.assign(currentCard, derived);
+        } else {
+          currentCard.my_score = null;
+          currentCard.putts = null;
+          currentCard.penalty_strokes = 0;
+          currentCard.fir = null;
+          currentCard.gir = null;
+        }
+        await putRecord('hole_cards', currentCard);
+        await renderCurrentTab();
+      } finally {
+        savingShot = false;
+      }
+    });
+  }
 
   container.querySelectorAll('.btn-del-shot').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -2119,22 +2138,23 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
-        <input type="text" name="player_name" value="${escapeHtml(me ? formatPlayerName(me) : '이훈제')}" placeholder="이름 (예: 이훈제)" required
+        <input type="text" name="player_name" value="${escapeHtml(me ? `${me.second_name || ''}${me.first_name || ''}`.trim() : '')}" placeholder="내 이름" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="number" step="0.1" name="handicap" value="${me?.handicap ?? 18.0}" placeholder="핸디" required
+        <input type="number" step="1" name="handicap" value="${me?.handicap ?? 0}" placeholder="핸디" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <select name="default_tee" aria-label="출발 티박스"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          ${Object.entries(TEE_CODES)
+          <option value="" ${!me?.default_tee ? 'selected' : ''}>출발티</option>
+          ${TEE_ORDER.filter((k) => TEE_CODES[k])
             .map(
-              ([k, v]) =>
-                `<option value="${k}" ${Number(me?.default_tee ?? 3) === Number(k) ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+              (k) =>
+                `<option value="${k}" ${Number(me?.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
             )
             .join('')}
         </select>
         <select name="gender" aria-label="성별"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          <option value="" ${!me?.gender ? 'selected' : ''}>성별 미지정</option>
+          <option value="" ${!me?.gender ? 'selected' : ''}>성별</option>
           ${Object.entries(GENDER_CODES)
             .map(
               ([k, v]) =>
@@ -2151,22 +2171,22 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card" id="companion-manager-card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
       <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
-        <input type="text" name="player_name" placeholder="동반자 이름 (예: 김철수)" required
+        <input type="text" name="player_name" placeholder="동반자 이름" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="number" step="0.1" name="handicap" placeholder="핸디캡" value="18.0" required
+        <input type="number" step="1" name="handicap" placeholder="핸디캡" value="0" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <select name="default_tee" aria-label="출발 티박스"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          ${Object.entries(TEE_CODES)
+          <option value="" selected>출발티</option>
+          ${TEE_ORDER.filter((k) => TEE_CODES[k])
             .map(
-              ([k, v]) =>
-                `<option value="${k}" ${Number(k) === 3 ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+              (k) => `<option value="${k}">${escapeHtml(TEE_CODES[k].label)}</option>`
             )
             .join('')}
         </select>
         <select name="gender" aria-label="성별"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          <option value="" selected>성별 미지정</option>
+          <option value="" selected>성별</option>
           ${Object.entries(GENDER_CODES)
             .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
             .join('')}
@@ -2187,22 +2207,23 @@ async function renderCoursesAndPlayersTab(container) {
               취소
             </button>
           </div>
-          <input type="text" name="player_name" value="${escapeHtml(formatPlayerName(editingPlayer))}" placeholder="이름" required
+          <input type="text" name="player_name" value="${escapeHtml(formatPlayerName(editingPlayer))}" placeholder="동반자 이름" required
             style="width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
-          <input type="number" step="0.1" name="handicap" value="${editingPlayer.handicap ?? 18.0}" placeholder="핸디캡" required
+          <input type="number" step="1" name="handicap" value="${editingPlayer.handicap ?? 0}" placeholder="핸디캡" required
             style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
           <select name="default_tee" aria-label="출발 티박스"
             style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-            ${Object.entries(TEE_CODES)
+            <option value="" ${!editingPlayer.default_tee ? 'selected' : ''}>출발티</option>
+            ${TEE_ORDER.filter((k) => TEE_CODES[k])
               .map(
-                ([k, v]) =>
-                  `<option value="${k}" ${Number(editingPlayer.default_tee ?? 3) === Number(k) ? 'selected' : ''}>출발티: ${escapeHtml(v.label)}</option>`
+                (k) =>
+                  `<option value="${k}" ${Number(editingPlayer.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
               )
               .join('')}
           </select>
           <select name="gender" aria-label="성별"
             style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-            <option value="" ${!editingPlayer.gender ? 'selected' : ''}>성별 미지정</option>
+            <option value="" ${!editingPlayer.gender ? 'selected' : ''}>성별</option>
             ${Object.entries(GENDER_CODES)
               .map(
                 ([k, v]) =>
@@ -2433,7 +2454,7 @@ async function renderCoursesAndPlayersTab(container) {
       second_name: '',
       first_name: fullName,
       handicap: Number(fd.get('handicap')),
-      default_tee: Number(fd.get('default_tee') || 3),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
     });
     showToast('내 프로필 정보가 저장되었습니다.');
@@ -2450,7 +2471,7 @@ async function renderCoursesAndPlayersTab(container) {
       second_name: '',
       first_name: fullName,
       handicap: Number(fd.get('handicap')),
-      default_tee: Number(fd.get('default_tee') || 3),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
     });
     showToast('동반자가 추가되었습니다.');
@@ -2485,7 +2506,7 @@ async function renderCoursesAndPlayersTab(container) {
       second_name: '',
       first_name: fullName,
       handicap: Number(fd.get('handicap')),
-      default_tee: Number(fd.get('default_tee') || 3),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
     });
     state.editingPlayerId = null;
@@ -2504,66 +2525,102 @@ async function renderCoursesAndPlayersTab(container) {
     });
   });
 
-  document.getElementById('add-course-master-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
+  const addCourseForm = document.getElementById('add-course-master-form');
+  if (addCourseForm) {
+    let savingCourse = false;
+    addCourseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (savingCourse) return;
+      const fd = new FormData(e.target);
 
-    const clubName = String(fd.get('club_name') || '').trim();
-    const courseName = String(fd.get('course_name') || '').trim();
-    const selectedTees = fd.getAll('selected_tees').map((v) => Number(v));
+      const clubName = String(fd.get('club_name') || '').trim();
+      const courseName = String(fd.get('course_name') || '').trim();
+      const selectedTees = fd.getAll('selected_tees').map((v) => Number(v));
 
-    if (selectedTees.length === 0) {
-      showToast('저장할 티박스를 최소 1개 이상 선택해 주세요.');
-      return;
-    }
-
-    let totalPar = 0;
-    const holesPayload = [];
-    for (let i = 1; i <= 18; i++) {
-      const parVal = Number(fd.get(`par_${i}`));
-      totalPar += parVal;
-      holesPayload.push({
-        hole_no: i,
-        par: parVal,
-        handicap: Number(fd.get(`hcp_${i}`)),
-        distance: Number(fd.get(`dist_${i}`))
-      });
-    }
-
-    const clubId = await addRecord('club_info', {
-      name: clubName,
-      address: '',
-      tel: '',
-      email: ''
-    });
-
-    const courseId = await addRecord('course_info', {
-      club_id: clubId,
-      name: courseName,
-      hole_count: 18,
-      par: totalPar
-    });
-
-    for (const teeCode of selectedTees) {
-      const teeId = await addRecord('tee_info', {
-        course_id: courseId,
-        tee_code: teeCode,
-        course_rating: Number(fd.get('course_rating')),
-        slope_rating: Number(fd.get('slope_rating'))
-      });
-
-      for (const h of holesPayload) {
-        await addRecord('hole_info', {
-          tee_id: teeId,
-          course_id: courseId,
-          ...h
-        });
+      if (selectedTees.length === 0) {
+        showToast('저장할 티박스를 최소 1개 이상 선택해 주세요.');
+        return;
       }
-    }
 
-    showToast(`${clubName} (${selectedTees.length}개 티박스 · Par ${totalPar}) 등록 완료!`);
-    await renderCurrentTab();
-  });
+      const duplicateTeeCodes = selectedTees.filter((teeCode) =>
+        Boolean(
+          findDuplicateCourseTee({
+            clubName,
+            courseName,
+            teeCode,
+            clubs,
+            courses,
+            tees
+          })
+        )
+      );
+
+      if (duplicateTeeCodes.length > 0) {
+        const dupNames = duplicateTeeCodes
+          .map((code) => TEE_CODES[code]?.label || `Tee ${code}`)
+          .join(', ');
+        const ok = confirm(
+          `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${clubName}")에 같은 코스("${courseName}")의 티박스(${dupNames})가 등록되어 있습니다.\n\n그래도 저장하시겠습니까?`
+        );
+        if (!ok) {
+          showToast('⚠️ 중복 구장·코스·티박스가 있어 등록을 취소했습니다.', 3000);
+          return;
+        }
+      }
+
+      savingCourse = true;
+      try {
+        let totalPar = 0;
+        const holesPayload = [];
+        for (let i = 1; i <= 18; i++) {
+          const parVal = Number(fd.get(`par_${i}`));
+          totalPar += parVal;
+          holesPayload.push({
+            hole_no: i,
+            par: parVal,
+            handicap: Number(fd.get(`hcp_${i}`)),
+            distance: Number(fd.get(`dist_${i}`))
+          });
+        }
+
+        const clubId = await addRecord('club_info', {
+          name: clubName,
+          address: '',
+          tel: '',
+          email: ''
+        });
+
+        const courseId = await addRecord('course_info', {
+          club_id: clubId,
+          name: courseName,
+          hole_count: 18,
+          par: totalPar
+        });
+
+        for (const teeCode of selectedTees) {
+          const teeId = await addRecord('tee_info', {
+            course_id: courseId,
+            tee_code: teeCode,
+            course_rating: Number(fd.get('course_rating')),
+            slope_rating: Number(fd.get('slope_rating'))
+          });
+
+          for (const h of holesPayload) {
+            await addRecord('hole_info', {
+              tee_id: teeId,
+              course_id: courseId,
+              ...h
+            });
+          }
+        }
+
+        showToast(`${clubName} (${selectedTees.length}개 티박스 · Par ${totalPar}) 등록 완료!`);
+        await renderCurrentTab();
+      } finally {
+        savingCourse = false;
+      }
+    });
+  }
 
   container.querySelectorAll('.btn-edit-tee').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -2581,89 +2638,98 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
-  document.getElementById('edit-course-master-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!editingTee) return;
+  const editCourseForm = document.getElementById('edit-course-master-form');
+  if (editCourseForm && editingTee) {
+    let updatingCourse = false;
+    editCourseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (updatingCourse) return;
 
-    const fd = new FormData(e.target);
-    const clubName = String(fd.get('club_name') || '').trim();
-    const courseName = String(fd.get('course_name') || '').trim();
-    const teeCode = Number(fd.get('tee_code'));
+      const fd = new FormData(e.target);
+      const clubName = String(fd.get('club_name') || '').trim();
+      const courseName = String(fd.get('course_name') || '').trim();
+      const teeCode = Number(fd.get('tee_code'));
 
-    const dup = findDuplicateCourseTee({
-      clubName,
-      courseName,
-      teeCode,
-      clubs,
-      courses,
-      tees,
-      excludeTeeId: editingTee.id
-    });
+      const dup = findDuplicateCourseTee({
+        clubName,
+        courseName,
+        teeCode,
+        clubs,
+        courses,
+        tees,
+        excludeTeeId: editingTee.id
+      });
 
-    if (dup) {
-      const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
-      const ok = confirm(
-        `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 변경 내용을 저장하시겠습니까?`
-      );
-      if (!ok) {
-        showToast('⚠️ 중복 구장·코스·티박스가 있어 변경을 취소했습니다.', 3000);
-        return;
+      if (dup) {
+        const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
+        const ok = confirm(
+          `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 변경 내용을 저장하시겠습니까?`
+        );
+        if (!ok) {
+          showToast('⚠️ 중복 구장·코스·티박스가 있어 변경을 취소했습니다.', 3000);
+          return;
+        }
       }
-    }
 
-    let totalPar = 0;
-    const holesPayload = [];
-    for (let i = 1; i <= 18; i++) {
-      const parVal = Number(fd.get(`par_${i}`));
-      totalPar += parVal;
-      holesPayload.push({
-        hole_no: i,
-        par: parVal,
-        handicap: Number(fd.get(`hcp_${i}`)),
-        distance: Number(fd.get(`dist_${i}`))
-      });
-    }
+      updatingCourse = true;
+      try {
+        let totalPar = 0;
+        const holesPayload = [];
+        for (let i = 1; i <= 18; i++) {
+          const parVal = Number(fd.get(`par_${i}`));
+          totalPar += parVal;
+          holesPayload.push({
+            hole_no: i,
+            par: parVal,
+            handicap: Number(fd.get(`hcp_${i}`)),
+            distance: Number(fd.get(`dist_${i}`))
+          });
+        }
 
-    if (editingClub) {
-      await putRecord('club_info', {
-        ...editingClub,
-        name: clubName
-      });
-    }
+        if (editingClub) {
+          await putRecord('club_info', {
+            ...editingClub,
+            name: clubName
+          });
+        }
 
-    if (editingCourse) {
-      await putRecord('course_info', {
-        ...editingCourse,
-        name: courseName,
-        hole_count: 18,
-        par: totalPar
-      });
-    }
+        if (editingCourse) {
+          await putRecord('course_info', {
+            ...editingCourse,
+            name: courseName,
+            hole_count: 18,
+            par: totalPar
+          });
+        }
 
-    await putRecord('tee_info', {
-      ...editingTee,
-      tee_code: teeCode,
-      course_rating: Number(fd.get('course_rating')),
-      slope_rating: Number(fd.get('slope_rating'))
+        await putRecord('tee_info', {
+          ...editingTee,
+          tee_code: teeCode,
+          course_rating: Number(fd.get('course_rating')),
+          slope_rating: Number(fd.get('slope_rating'))
+        });
+
+        const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
+        for (const h of targetHoles) {
+          await deleteRecord('hole_info', h.id);
+        }
+
+        for (const h of holesPayload) {
+          await addRecord('hole_info', {
+            tee_id: editingTee.id,
+            course_id: editingCourse ? editingCourse.id : editingTee.course_id,
+            ...h
+          });
+        }
+
+        state.editingTeeId = null;
+        showToast(`${clubName} - ${courseName} 정보가 수정되었습니다.`);
+        await renderCurrentTab();
+      } finally {
+        updatingCourse = false;
+      }
     });
-
-    const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
-    for (const h of targetHoles) {
-      await deleteRecord('hole_info', h.id);
-    }
-
-    for (const h of holesPayload) {
-      await addRecord('hole_info', {
-        tee_id: editingTee.id,
-        course_id: editingCourse ? editingCourse.id : editingTee.course_id,
-        ...h
-      });
-    }
-
-    state.editingTeeId = null;
-    showToast(`${clubName} - ${courseName} 정보가 수정되었습니다.`);
-    await renderCurrentTab();
-  });
+  }
 
   container.querySelectorAll('.btn-del-tee').forEach((btn) => {
     btn.addEventListener('click', async () => {

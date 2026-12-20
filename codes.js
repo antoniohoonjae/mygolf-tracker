@@ -1,5 +1,5 @@
 /**
- * codes.js
+ * codes.js (v1.001.261220-001)
  * 골프 스코어카드 앱 공통 코드 정의 및 한 줄 요약 단축 맵
  */
 
@@ -10,6 +10,8 @@ export const TEE_CODES = {
   4: { label: '노란티', color: '#eab308' },
   5: { label: '빨간티', color: '#dc2626' }
 };
+
+export const TEE_ORDER = [1, 3, 4, 2, 5];
 
 export const GAME_MODES = {
   1: '일반 스트로크',

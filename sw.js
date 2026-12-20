@@ -1,10 +1,10 @@
 /**
- * sw.js
+ * sw.js (v1.001.261220-001)
  * 오프라인 실행을 위한 Service Worker (Network-first 전략)
  * iOS Safari / Android Chrome / Samsung Internet 공통
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v12';
+const CACHE_NAME = 'mygolf-pwa-cache-v1.001.261220-001';
 
 const APP_SHELL_FILES = [
   './',
@@ -25,10 +25,9 @@ const APP_SHELL_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      // 파일 하나가 404여도 서비스워커 설치 전체가 실패하지 않도록 개별 추가
       Promise.allSettled(
         APP_SHELL_FILES.map((file) =>
-          cache.add(file).catch((err) => console.warn('[SW] 캐시 추가 실패:', file, err))
+          cache.add(new Request(file, { cache: 'reload' })).catch((err) => console.warn('[SW] 캐시 추가 실패:', file, err))
         )
       )
     )
@@ -63,9 +62,8 @@ self.addEventListener('fetch', (event) => {
 
   if (event.request.method !== 'GET') return;
 
-  // 온라인일 때는 최신 파일을 먼저 받아 캐시를 갱신하고, 오프라인일 때만 캐시 사용
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200) {
           const responseClone = networkResponse.clone();
@@ -78,7 +76,6 @@ self.addEventListener('fetch', (event) => {
       .catch(() =>
         caches.match(event.request).then((cached) => {
           if (cached) return cached;
-          // 오프라인에서 페이지 이동 요청이면 앱 셸로 대체
           if (event.request.mode === 'navigate') return caches.match('./index.html');
           return Response.error();
         })
