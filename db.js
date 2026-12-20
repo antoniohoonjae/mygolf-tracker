@@ -318,21 +318,21 @@ export async function seedInitialData() {
 
   const existingBag = await getAll('my_bag');
   if (!existingBag || existingBag.length === 0) {
-    const defaultClubs = [
-      { club_code: 10, brand_model: 'Ping G430', carry_distance: 210, is_active: 1 },
-      { club_code: 21, brand_model: 'Ping G430 3W', carry_distance: 190, is_active: 1 },
-      { club_code: 32, brand_model: '3U', carry_distance: 175, is_active: 1 },
-      { club_code: 34, brand_model: '5U', carry_distance: 160, is_active: 1 },
-      { club_code: 45, brand_model: '5I', carry_distance: 150, is_active: 1 },
-      { club_code: 46, brand_model: '6I', carry_distance: 140, is_active: 1 },
-      { club_code: 47, brand_model: '7I', carry_distance: 130, is_active: 1 },
-      { club_code: 48, brand_model: '8I', carry_distance: 120, is_active: 1 },
-      { club_code: 49, brand_model: '9I', carry_distance: 110, is_active: 1 },
-      { club_code: 50, brand_model: 'PW', carry_distance: 100, is_active: 1 },
-      { club_code: 52, brand_model: 'Vokey 2025 52°', carry_distance: 85, is_active: 1 },
-      { club_code: 56, brand_model: 'Vokey 2024 56°', carry_distance: 70, is_active: 1 },
-      { club_code: 60, brand_model: 'Vokey 2025 60°', carry_distance: 55, is_active: 1 },
-      { club_code: 90, brand_model: 'L.A.B DF3', carry_distance: 0, is_active: 1 }
+const defaultClubs = [
+      { club_code: 10, brand_model: '', carry_distance: 210, is_active: 1 },
+      { club_code: 21, brand_model: '', carry_distance: 190, is_active: 1 },
+      { club_code: 32, brand_model: '', carry_distance: 175, is_active: 1 },
+      { club_code: 34, brand_model: '', carry_distance: 160, is_active: 1 },
+      { club_code: 45, brand_model: '', carry_distance: 150, is_active: 1 },
+      { club_code: 46, brand_model: '', carry_distance: 140, is_active: 1 },
+      { club_code: 47, brand_model: '', carry_distance: 130, is_active: 1 },
+      { club_code: 48, brand_model: '', carry_distance: 120, is_active: 1 },
+      { club_code: 49, brand_model: '', carry_distance: 110, is_active: 1 },
+      { club_code: 50, brand_model: '', carry_distance: 100, is_active: 1 },
+      { club_code: 52, brand_model: '', carry_distance: 85, is_active: 1 },
+      { club_code: 56, brand_model: '', carry_distance: 70, is_active: 1 },
+      { club_code: 60, brand_model: '', carry_distance: 55, is_active: 1 },
+      { club_code: 90, brand_model: '', carry_distance: 0, is_active: 1 }
     ];
 
     for (const club of defaultClubs) {
