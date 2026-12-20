@@ -1,6 +1,9 @@
 /**
- * app.js (v1.001)
+ * app.js (v1.002)
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
+ * - 온라인 복귀 시 대기 큐(mygolf_dirty_round_uids) 자동 재전송
+ * - 라운드 삭제 시 Tombstone 기록(recordRoundTombstone)
+ * - 드라이브 동기화 탭에서 원격 modifiedTime vs 로컬 syncedAt 비교 및 대기 큐 경고 UI 표시
  */
 
 import {
@@ -35,6 +38,7 @@ import {
   createNewRound,
   ensureRoundUid,
   stampUpdatedAt,
+  recordRoundTombstone,
   resetIndexedDBOnly,
   resetLocalStorageOnly,
   resetAllLocalData
@@ -58,6 +62,8 @@ import {
   mergePendingAndSyncBackup,
   runDailyInitialPullIfNeeded,
   syncOnRoundFinished,
+  flushDirtyRoundsIfOnline,
+  getDirtyRoundUids,
   getLocalSyncMeta,
   downloadLocalBackupFile,
   restoreFromLocalFile
@@ -79,6 +85,7 @@ const state = {
 
 const TROUBLE_TEXT_COLOR = '#8b3a2b';
 const SHOT_FORMAT_GUIDE = '클럽 | 라이 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
+let onlineListenerBound = false;
 
 export function showToast(message, duration = 2400) {
   const toastEl = document.getElementById('app-toast');
@@ -223,9 +230,27 @@ export async function initApp() {
     });
   });
 
+  // 온라인 복귀 시 대기 큐에 쌓인 미전송 라운드 자동 재전송
+  if (!onlineListenerBound) {
+    onlineListenerBound = true;
+    window.addEventListener('online', async () => {
+      const flushRes = await flushDirtyRoundsIfOnline();
+      if (flushRes?.ok && flushRes.flushed > 0) {
+        showToast(`온라인 복귀: 미전송 라운드 ${flushRes.flushed}건을 드라이브에 동기화했습니다.`);
+        if (state.currentTab === 'sync') {
+          await renderCurrentTab();
+        }
+      }
+    });
+  }
+
   const dailyPull = await runDailyInitialPullIfNeeded();
   if (dailyPull.pulled) {
-    showToast('오늘 첫 시작 드라이브 데이터를 불러왔습니다.');
+    showToast(
+      dailyPull.flushedDirty
+        ? '미전송 라운드를 우선 반영하고 드라이브 데이터를 동기화했습니다.'
+        : '오늘 첫 시작 드라이브 데이터를 불러왔습니다.'
+    );
   }
 
   const rounds = await getAll('rounds');
@@ -532,6 +557,13 @@ async function renderHomeTab(container) {
     btn.addEventListener('click', async () => {
       const rId = Number(btn.dataset.id);
       if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+
+      // 다른 기기 백업과 병합할 때 되살아나지 않도록 삭제 기록(Tombstone) 저장
+      const targetRound = await getById('rounds', rId);
+      if (targetRound) {
+        const uid = ensureRoundUid(targetRound);
+        recordRoundTombstone(uid);
+      }
 
       const cards = await getByIndex('hole_cards', 'round_id', rId);
       for (const card of cards) {
@@ -2928,9 +2960,21 @@ async function renderStatsTab(container) {
 async function renderDriveSyncTab(container) {
   const isLoggedIn = isGoogleDriveLoggedIn();
   const syncMeta = getLocalSyncMeta();
+  const dirtyUids = getDirtyRoundUids();
+
   const lastSyncStr = syncMeta?.syncedAt
     ? new Date(syncMeta.syncedAt).toLocaleString('ko-KR')
     : '기록 없음';
+  const remoteModStr = syncMeta?.remoteModifiedTime
+    ? new Date(syncMeta.remoteModifiedTime).toLocaleString('ko-KR')
+    : '기록 없음';
+
+  const syncedMs = syncMeta?.syncedAt ? new Date(syncMeta.syncedAt).getTime() : 0;
+  const remoteMs = syncMeta?.remoteModifiedTime
+    ? new Date(syncMeta.remoteModifiedTime).getTime()
+    : 0;
+  const isTimeMismatch =
+    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 60000;
 
   container.innerHTML = `
     <div class="card">
@@ -2945,8 +2989,29 @@ async function renderDriveSyncTab(container) {
       <p style="font-size:14px; color:var(--text-sub); margin-top:0;">
         하루 첫 시작 시 1회 불러오고, 라운딩 종료 시 라운딩 임시 파일을 <code>MyGolfTracker_Backup/golf_db_backup.json</code>에 병합한 뒤 임시 파일을 삭제합니다.
       </p>
-      <div style="background:var(--bg); padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px; word-break:break-all;">
-        <strong>버전:</strong> v${escapeHtml(APP_VERSION)} · <strong>마지막 동기화:</strong> ${escapeHtml(lastSyncStr)}<br/>
+
+      ${
+        dirtyUids.length > 0
+          ? `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>⏳ 미전송 대기 큐 ${dirtyUids.length}건 있음</strong><br/>
+              오프라인 또는 인증 만료로 아직 드라이브에 올라가지 못한 라운딩이 있습니다. 온라인 상태에서 <strong>지금 수동 동기화</strong>를 누르면 최우선으로 병합·저장됩니다.
+            </div>`
+          : ''
+      }
+
+      ${
+        isTimeMismatch
+          ? `<div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>⚠️ 원격 기준 시각 불일치</strong><br/>
+              로컬 마지막 동기화 시각과 드라이브 파일 수정 시각 차이가 큽니다. 수동 동기화로 최신 상태를 다시 병합해 주세요.
+            </div>`
+          : ''
+      }
+
+      <div style="background:var(--bg); padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px; word-break:break-all; line-height:1.55;">
+        <strong>버전:</strong> v${escapeHtml(APP_VERSION)}<br/>
+        <strong>로컬 동기화 시각:</strong> ${escapeHtml(lastSyncStr)}<br/>
+        <strong>원격 파일 수정 시각:</strong> ${escapeHtml(remoteModStr)}<br/>
         <span style="font-size:12px; color:var(--text-sub);">승인 원본: <code>${escapeHtml(AUTHORIZED_JS_ORIGIN)}</code></span>
       </div>
 
@@ -2955,7 +3020,7 @@ async function renderDriveSyncTab(container) {
           isLoggedIn
             ? `
           <button type="button" class="btn btn-primary btn-block" id="btn-drive-manual-sync">
-            🔄 지금 수동 동기화
+            🔄 지금 수동 동기화 ${dirtyUids.length > 0 ? `(대기 ${dirtyUids.length}건 포함)` : ''}
           </button>
           <button type="button" class="btn btn-outline btn-block" id="btn-drive-disconnect" style="color:var(--danger); border-color:#fca5a5;">
             🔌 구글 드라이브 연결 끊기 및 연결 데이터 삭제
@@ -3021,7 +3086,9 @@ async function renderDriveSyncTab(container) {
       showToast('임시 라운딩 병합 및 동기화 중...');
       const res = await mergePendingAndSyncBackup(state.activeRoundId || null, '');
       if (res.ok) {
-        showToast(`수동 동기화 완료 (병합 임시파일 ${res.mergedPendingCount ?? 0}건 정리)`);
+        showToast(
+          `수동 동기화 완료 (임시 ${res.mergedPendingCount ?? 0}건 정리 · 대기큐 ${res.flushedDirtyCount ?? 0}건 반영)`
+        );
         await renderCurrentTab();
       }
     } catch (err) {

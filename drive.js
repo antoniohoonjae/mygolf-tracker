@@ -1,12 +1,15 @@
 /**
- * drive.js (v1.001)
- * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 토큰 취소/연결 해제 및 로컬 JSON 백업 모듈
- * Google Cloud Console OAuth 승인된 자바스크립트 원본: https://antoniohoonjae.github.io
+ * drive.js (v1.002)
+ * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 실패 라운드 재시도 큐(mygolf_dirty_round_uids),
+ * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  */
 
 import {
   APP_VERSION,
   getDeviceId,
+  getById,
+  getAll,
+  ensureRoundUid,
   buildRoundPacket,
   mergePayloadIntoLocalDB,
   exportFullDatabaseJSON,
@@ -25,6 +28,7 @@ const BACKUP_FILE_NAME = 'golf_db_backup.json';
 const PENDING_PREFIX = 'pending_round_';
 const SYNC_META_KEY = 'mygolf_last_sync_meta';
 const DAILY_PULL_DATE_KEY = 'mygolf_daily_pull_date';
+const DIRTY_ROUNDS_KEY = 'mygolf_dirty_round_uids';
 
 let tokenClient = null;
 let accessToken = null;
@@ -47,6 +51,34 @@ function formatBackupTimestamp(date = new Date()) {
   return `${yyyy}${MM}${dd}_${HH}${mm}${ss}`;
 }
 
+export function getDirtyRoundUids() {
+  try {
+    const raw = localStorage.getItem(DIRTY_ROUNDS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addDirtyRoundUid(roundUid) {
+  if (!roundUid) return;
+  const set = new Set(getDirtyRoundUids());
+  set.add(String(roundUid));
+  localStorage.setItem(DIRTY_ROUNDS_KEY, JSON.stringify(Array.from(set)));
+}
+
+export function clearDirtyRoundUids(uidsToRemove = null) {
+  if (!uidsToRemove) {
+    localStorage.removeItem(DIRTY_ROUNDS_KEY);
+    return;
+  }
+  const removeSet = new Set(uidsToRemove.map(String));
+  const remaining = getDirtyRoundUids().filter((uid) => !removeSet.has(String(uid)));
+  if (remaining.length === 0) localStorage.removeItem(DIRTY_ROUNDS_KEY);
+  else localStorage.setItem(DIRTY_ROUNDS_KEY, JSON.stringify(remaining));
+}
+
 export function clearDriveSessionState() {
   accessToken = null;
   tokenExpiresAt = 0;
@@ -55,7 +87,7 @@ export function clearDriveSessionState() {
   localStorage.removeItem(DAILY_PULL_DATE_KEY);
 }
 
-let tokenWaiter = null; // 진행 중인 토큰 요청 (동시 호출 공유 + 중단 방지)
+let tokenWaiter = null;
 
 function settleToken(err, token) {
   if (!tokenWaiter) return;
@@ -83,7 +115,6 @@ export function initGoogleDriveAuth(clientId = GOOGLE_CLIENT_ID) {
       tokenExpiresAt = Date.now() + Number(response.expires_in || 3600) * 1000;
       settleToken(null, accessToken);
     },
-    // 팝업 차단/닫힘 등은 callback이 아니라 error_callback으로 오므로 반드시 처리
     error_callback: (err) => {
       settleToken(new Error(`구글 인증 창 오류: ${err?.type || err?.message || 'unknown'}`));
     }
@@ -128,12 +159,6 @@ export function ensureAccessToken(promptMode = '') {
   return promise;
 }
 
-/**
- * 구글 드라이브 연결 끊기 및 연결 데이터 삭제
- * - OAuth 토큰 취소(google.accounts.oauth2.revoke)
- * - localStorage의 mygolf_last_sync_meta, mygolf_daily_pull_date 삭제
- * - 메모리의 액세스 토큰 및 만료 시각 초기화
- */
 export function disconnectGoogleDrive() {
   const tokenToRevoke = accessToken;
   clearDriveSessionState();
@@ -170,7 +195,6 @@ async function driveFetch(url, options = {}, promptMode = '', retried = false) {
 
   const res = await fetch(url, { ...options, headers });
 
-  // 토큰 만료(401): 토큰을 비우고 한 번만 재발급 후 재시도
   if (res.status === 401 && !retried) {
     accessToken = null;
     tokenExpiresAt = 0;
@@ -259,12 +283,20 @@ async function uploadJsonFile(folderId, fileName, payloadObj, existingFile = nul
     : { name: fileName, mimeType: 'application/json', parents: [folderId] };
 
   const multipartBody =
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\n` +
-    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-    `${jsonString}\r\n` +
+    `--${boundary}
+` +
+    `Content-Type: application/json; charset=UTF-8
+
+` +
+    `${JSON.stringify(metadata)}
+` +
+    `--${boundary}
+` +
+    `Content-Type: application/json; charset=UTF-8
+
+` +
+    `${jsonString}
+` +
     `--${boundary}--`;
 
   const uploadUrl = existingFile
@@ -339,13 +371,37 @@ export async function uploadTempRoundPacket(roundId, promptMode = '') {
   return { file: savedTemp, packet };
 }
 
+/**
+ * 병합 전 '로컬 pending 업로드 -> 원격 pending & backup 우선 Pull/병합 -> 최종 backup PATCH' 순서 고정
+ * - 실패했던 재시도 큐(mygolf_dirty_round_uids) 라운드를 최우선으로 업로드
+ */
 export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
   const folderId = await getOrCreateBackupFolderId(promptMode);
+  const uploadedUids = [];
 
-  if (targetRoundId) {
-    await uploadTempRoundPacket(targetRoundId, promptMode);
+  // 1) targetRoundId 및 재시도 대기 큐(mygolf_dirty_round_uids)의 로컬 패킷 우선 업로드
+  const dirtyUids = getDirtyRoundUids();
+  const targetRoundIdsToUpload = new Set();
+  if (targetRoundId) targetRoundIdsToUpload.add(Number(targetRoundId));
+
+  if (dirtyUids.length > 0) {
+    const allLocalRounds = await getAll('rounds');
+    for (const r of allLocalRounds) {
+      const uid = ensureRoundUid(r);
+      if (dirtyUids.includes(uid)) {
+        targetRoundIdsToUpload.add(Number(r.id));
+      }
+    }
   }
 
+  for (const rid of targetRoundIdsToUpload) {
+    const uploaded = await uploadTempRoundPacket(rid, promptMode);
+    if (uploaded?.packet?.round_uid) {
+      uploadedUids.push(uploaded.packet.round_uid);
+    }
+  }
+
+  // 2) 원격 pending 목록 및 golf_db_backup.json을 모두 내려받아 로컬 DB에 병합 (원격 우선 Pull)
   const pendingFiles = await listPendingFiles(folderId, promptMode);
   for (const pf of pendingFiles) {
     const packet = await downloadJsonByFileId(pf.id, promptMode);
@@ -358,6 +414,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     await mergePayloadIntoLocalDB(remoteJson);
   }
 
+  // 3) 병합 완료된 최종 로컬 DB를 golf_db_backup.json으로 PATCH 업로드 (device_sources, tombstones 포함)
   const fullPayload = await exportFullDatabaseJSON();
   fullPayload.app_version = APP_VERSION;
   const savedBackup = await uploadJsonFile(
@@ -368,8 +425,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     promptMode
   );
 
-  // 백업은 이미 올라간 상태이므로, 임시 파일 삭제 실패는 개별적으로 무시
-  // (남은 파일은 다음 동기화 때 중복 없이 다시 병합됨)
+  // 4) 백업 반영이 끝난 pending 파일 정리 (다른 기기가 올린 파일은 device_sources에 병합되었으므로 정리)
   for (const pf of pendingFiles) {
     try {
       await deleteDriveFile(pf.id, promptMode);
@@ -378,12 +434,17 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     }
   }
 
+  if (uploadedUids.length > 0) {
+    clearDirtyRoundUids(uploadedUids);
+  }
+
   saveLocalSyncMeta(savedBackup, { mergedPendingCount: pendingFiles.length });
 
   return {
     ok: true,
     file: savedBackup,
     mergedPendingCount: pendingFiles.length,
+    flushedDirtyCount: uploadedUids.length,
     version: APP_VERSION
   };
 }
@@ -392,8 +453,21 @@ export async function runDailyInitialPullIfNeeded() {
   if (!navigator.onLine) return { pulled: false, reason: 'offline' };
   if (!isGoogleDriveLoggedIn()) return { pulled: false, reason: 'not_logged_in' };
 
+  const dirtyUids = getDirtyRoundUids();
   const today = getLocalDateISO();
   const lastPullDate = localStorage.getItem(DAILY_PULL_DATE_KEY);
+
+  // 대기 큐에 미전송 라운드가 있으면 날짜와 무관하게 재동기화 우선 시도
+  if (dirtyUids.length > 0) {
+    try {
+      await mergePendingAndSyncBackup(null, 'none');
+      localStorage.setItem(DAILY_PULL_DATE_KEY, today);
+      return { pulled: true, flushedDirty: true, version: APP_VERSION };
+    } catch (err) {
+      return { pulled: false, reason: 'dirty_retry_failed', error: err };
+    }
+  }
+
   if (lastPullDate === today) {
     return { pulled: false, reason: 'already_pulled_today' };
   }
@@ -421,18 +495,57 @@ export async function runDailyInitialPullIfNeeded() {
 }
 
 export async function syncOnRoundFinished(roundId) {
+  let roundUid = null;
+  try {
+    const round = await getById('rounds', roundId);
+    if (round) roundUid = ensureRoundUid(round);
+  } catch (_) {}
+
   if (!navigator.onLine) {
-    return { ok: false, reason: 'offline', message: '오프라인 상태라 드라이브 동기화를 건너뛰었습니다.' };
+    if (roundUid) addDirtyRoundUid(roundUid);
+    return {
+      ok: false,
+      reason: 'offline',
+      queued: Boolean(roundUid),
+      message: '오프라인 상태라 드라이브 동기화를 대기 큐에 저장했습니다.'
+    };
   }
   if (!isGoogleDriveLoggedIn()) {
-    return { ok: false, reason: 'not_logged_in', message: '구글 드라이브 미연결 상태입니다.' };
+    if (roundUid) addDirtyRoundUid(roundUid);
+    return {
+      ok: false,
+      reason: 'not_logged_in',
+      queued: Boolean(roundUid),
+      message: '구글 드라이브 미연결 상태라 동기화를 대기 큐에 저장했습니다.'
+    };
   }
 
   try {
     const res = await mergePendingAndSyncBackup(roundId, 'none');
     return { ...res, reason: 'synced' };
   } catch (err) {
-    return { ok: false, reason: 'auth_required', error: err, message: err.message };
+    if (roundUid) addDirtyRoundUid(roundUid);
+    return {
+      ok: false,
+      reason: 'auth_required',
+      queued: Boolean(roundUid),
+      error: err,
+      message: `동기화 실패(대기 큐 저장됨): ${err.message}`
+    };
+  }
+}
+
+export async function flushDirtyRoundsIfOnline() {
+  const dirty = getDirtyRoundUids();
+  if (dirty.length === 0) return { ok: true, flushed: 0 };
+  if (!navigator.onLine || !isGoogleDriveLoggedIn()) {
+    return { ok: false, reason: 'offline_or_logged_out', pending: dirty.length };
+  }
+  try {
+    const res = await mergePendingAndSyncBackup(null, 'none');
+    return { ok: true, flushed: res.flushedDirtyCount ?? dirty.length, res };
+  } catch (err) {
+    return { ok: false, reason: 'sync_error', error: err };
   }
 }
 
