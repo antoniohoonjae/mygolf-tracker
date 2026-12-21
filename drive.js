@@ -100,6 +100,24 @@ function settleToken(err, token) {
   else waiter.resolve(token);
 }
 
+function waitForGisClient(timeoutMs = 5000) {
+  if (window.google?.accounts?.oauth2) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (window.google?.accounts?.oauth2) {
+        clearInterval(timer);
+        resolve();
+      } else if (Date.now() - start >= timeoutMs) {
+        clearInterval(timer);
+        reject(new Error('Google Identity Services 스크립트가 아직 로드되지 않았습니다.'));
+      }
+    }, 100);
+  });
+}
+
 export function initGoogleDriveAuth(clientId = GOOGLE_CLIENT_ID) {
   if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
     throw new Error('Google Identity Services 스크립트가 아직 로드되지 않았습니다.');
@@ -133,15 +151,16 @@ export function isGoogleDriveLoggedIn() {
   return Boolean(meta && meta.loggedIn);
 }
 
-export function ensureAccessToken(promptMode = '') {
+export async function ensureAccessToken(promptMode = '') {
   if (hasValidAccessToken()) {
-    return Promise.resolve(accessToken);
+    return accessToken;
   }
   if (tokenWaiter && tokenWaiter.promise) {
     return tokenWaiter.promise;
   }
 
   if (!tokenClient) {
+    await waitForGisClient(5000);
     initGoogleDriveAuth();
   }
 
