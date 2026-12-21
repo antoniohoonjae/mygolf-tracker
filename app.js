@@ -1,5 +1,6 @@
 /**
- * app.js (v1.001.261220-003)
+ * app.js (v1.001.261220-004)
+ * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
  * - 온라인 복귀 시 대기 큐(mygolf_dirty_round_uids) 자동 재전송
@@ -127,6 +128,38 @@ function isClubNameMatched(existingClubName, inputClubName) {
     return a.includes(b) || b.includes(a);
   }
   return false;
+}
+
+
+function recordDeletedCourseInfo({ clubName, courseName, teeCode, teeId, courseId, clubId, usedRoundCount = 0 }) {
+  try {
+    const key = 'mygolf_deleted_courses_log';
+    const raw = localStorage.getItem(key);
+    const list = raw ? JSON.parse(raw) : [];
+    const entry = {
+      deleted_at: new Date().toISOString(),
+      club_name: clubName || '',
+      course_name: courseName || '',
+      tee_code: teeCode != null ? Number(teeCode) : null,
+      tee_id: teeId != null ? Number(teeId) : null,
+      course_id: courseId != null ? Number(courseId) : null,
+      club_id: clubId != null ? Number(clubId) : null,
+      used_round_count: Number(usedRoundCount || 0)
+    };
+    list.unshift(entry);
+    // 최근 100건만 유지
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 100)));
+  } catch (_) {}
+}
+
+function getDeletedCoursesLog() {
+  try {
+    const raw = localStorage.getItem('mygolf_deleted_courses_log');
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
 }
 
 function findDuplicateCourseTee({
@@ -2347,15 +2380,16 @@ async function renderCoursesAndPlayersTab(container) {
         <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
-            <input type="text" name="club_name" placeholder="예: Golf National" required
+            <input type="text" name="club_name" id="add-club-name-input" placeholder="예: Golf National" required
               style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           </div>
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">코스 이름</label>
-            <input type="text" name="course_name" placeholder="예: Albatros" value="Main Course" required
+            <input type="text" name="course_name" id="add-course-name-input" placeholder="예: Albatros" value="Main Course" required
               style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
+        <div id="club-name-check-feedback" style="font-size:12px; padding:6px 10px; border-radius:8px; background:var(--bg); color:var(--text-sub); display:none;"></div>
 
         <div style="background:var(--bg); padding:10px; border-radius:8px;">
           <div style="font-size:12px; font-weight:700; margin-bottom:6px;">저장할 티박스 선택 (체크된 티박스 저장)</div>
@@ -2445,6 +2479,31 @@ async function renderCoursesAndPlayersTab(container) {
               .join('')
       }
     </div>
+
+    ${(() => {
+      const delLogs = getDeletedCoursesLog();
+      if (delLogs.length === 0) return '';
+      return `
+        <div class="card" style="border-color:#fecaca;">
+          <h2 class="card-title" style="color:var(--danger);">
+            <span>🗑️ 최근 삭제된 구장 정보 (${delLogs.length}건)</span>
+          </h2>
+          <div style="display:grid; gap:6px; font-size:12px;">
+            ${delLogs.slice(0, 10).map((log) => {
+              const dt = new Date(log.deleted_at).toLocaleString('ko-KR');
+              const tLabel = TEE_CODES[log.tee_code]?.label || `Tee ${log.tee_code ?? '-'}`;
+              const usedTxt = log.used_round_count > 0 ? ` · 기존 라운딩 ${log.used_round_count}건` : '';
+              return `
+                <div style="padding:8px 10px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">
+                  <strong>${escapeHtml(log.club_name)} - ${escapeHtml(log.course_name)} (${escapeHtml(tLabel)})</strong><br/>
+                  <span>삭제 시각: ${escapeHtml(dt)}${usedTxt}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    })()}
   `;
 
   document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
@@ -2524,6 +2583,66 @@ async function renderCoursesAndPlayersTab(container) {
       await renderCurrentTab();
     });
   });
+
+  const clubNameInput = document.getElementById('add-club-name-input');
+  const courseNameInput = document.getElementById('add-course-name-input');
+  const clubFeedbackEl = document.getElementById('club-name-check-feedback');
+
+  const updateClubNameCheckFeedback = () => {
+    if (!clubFeedbackEl || !clubNameInput) return;
+    const rawClub = clubNameInput.value.trim();
+    const rawCourse = (courseNameInput?.value || '').trim();
+    if (!rawClub) {
+      clubFeedbackEl.style.display = 'none';
+      clubFeedbackEl.innerHTML = '';
+      return;
+    }
+
+    const matchedClubs = clubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
+    const deletedLogs = getDeletedCoursesLog().filter((log) =>
+      isClubNameMatched(log.club_name, rawClub)
+    );
+
+    const msgs = [];
+    if (matchedClubs.length > 0) {
+      const names = matchedClubs.map((cl) => escapeHtml(cl.name)).join(', ');
+      msgs.push(`⚠️ 유사/동일 등록 구장 있음: <strong>${names}</strong>`);
+      if (rawCourse) {
+        const matchedTees = tees.filter((t) => {
+          const c = courses.find((cr) => Number(cr.id) === Number(t.course_id));
+          if (!c) return false;
+          const cl = matchedClubs.find((m) => Number(m.id) === Number(c.club_id));
+          return Boolean(cl) && normalizeText(c.name) === normalizeText(rawCourse);
+        });
+        if (matchedTees.length > 0) {
+          const teeLabels = matchedTees
+            .map((t) => escapeHtml(TEE_CODES[t.tee_code]?.label || `Tee ${t.tee_code}`))
+            .join(', ');
+          msgs.push(`↳ 동일 코스(${escapeHtml(rawCourse)}) 등록 티: ${teeLabels}`);
+        }
+      }
+    } else {
+      msgs.push(`✅ 신규 구장 이름으로 등록 가능합니다.`);
+    }
+
+    if (deletedLogs.length > 0) {
+      const latest = deletedLogs[0];
+      const dt = new Date(latest.deleted_at).toLocaleString('ko-KR');
+      const tLabel = TEE_CODES[latest.tee_code]?.label || `Tee ${latest.tee_code ?? '-'}`;
+      msgs.push(
+        `🗑️ 최근 삭제 이력: ${escapeHtml(latest.club_name)} - ${escapeHtml(latest.course_name)} (${escapeHtml(tLabel)}, ${escapeHtml(dt)})`
+      );
+    }
+
+    clubFeedbackEl.style.display = 'block';
+    clubFeedbackEl.style.background = matchedClubs.length > 0 ? '#fef3c7' : 'var(--primary-soft)';
+    clubFeedbackEl.style.color = matchedClubs.length > 0 ? '#92400e' : 'var(--primary)';
+    clubFeedbackEl.style.border = matchedClubs.length > 0 ? '1px solid #f59e0b' : '1px solid var(--primary-light)';
+    clubFeedbackEl.innerHTML = msgs.join('<br/>');
+  };
+
+  clubNameInput?.addEventListener('input', updateClubNameCheckFeedback);
+  courseNameInput?.addEventListener('input', updateClubNameCheckFeedback);
 
   const addCourseForm = document.getElementById('add-course-master-form');
   if (addCourseForm) {
@@ -2783,7 +2902,17 @@ async function renderCoursesAndPlayersTab(container) {
         state.editingTeeId = null;
       }
 
-      showToast('등록된 골프장 정보가 삭제되었습니다.');
+      recordDeletedCourseInfo({
+        clubName: targetClub?.name || '구장',
+        courseName: targetCourse?.name || '코스',
+        teeCode: targetTee.tee_code,
+        teeId,
+        courseId: targetCourse?.id ?? null,
+        clubId: targetClub?.id ?? null,
+        usedRoundCount
+      });
+
+      showToast('등록된 골프장 정보가 삭제되고 삭제 이력이 기록되었습니다.');
       await renderCurrentTab();
     });
   });
