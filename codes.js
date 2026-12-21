@@ -1,14 +1,14 @@
 /**
- * codes.js (v1.001.261220-001)
+ * codes.js (v1.001.261220-002)
  * 골프 스코어카드 앱 공통 코드 정의 및 한 줄 요약 단축 맵
  */
 
 export const TEE_CODES = {
-  1: { label: '블랙티', color: '#1f2937' },
-  2: { label: '파란티', color: '#2563eb' },
-  3: { label: '흰티', color: '#f3f4f6' },
-  4: { label: '노란티', color: '#eab308' },
-  5: { label: '빨간티', color: '#dc2626' }
+  1: { label: '블랙', color: '#1f2937' },
+  3: { label: '화이트', color: '#f3f4f6' },
+  4: { label: '옐로우', color: '#eab308' },
+  2: { label: '블루', color: '#2563eb' },
+  5: { label: '레드', color: '#dc2626' }
 };
 
 export const TEE_ORDER = [1, 3, 4, 2, 5];

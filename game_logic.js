@@ -1,5 +1,5 @@
 /**
- * game_logic.js (v1.001.261220-001)
+ * game_logic.js (v1.001.261220-002)
  * 라운딩 통계 계산, 좌충우돌 순위/이월/강등 로직,
  * 샷 기록 기반 홀 자동 집계 및 에이밍·컨택·공방향·구질 통계
  */
@@ -338,43 +338,49 @@ export function getShotFormattedParts(shot) {
  * 뒷땅(3), 탑핑(4), 스카이(8), 생크(7), 약뒷땅(10), 약탑핑(11), 덜맞음(12)의
  * 전체 샷 대비 % 및 최근 10 라운딩 기준 % 계산
  */
-export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw) {
+export const TROUBLE_CONTACT_CODES = [3, 4, 7, 8, 10, 11, 12];
+
+export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw, lastRoundShotsRaw = []) {
   const notPutt = (s) => Number(s.club) !== 90;
   const allShots = Array.isArray(allShotsRaw) ? allShotsRaw.filter(notPutt) : [];
   const recent10Shots = Array.isArray(recent10ShotsRaw) ? recent10ShotsRaw.filter(notPutt) : [];
+  const lastRoundShots = Array.isArray(lastRoundShotsRaw) ? lastRoundShotsRaw.filter(notPutt) : [];
+
   const totalAllShots = allShots.length;
   const totalRecent10Shots = recent10Shots.length;
+  const totalLastRoundShots = lastRoundShots.length;
 
-  const targets = [
-    { code: 3, label: '뒷땅' },
-    { code: 4, label: '탑핑' },
-    { code: 8, label: '스카이' },
-    { code: 7, label: '생크' },
-    { code: 10, label: '약뒷땅' },
-    { code: 11, label: '약탑핑' },
-    { code: 12, label: '덜맞음' }
-  ];
+  const isTrouble = (s) => TROUBLE_CONTACT_CODES.includes(Number(s.contact));
 
-  return targets.map((t) => {
-    const allCount = allShots.filter((s) => Number(s.contact) === t.code).length;
-    const recent10Count = recent10Shots.filter((s) => Number(s.contact) === t.code).length;
+  const allCount = allShots.filter(isTrouble).length;
+  const recent10Count = recent10Shots.filter(isTrouble).length;
+  const lastRoundCount = lastRoundShots.filter(isTrouble).length;
 
-    const allPct = totalAllShots > 0 ? Math.round((allCount / totalAllShots) * 1000) / 10 : 0;
-    const recent10Pct =
-      totalRecent10Shots > 0 ? Math.round((recent10Count / totalRecent10Shots) * 1000) / 10 : 0;
+  const allPct = totalAllShots > 0 ? Math.round((allCount / totalAllShots) * 1000) / 10 : 0;
+  const recent10Pct =
+    totalRecent10Shots > 0 ? Math.round((recent10Count / totalRecent10Shots) * 1000) / 10 : 0;
+  const lastRoundPct =
+    totalLastRoundShots > 0 ? Math.round((lastRoundCount / totalLastRoundShots) * 1000) / 10 : 0;
 
-    return {
-      code: t.code,
-      label: t.label,
+  return [
+    {
+      key: 'trouble_shot',
+      codes: TROUBLE_CONTACT_CODES,
+      label: '트러블 샷',
       allCount,
       allPct,
+      allTotal: totalAllShots,
       recent10Count,
-      recent10Pct
-    };
-  });
+      recent10Pct,
+      recent10Total: totalRecent10Shots,
+      lastRoundCount,
+      lastRoundPct,
+      lastRoundTotal: totalLastRoundShots
+    }
+  ];
 }
 
-export function analyzeShotTendencies(shots, recent10Shots = []) {
+export function analyzeShotTendencies(shots, recent10Shots = [], lastRoundShots = []) {
   const aimingMap = {};
   const contactMap = {};
   const dirMap = {};
@@ -415,11 +421,12 @@ export function analyzeShotTendencies(shots, recent10Shots = []) {
     .map(([k, count]) => ({ code: Number(k), label: CURVE_CODES[k], count }))
     .sort((a, b) => b.count - a.count);
 
-  const keyContactMetrics = calculateKeyContactMetrics(shots, recent10Shots);
+  const keyContactMetrics = calculateKeyContactMetrics(shots, recent10Shots, lastRoundShots);
 
   return {
     totalShotsRecorded: shots.length,
     totalRecent10Shots: recent10Shots.length,
+    totalLastRoundShots: lastRoundShots.length,
     keyContactMetrics,
     topAimings,
     topContacts,

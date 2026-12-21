@@ -1,5 +1,5 @@
 /**
- * app.js (v1.001.261220-004)
+ * app.js (v1.001.261220-005)
  * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
@@ -198,12 +198,15 @@ function findDuplicateCourseTee({
 
 function renderColoredShotLineHtml(shot) {
   const p = getShotFormattedParts(shot);
+  const isAnyTrouble =
+    p.isTroubleLie || p.isTroubleContact || p.isTroubleCurve || p.isTroubleSpot || p.isTroublePenalty;
   const red = (text, active) =>
     active
-      ? `<span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">${escapeHtml(text)}</span>`
+      ? `<span style="color:${TROUBLE_TEXT_COLOR}; font-weight:800;">${escapeHtml(text)}</span>`
       : escapeHtml(text);
 
-  return `<strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
+  const wrapWeight = isAnyTrouble ? '700' : '400';
+  return `<span style="font-weight:${wrapWeight};"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
     p.lie,
     p.isTroubleLie
   )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
@@ -2329,10 +2332,10 @@ async function renderCoursesAndPlayersTab(container) {
             <div style="min-width:0;">
               <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">티박스 색상</label>
               <select name="tee_code" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-                ${Object.entries(TEE_CODES)
+                ${TEE_ORDER.filter((k) => TEE_CODES[k])
                   .map(
-                    ([k, v]) =>
-                      `<option value="${k}" ${Number(editingTee.tee_code) === Number(k) ? 'selected' : ''}>${v.label}</option>`
+                    (k) =>
+                      `<option value="${k}" ${Number(editingTee.tee_code) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
                   )
                   .join('')}
               </select>
@@ -2394,15 +2397,18 @@ async function renderCoursesAndPlayersTab(container) {
         <div style="background:var(--bg); padding:10px; border-radius:8px;">
           <div style="font-size:12px; font-weight:700; margin-bottom:6px;">저장할 티박스 선택 (체크된 티박스 저장)</div>
           <div style="display:flex; flex-wrap:wrap; gap:10px;">
-            ${Object.entries(TEE_CODES)
-              .map(
-                ([k, v]) => `
+            ${TEE_ORDER.filter((k) => TEE_CODES[k])
+              .map((k) => {
+                const v = TEE_CODES[k];
+                const defaultTeeCode = Number(me?.default_tee || 3);
+                const checked = Number(k) === defaultTeeCode ? 'checked' : '';
+                return `
                 <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:600; cursor:pointer;">
-                  <input type="checkbox" name="selected_tees" value="${k}" ${Number(k) === 3 ? 'checked' : ''} style="width:16px; height:16px;" />
+                  <input type="checkbox" name="selected_tees" value="${k}" ${checked} style="width:16px; height:16px;" />
                   ${escapeHtml(v.label)}
                 </label>
-              `
-              )
+              `;
+              })
               .join('')}
           </div>
         </div>
@@ -2940,8 +2946,16 @@ async function renderStatsTab(container) {
   );
   const recent10Shots = allShots.filter((s) => recentCardIds.has(Number(s.hole_card_id)));
 
+  const lastRound = sortedRecentRounds[0] || null;
+  const lastRoundCardIds = new Set(
+    lastRound
+      ? allCards.filter((hc) => Number(hc.round_id) === Number(lastRound.id)).map((hc) => Number(hc.id))
+      : []
+  );
+  const lastRoundShots = allShots.filter((s) => lastRoundCardIds.has(Number(s.hole_card_id)));
+
   const overall = calculateRoundStats(allCards);
-  const shotStats = analyzeShotTendencies(allShots, recent10Shots);
+  const shotStats = analyzeShotTendencies(allShots, recent10Shots, lastRoundShots);
 
   const avg18Score =
     overall.playedHoles > 0
@@ -3117,18 +3131,34 @@ async function renderStatsTab(container) {
       <div class="card">
         <h2 class="card-title">
           <span>💥 컨택 품질 분포</span>
-          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R (${shotStats.totalRecent10Shots}샷)</span>
+          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R · 마지막R</span>
         </h2>
         <div style="display:grid; gap:6px;">
           ${shotStats.keyContactMetrics
             .map(
               (m) => `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
-              <span style="font-weight:700;">${escapeHtml(m.label)}</span>
-              <span style="text-align:right; font-weight:700; color:var(--primary);">
-                전체 ${m.allPct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.allCount}샷)</span>
-                · 최근10R ${m.recent10Pct}% <span style="font-weight:500; color:var(--text-sub); font-size:11px;">(${m.recent10Count}샷)</span>
-              </span>
+            <div style="display:flex; flex-direction:column; gap:4px; padding:10px; background:var(--bg); border-radius:8px; font-size:13px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:800; color:${TROUBLE_TEXT_COLOR};">${escapeHtml(m.label)}</span>
+                <span style="font-size:11px; color:var(--text-sub);">뒷땅·탑핑·스카이·생크·약뒷땅·약탑핑·덜맞음 통합</span>
+              </div>
+              <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">전체</div>
+                  <strong style="color:var(--primary);">${m.allPct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.allCount}샷)</div>
+                </div>
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">최근 10R</div>
+                  <strong style="color:var(--primary);">${m.recent10Pct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.recent10Count}샷)</div>
+                </div>
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">마지막 R</div>
+                  <strong style="color:var(--primary);">${m.lastRoundPct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.lastRoundCount}샷)</div>
+                </div>
+              </div>
             </div>
           `
             )
