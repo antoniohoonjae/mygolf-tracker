@@ -1,10 +1,10 @@
 /**
- * sw.js (v1.001.261220-001)
+ * sw.js (v1.001.261221-001)
  * 오프라인 실행을 위한 Service Worker (Network-first 전략)
  * iOS Safari / Android Chrome / Samsung Internet 공통
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v1.001.261220-001';
+const CACHE_NAME = 'mygolf-pwa-cache-v1.001.261221-001';
 
 const APP_SHELL_FILES = [
   './',

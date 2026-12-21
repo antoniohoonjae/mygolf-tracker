@@ -1,5 +1,5 @@
 /**
- * app.js (v1.001.261220-005)
+ * app.js (v1.001.261221-001)
  * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
@@ -44,6 +44,8 @@ import {
   ensureRoundUid,
   stampUpdatedAt,
   recordRoundTombstone,
+  recordMasterTombstone,
+  getMasterKey,
   resetIndexedDBOnly,
   resetLocalStorageOnly,
   resetAllLocalData
@@ -2493,6 +2495,7 @@ async function renderCoursesAndPlayersTab(container) {
         <div class="card" style="border-color:#fecaca;">
           <h2 class="card-title" style="color:var(--danger);">
             <span>🗑️ 최근 삭제된 구장 정보 (${delLogs.length}건)</span>
+            <span style="font-size:11px; color:var(--text-sub); font-weight:600;">드라이브 동기화 후 자동 삭제됨</span>
           </h2>
           <div style="display:grid; gap:6px; font-size:12px;">
             ${delLogs.slice(0, 10).map((log) => {
@@ -2884,6 +2887,9 @@ async function renderCoursesAndPlayersTab(container) {
       for (const h of targetHoles) {
         await deleteRecord('hole_info', h.id);
       }
+      const nowDelIso = new Date().toISOString();
+      const teeKey = getMasterKey('tee_info', targetTee);
+      if (teeKey) recordMasterTombstone('tee_info', teeKey, nowDelIso);
       await deleteRecord('tee_info', teeId);
 
       const remainingTeesInCourse = tees.filter(
@@ -2894,12 +2900,16 @@ async function renderCoursesAndPlayersTab(container) {
         for (const ch of courseHoles) {
           await deleteRecord('hole_info', ch.id);
         }
+        const courseKey = getMasterKey('course_info', targetCourse);
+        if (courseKey) recordMasterTombstone('course_info', courseKey, nowDelIso);
         await deleteRecord('course_info', targetCourse.id);
 
         const remainingCoursesInClub = courses.filter(
           (c) => Number(c.id) !== Number(targetCourse.id) && Number(c.club_id) === Number(targetCourse.club_id)
         );
         if (targetClub && remainingCoursesInClub.length === 0) {
+          const clubKey = getMasterKey('club_info', targetClub);
+          if (clubKey) recordMasterTombstone('club_info', clubKey, nowDelIso);
           await deleteRecord('club_info', targetClub.id);
         }
       }
