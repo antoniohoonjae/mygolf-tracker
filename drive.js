@@ -1,5 +1,5 @@
 /**
- * drive.js (v1.2.2.0-261221)
+ * drive.js (v1.001.261221-001)
  * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 실패 라운드 재시도 큐(mygolf_dirty_round_uids),
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  */
@@ -100,24 +100,6 @@ function settleToken(err, token) {
   else waiter.resolve(token);
 }
 
-function waitForGisClient(timeoutMs = 5000) {
-  if (window.google?.accounts?.oauth2) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve, reject) => {
-    const start = Date.now();
-    const timer = setInterval(() => {
-      if (window.google?.accounts?.oauth2) {
-        clearInterval(timer);
-        resolve();
-      } else if (Date.now() - start >= timeoutMs) {
-        clearInterval(timer);
-        reject(new Error('Google Identity Services 스크립트가 아직 로드되지 않았습니다.'));
-      }
-    }, 100);
-  });
-}
-
 export function initGoogleDriveAuth(clientId = GOOGLE_CLIENT_ID) {
   if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
     throw new Error('Google Identity Services 스크립트가 아직 로드되지 않았습니다.');
@@ -151,16 +133,15 @@ export function isGoogleDriveLoggedIn() {
   return Boolean(meta && meta.loggedIn);
 }
 
-export async function ensureAccessToken(promptMode = '') {
+export function ensureAccessToken(promptMode = '') {
   if (hasValidAccessToken()) {
-    return accessToken;
+    return Promise.resolve(accessToken);
   }
   if (tokenWaiter && tokenWaiter.promise) {
     return tokenWaiter.promise;
   }
 
   if (!tokenClient) {
-    await waitForGisClient(5000);
     initGoogleDriveAuth();
   }
 

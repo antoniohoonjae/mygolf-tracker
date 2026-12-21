@@ -1,5 +1,5 @@
 /**
- * db.js (v1.2.2.0-261221)
+ * db.js (v1.001.261221-002)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
@@ -7,7 +7,7 @@
  * - player_info 이름을 player_name 단독 필드로 통합
  */
 
-export const APP_VERSION = '1.2.2.0-261221';
+export const APP_VERSION = '1.001.261221-002';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
