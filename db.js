@@ -4,6 +4,7 @@
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
  * - hole_cards/shots 병합 시 updated_at 누락/폴백 개선 및 Tombstone(tombstones) 반영
+ * - player_info 이름을 player_name 단독 필드로 통합
  */
 
 export const APP_VERSION = '1.001.261220-001';
@@ -309,8 +310,7 @@ export async function seedInitialData() {
   if (!existingPlayers || existingPlayers.length === 0) {
     await putRecord('player_info', {
       id: 1,
-      second_name: '',
-      first_name: '',
+      player_name: '',
       handicap: 0,
       default_tee: null,
       gender: ''
@@ -593,11 +593,12 @@ function getMasterKey(storeName, rec) {
   if (!rec) return null;
   switch (storeName) {
     case 'player_info': {
-      const fullName = normalizeMasterName(
-        `${rec.second_name || ''}${rec.first_name || ''}` || rec.player_name || rec.name || ''
-      );
+      const fullName = normalizeMasterName(rec.player_name || rec.name || '');
+      if (!fullName) {
+        return Number(rec.id) === 1 ? 'player_self_1' : 'player_empty_dummy';
+      }
       const phone = normalizeMasterName(rec.phone || '');
-      return fullName ? `player_${fullName}_${phone}` : null;
+      return `player_${fullName}_${phone}`;
     }
     case 'club_info': {
       const code = normalizeMasterName(rec.club_code || '');

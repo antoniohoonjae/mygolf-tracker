@@ -1,6 +1,7 @@
 /**
- * app.js (v1.001.261220-002)
+ * app.js (v1.001.261220-003)
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
+ * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
  * - 온라인 복귀 시 대기 큐(mygolf_dirty_round_uids) 자동 재전송
  * - 라운드 삭제 시 Tombstone 기록(recordRoundTombstone)
  * - 드라이브 동기화 탭에서 원격 modifiedTime vs 로컬 syncedAt 비교 및 대기 큐 경고 UI 표시
@@ -189,7 +190,10 @@ function getTodayISO() {
 
 function formatPlayerName(player) {
   if (!player) return '미지정';
-  return `${player.second_name || ''}${player.first_name || ''}`.trim() || `선수 #${player.id}`;
+  const unified = String(player.player_name || '').trim();
+  if (unified) return unified;
+  const legacy = `${player.second_name || ''}${player.first_name || ''}`.trim();
+  return legacy || `선수 #${player.id}`;
 }
 
 function resetShotDraft() {
@@ -329,8 +333,7 @@ async function renderHomeTab(container) {
 
   const me = players.find((p) => Number(p.id) === 1) || {
     id: 1,
-    second_name: '',
-    first_name: '',
+    player_name: '',
     handicap: 0,
     default_tee: null,
     gender: ''
@@ -2138,7 +2141,7 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
-        <input type="text" name="player_name" value="${escapeHtml(me ? `${me.second_name || ''}${me.first_name || ''}`.trim() : '')}" placeholder="내 이름" required
+        <input type="text" name="player_name" value="${escapeHtml(me ? formatPlayerName(me) : '')}" placeholder="내 이름" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="1" name="handicap" value="${me?.handicap ?? 0}" placeholder="핸디" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
@@ -2451,8 +2454,7 @@ async function renderCoursesAndPlayersTab(container) {
     if (!fullName) return;
     await putRecord('player_info', {
       id: 1,
-      second_name: '',
-      first_name: fullName,
+      player_name: fullName,
       handicap: Number(fd.get('handicap')),
       default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
@@ -2468,8 +2470,7 @@ async function renderCoursesAndPlayersTab(container) {
     if (!fullName) return;
 
     await addRecord('player_info', {
-      second_name: '',
-      first_name: fullName,
+      player_name: fullName,
       handicap: Number(fd.get('handicap')),
       default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
@@ -2503,8 +2504,7 @@ async function renderCoursesAndPlayersTab(container) {
 
     await putRecord('player_info', {
       ...editingPlayer,
-      second_name: '',
-      first_name: fullName,
+      player_name: fullName,
       handicap: Number(fd.get('handicap')),
       default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
