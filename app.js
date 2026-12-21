@@ -1,5 +1,5 @@
 /**
- * app.js (v1.001.261221-001)
+ * app.js (v1.2.2.0-261221)
  * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
@@ -48,7 +48,8 @@ import {
   getMasterKey,
   resetIndexedDBOnly,
   resetLocalStorageOnly,
-  resetAllLocalData
+  resetAllLocalData,
+  safeParseJSON
 } from './db.js';
 
 import {
@@ -82,6 +83,7 @@ const state = {
   activeRoundId: null,
   selectedHoleNo: 1,
   editingShotId: null,
+  lastSyncedEditingShotId: null,
   editingTeeId: null,
   editingPlayerId: null,
   shotDraftZone: null,
@@ -111,7 +113,8 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function normalizeText(str) {
@@ -155,13 +158,8 @@ function recordDeletedCourseInfo({ clubName, courseName, teeCode, teeId, courseI
 }
 
 function getDeletedCoursesLog() {
-  try {
-    const raw = localStorage.getItem('mygolf_deleted_courses_log');
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch {
-    return [];
-  }
+  const list = safeParseJSON(localStorage.getItem('mygolf_deleted_courses_log'), []);
+  return Array.isArray(list) ? list : [];
 }
 
 function findDuplicateCourseTee({
@@ -236,6 +234,7 @@ function formatPlayerName(player) {
 
 function resetShotDraft() {
   state.editingShotId = null;
+  state.lastSyncedEditingShotId = null;
   state.shotDraftZone = null;
   state.shotDraftGridPos = null;
   state.draftLie = null;
@@ -935,6 +934,20 @@ async function renderRoundTab(container) {
     : holeShots.length > 0
     ? holeShots[holeShots.length - 1]
     : null;
+
+  const currentEditingShotId = editingShot ? Number(editingShot.id) : null;
+  if (state.lastSyncedEditingShotId !== currentEditingShotId) {
+    state.lastSyncedEditingShotId = currentEditingShotId;
+    if (editingShot) {
+      syncSpotDraftStateFromCode(editingShot.result_spot);
+      state.draftLie = editingShot.lie != null && editingShot.lie !== '' ? Number(editingShot.lie) : null;
+    } else {
+      state.draftSpot = null;
+      state.shotDraftZone = null;
+      state.shotDraftGridPos = null;
+      state.draftLie = null;
+    }
+  }
 
   if (state.draftSpot == null && state.shotDraftZone == null && state.shotDraftGridPos == null) {
     if (editingShot && editingShot.result_spot != null && editingShot.result_spot !== '') {
@@ -2586,6 +2599,11 @@ async function renderCoursesAndPlayersTab(container) {
     btn.addEventListener('click', async () => {
       if (!confirm('이 동반자를 목록에서 삭제하시겠습니까?')) return;
       const targetId = Number(btn.dataset.id);
+      const targetPlayer = await getById('player_info', targetId);
+      if (targetPlayer) {
+        const pKey = getMasterKey('player_info', targetPlayer);
+        if (pKey) recordMasterTombstone('player_info', pKey, new Date().toISOString());
+      }
       await deleteRecord('player_info', targetId);
       if (state.editingPlayerId === targetId) state.editingPlayerId = null;
       showToast('동반자가 삭제되었습니다.');
@@ -3245,7 +3263,13 @@ async function renderStatsTab(container) {
   container.querySelectorAll('.btn-del-bag').forEach((btn) => {
     btn.addEventListener('click', async () => {
       if (!confirm('이 클럽을 골프백에서 삭제하시겠습니까?')) return;
-      await deleteRecord('my_bag', Number(btn.dataset.id));
+      const targetId = Number(btn.dataset.id);
+      const targetBag = await getById('my_bag', targetId);
+      if (targetBag) {
+        const bKey = getMasterKey('my_bag', targetBag);
+        if (bKey) recordMasterTombstone('my_bag', bKey, new Date().toISOString());
+      }
+      await deleteRecord('my_bag', targetId);
       showToast('클럽이 삭제되었습니다.');
       await renderCurrentTab();
     });

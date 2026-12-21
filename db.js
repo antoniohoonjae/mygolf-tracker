@@ -1,5 +1,5 @@
 /**
- * db.js (v1.001.261221-001)
+ * db.js (v1.2.2.0-261221)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
@@ -7,7 +7,7 @@
  * - player_info 이름을 player_name 단독 필드로 통합
  */
 
-export const APP_VERSION = '1.001.261221-001';
+export const APP_VERSION = '1.2.2.0-261221';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
@@ -15,6 +15,31 @@ const DB_VERSION = 4;
 const DEVICE_ID_KEY = 'mygolf_device_id';
 const DEVICE_SOURCES_KEY = 'mygolf_device_sources';
 const TOMBSTONES_KEY = 'mygolf_tombstones';
+
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizePlainObject(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (DANGEROUS_KEYS.has(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+export function safeParseJSON(raw, fallback = null) {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw, (key, value) => {
+      if (DANGEROUS_KEYS.has(key)) return undefined;
+      return value;
+    });
+  } catch {
+    return fallback;
+  }
+}
 
 const STORE_NAMES = [
   'player_info',
@@ -42,12 +67,8 @@ export function getDeviceId() {
 }
 
 export function getDeviceSourcesMap() {
-  try {
-    const raw = localStorage.getItem(DEVICE_SOURCES_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+  const parsed = safeParseJSON(localStorage.getItem(DEVICE_SOURCES_KEY), {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitizePlainObject(parsed) : {};
 }
 
 export function saveDeviceSourcesMap(mapObj) {
@@ -68,13 +89,8 @@ export function updateDeviceSource(roundUid, deviceId = getDeviceId(), updatedAt
 }
 
 export function getTombstones() {
-  try {
-    const raw = localStorage.getItem(TOMBSTONES_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
+  const parsed = safeParseJSON(localStorage.getItem(TOMBSTONES_KEY), {});
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitizePlainObject(parsed) : {};
 }
 
 export function recordRoundTombstone(roundUid, deletedAt = new Date().toISOString()) {
@@ -285,10 +301,11 @@ export async function putRecord(storeName, record) {
 
 export async function putRecordRaw(storeName, record) {
   const db = await initDB();
+  const cleanRecord = sanitizePlainObject(record);
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
-    const req = store.put({ ...record });
+    const req = store.put(cleanRecord);
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -606,9 +623,12 @@ export function getMasterKey(storeName, rec) {
   if (!rec) return null;
   switch (storeName) {
     case 'player_info': {
+      if (Number(rec.id) === 1) {
+        return 'player_self_1';
+      }
       const fullName = normalizeMasterName(rec.player_name || rec.name || '');
       if (!fullName) {
-        return Number(rec.id) === 1 ? 'player_self_1' : 'player_empty_dummy';
+        return 'player_empty_dummy';
       }
       const phone = normalizeMasterName(rec.phone || '');
       return `player_${fullName}_${phone}`;
@@ -934,6 +954,26 @@ export async function mergePayloadIntoLocalDB(payload) {
     }
   }
 
+  for (const [uid, localRoundToDel] of Array.from(uidToLocalRound.entries())) {
+    const tomb = localTombstones[`round:${uid}`];
+    if (
+      tomb &&
+      parseTimeMs(tomb.deleted_at) >= parseTimeMs(localRoundToDel.updated_at || localRoundToDel.created_at)
+    ) {
+      const delRoundId = Number(localRoundToDel.id);
+      const delCards = localCardsByRoundId.get(delRoundId) || [];
+      const delShots = localShotsByRoundId.get(delRoundId) || [];
+      for (const ds of delShots) {
+        await deleteRecord('shots', ds.id);
+      }
+      for (const dc of delCards) {
+        await deleteRecord('hole_cards', dc.id);
+      }
+      await deleteRecord('rounds', delRoundId);
+      uidToLocalRound.delete(uid);
+    }
+  }
+
   const cardKeyToLocal = new Map();
   const oldCardIdToKey = new Map();
 
@@ -1061,9 +1101,16 @@ export async function mergePayloadIntoLocalDB(payload) {
       continue;
     }
 
-    const localByNo = new Map(localList.map((s) => [Number(s.shot_no ?? s.id), s]));
+    const localByNo = new Map();
+    for (const s of localList) {
+      if (s.shot_no !== null && s.shot_no !== undefined && s.shot_no !== '') {
+        localByNo.set(Number(s.shot_no), s);
+      }
+    }
     for (const incShot of incList) {
-      const shotNoKey = Number(incShot.shot_no ?? incShot.id);
+      const hasShotNo =
+        incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
+      const shotNoKey = hasShotNo ? Number(incShot.shot_no) : null;
       const copy = {
         ...incShot,
         round_id: targetRoundId,
@@ -1077,7 +1124,7 @@ export async function mergePayloadIntoLocalDB(payload) {
         copy.club_info_id = idMaps.club_info.get(Number(copy.club_info_id));
       }
 
-      const existing = localByNo.get(shotNoKey);
+      const existing = shotNoKey !== null ? localByNo.get(shotNoKey) : null;
       if (existing) {
         const winner = pickNewerRecord(existing, copy, false);
         await putRecordRaw('shots', winner);
@@ -1129,6 +1176,11 @@ function validateBackupPayload(jsonPayload) {
   if (!tables || typeof tables !== 'object' || Array.isArray(tables)) {
     throw new Error('유효하지 않은 백업 JSON 파일 형식입니다. (tables 없음)');
   }
+  for (const k of Object.keys(tables)) {
+    if (DANGEROUS_KEYS.has(k)) {
+      throw new Error('백업 데이터에 허용되지 않은 키가 포함되어 있습니다.');
+    }
+  }
 
   let knownStoreCount = 0;
   for (const store of STORE_NAMES) {
@@ -1171,11 +1223,11 @@ export async function importFullDatabaseJSON(jsonPayload) {
 
     tx.oncomplete = () => {
       if (!failed) {
-        if (jsonPayload.device_sources && typeof jsonPayload.device_sources === 'object') {
-          saveDeviceSourcesMap(jsonPayload.device_sources);
+        if (jsonPayload.device_sources && typeof jsonPayload.device_sources === 'object' && !Array.isArray(jsonPayload.device_sources)) {
+          saveDeviceSourcesMap(sanitizePlainObject(jsonPayload.device_sources));
         }
-        if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object') {
-          localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(jsonPayload.tombstones));
+        if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object' && !Array.isArray(jsonPayload.tombstones)) {
+          localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(sanitizePlainObject(jsonPayload.tombstones)));
         }
         resolve(true);
       }
@@ -1194,7 +1246,7 @@ export async function importFullDatabaseJSON(jsonPayload) {
         os.clear();
         const rows = Array.isArray(jsonPayload.tables[store]) ? jsonPayload.tables[store] : [];
         for (const row of rows) {
-          const req = os.put({ ...row });
+          const req = os.put(sanitizePlainObject(row));
           req.onerror = (e) => {
             e.preventDefault();
             fail(req.error);

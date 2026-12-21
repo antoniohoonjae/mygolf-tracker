@@ -1,5 +1,5 @@
 /**
- * drive.js (v1.001.261221-001)
+ * drive.js (v1.2.2.0-261221)
  * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 실패 라운드 재시도 큐(mygolf_dirty_round_uids),
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  */
@@ -14,7 +14,8 @@ import {
   mergePayloadIntoLocalDB,
   exportFullDatabaseJSON,
   importFullDatabaseJSON,
-  clearDeletedCoursesLog
+  clearDeletedCoursesLog,
+  safeParseJSON
 } from './db.js';
 
 export { APP_VERSION };
@@ -203,8 +204,9 @@ async function driveFetch(url, options = {}, promptMode = '', retried = false) {
   }
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Google Drive API 오류 (${res.status}): ${errText}`);
+    const rawErr = await res.text().catch(() => '');
+    const errText = rawErr.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+    throw new Error(`Google Drive API 오류 (${res.status})${errText ? `: ${errText}` : ''}`);
   }
   return res;
 }
@@ -382,6 +384,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
 
   // 1) targetRoundId 및 재시도 대기 큐(mygolf_dirty_round_uids)의 로컬 패킷 우선 업로드
   const dirtyUids = getDirtyRoundUids();
+  const dirtyUidSet = new Set(dirtyUids.map(String));
   const targetRoundIdsToUpload = new Set();
   if (targetRoundId) targetRoundIdsToUpload.add(Number(targetRoundId));
 
@@ -389,7 +392,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     const allLocalRounds = await getAll('rounds');
     for (const r of allLocalRounds) {
       const uid = ensureRoundUid(r);
-      if (dirtyUids.includes(uid)) {
+      if (dirtyUidSet.has(String(uid))) {
         targetRoundIdsToUpload.add(Number(r.id));
       }
     }
@@ -397,8 +400,8 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
 
   for (const rid of targetRoundIdsToUpload) {
     const uploaded = await uploadTempRoundPacket(rid, promptMode);
-    if (uploaded?.packet?.round_uid) {
-      uploadedUids.push(uploaded.packet.round_uid);
+    if (uploaded?.packet?.round_uid && dirtyUidSet.has(String(uploaded.packet.round_uid))) {
+      uploadedUids.push(String(uploaded.packet.round_uid));
     }
   }
 
@@ -435,8 +438,9 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     }
   }
 
-  if (uploadedUids.length > 0) {
-    clearDirtyRoundUids(uploadedUids);
+  const dirtyUidsToClear = uploadedUids.filter((uid) => dirtyUidSet.has(String(uid)));
+  if (dirtyUidsToClear.length > 0) {
+    clearDirtyRoundUids(dirtyUidsToClear);
   }
 
   clearDeletedCoursesLog();
@@ -446,7 +450,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     ok: true,
     file: savedBackup,
     mergedPendingCount: pendingFiles.length,
-    flushedDirtyCount: uploadedUids.length,
+    flushedDirtyCount: dirtyUidsToClear.length,
     version: APP_VERSION
   };
 }
@@ -571,9 +575,18 @@ export async function downloadLocalBackupFile() {
   return filename;
 }
 
+const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024;
+
 export async function restoreFromLocalFile(fileObj) {
+  if (!fileObj) throw new Error('복원할 파일이 선택되지 않았습니다.');
+  if (typeof fileObj.size === 'number' && fileObj.size > MAX_BACKUP_FILE_BYTES) {
+    throw new Error('백업 파일 크기가 허용 한도(50MB)를 초과했습니다.');
+  }
   const text = await fileObj.text();
-  const jsonPayload = JSON.parse(text);
+  const jsonPayload = safeParseJSON(text, null);
+  if (!jsonPayload) {
+    throw new Error('유효하지 않거나 손상된 JSON 백업 파일입니다.');
+  }
   await importFullDatabaseJSON(jsonPayload);
   return jsonPayload;
 }

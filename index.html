@@ -9,6 +9,11 @@
 
   <meta name="color-scheme" content="light only" />
   <meta name="theme-color" content="#0F5132" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; img-src 'self' data: blob: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; frame-src https://accounts.google.com; base-uri 'self'; form-action 'self'; object-src 'none';"
+  />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
 
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -22,7 +27,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="stylesheet" href="./style.css" />
 
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://accounts.google.com/gsi/client" async defer crossorigin="anonymous"></script>
 </head>
 <body>
   <header class="app-header">

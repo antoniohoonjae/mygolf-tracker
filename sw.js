@@ -1,10 +1,10 @@
 /**
- * sw.js (v1.001.261221-001)
+ * sw.js (v1.2.2.0-261221)
  * 오프라인 실행을 위한 Service Worker (Network-first 전략)
  * iOS Safari / Android Chrome / Samsung Internet 공통
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v1.001.261221-001';
+const CACHE_NAME = 'mygolf-pwa-cache-v1.2.2.0-261221';
 
 const APP_SHELL_FILES = [
   './',
@@ -65,7 +65,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
           const responseClone = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseClone);
