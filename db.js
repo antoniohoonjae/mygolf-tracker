@@ -589,6 +589,17 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
     }
   }
 
+  if (Number(localRec.id) === 1 && 'player_name' in localRec && 'player_name' in incomingRec) {
+    const locName = String(localRec.player_name || '').trim();
+    const incName = String(incomingRec.player_name || '').trim();
+    if (locName && !incName) {
+      return { ...localRec };
+    }
+    if (!locName && incName) {
+      return { ...incomingRec, id: localRec.id };
+    }
+  }
+
   if (incMs > localMs + 1000) return { ...incomingRec, id: localRec.id };
   if (localMs > incMs + 1000) return { ...localRec };
 

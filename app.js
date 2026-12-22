@@ -233,12 +233,21 @@ async function touchRoundUpdatedAt(round) {
   await putRecord('rounds', round);
 }
 
-function formatPlayerName(player) {
-  if (!player) return '미지정';
+function getPlayerRawName(player) {
+  if (!player) return '';
   const unified = String(player.player_name || '').trim();
   if (unified) return unified;
   const legacy = `${player.second_name || ''}${player.first_name || ''}`.trim();
-  return legacy || `선수 #${player.id}`;
+  if (legacy) return legacy;
+  const fallbackName = String(player.name || '').trim();
+  return fallbackName;
+}
+
+function formatPlayerName(player) {
+  if (!player) return '미지정';
+  const raw = getPlayerRawName(player);
+  if (raw) return raw;
+  return Number(player.id) === 1 ? '미입력' : `선수 #${player.id}`;
 }
 
 function resetShotDraft() {
@@ -384,6 +393,8 @@ async function renderHomeTab(container) {
     default_tee: null,
     gender: ''
   };
+  const myRawName = getPlayerRawName(me);
+  const isMyInfoMissing = !myRawName;
   const companions = players.filter((p) => Number(p.id) !== 1);
 
   const teeOptions = tees.map((t) => {
@@ -448,9 +459,11 @@ async function renderHomeTab(container) {
 
           <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px;">
             <div style="min-width:0;">
-              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디캡 (${escapeHtml(
-                formatPlayerName(me)
-              )})</label>
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디캡 ${
+                isMyInfoMissing
+                  ? `<span style="color:var(--danger); font-weight:700;">(내 정보를 입력하세요.)</span>`
+                  : `(${escapeHtml(myRawName)})`
+              }</label>
               <input type="number" step="1" name="my_handi" value="${me.handicap ?? 0}" required
                 style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
             </div>
@@ -490,7 +503,9 @@ async function renderHomeTab(container) {
               style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block">
+          <button type="submit" class="btn btn-primary btn-block" id="btn-start-round" ${
+            isMyInfoMissing ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''
+          }>
             🏌️ 18홀 스코어카드 생성 및 시작
           </button>
         </form>
@@ -563,6 +578,10 @@ async function renderHomeTab(container) {
     newRoundForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (submitting) return;
+      if (isMyInfoMissing) {
+        showToast('구장 & 동반자 탭에서 내 정보를 먼저 입력해 주세요.');
+        return;
+      }
       const fd = new FormData(e.target);
 
       const gameMode = Number(fd.get('game_mode'));
@@ -2213,7 +2232,7 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
-        <input type="text" name="player_name" value="${escapeHtml(me ? formatPlayerName(me) : '')}" placeholder="내 이름" required
+        <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="1" name="handicap" value="${me?.handicap ?? 0}" placeholder="핸디" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
@@ -2237,7 +2256,11 @@ async function renderCoursesAndPlayersTab(container) {
             )
             .join('')}
         </select>
-        <button type="submit" class="btn btn-secondary" style="grid-column: span 2; width:100%; min-width:0; min-height:42px;">
+        <button type="submit" id="btn-save-my-profile" class="btn btn-secondary" ${
+          !getPlayerRawName(me) ? 'disabled' : ''
+        } style="grid-column: span 2; width:100%; min-width:0; min-height:42px; ${
+          !getPlayerRawName(me) ? 'opacity:0.5; cursor:not-allowed;' : ''
+        }">
           내 정보 저장
         </button>
       </form>
@@ -2246,7 +2269,7 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card" id="companion-manager-card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
       <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
-        <input type="text" name="player_name" placeholder="동반자 이름" required
+        <input type="text" name="player_name" id="add-player-name-input" placeholder="동반자 이름" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="1" name="handicap" placeholder="핸디캡" value="0" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
@@ -2266,7 +2289,8 @@ async function renderCoursesAndPlayersTab(container) {
             .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
             .join('')}
         </select>
-        <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:42px;">
+        <button type="submit" id="btn-add-player" class="btn btn-primary" disabled
+          style="grid-column: span 2; width:100%; min-width:0; min-height:42px; opacity:0.5; cursor:not-allowed;">
           + 동반자 추가
         </button>
       </form>
@@ -2548,6 +2572,28 @@ async function renderCoursesAndPlayersTab(container) {
       `;
     })()}
   `;
+
+  const myNameInputEl = document.getElementById('my-player-name-input');
+  const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
+  const syncMyProfileBtnState = () => {
+    if (!myNameInputEl || !saveMyProfileBtn) return;
+    const empty = !myNameInputEl.value.trim();
+    saveMyProfileBtn.disabled = empty;
+    saveMyProfileBtn.style.opacity = empty ? '0.5' : '1';
+    saveMyProfileBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+  myNameInputEl?.addEventListener('input', syncMyProfileBtnState);
+
+  const addPlayerNameInputEl = document.getElementById('add-player-name-input');
+  const addPlayerBtn = document.getElementById('btn-add-player');
+  const syncAddPlayerBtnState = () => {
+    if (!addPlayerNameInputEl || !addPlayerBtn) return;
+    const empty = !addPlayerNameInputEl.value.trim();
+    addPlayerBtn.disabled = empty;
+    addPlayerBtn.style.opacity = empty ? '0.5' : '1';
+    addPlayerBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+  addPlayerNameInputEl?.addEventListener('input', syncAddPlayerBtnState);
 
   document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
