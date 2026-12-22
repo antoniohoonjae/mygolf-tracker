@@ -1,5 +1,5 @@
 /**
- * db.js (v1.2.2.0-261221)
+ * db.js (v1.2.2.0-261222)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
@@ -7,7 +7,7 @@
  * - player_info 이름을 player_name 단독 필드로 통합
  */
 
-export const APP_VERSION = '1.2.2.0-261221';
+export const APP_VERSION = '1.2.2.0-261222';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
@@ -118,7 +118,10 @@ export function ensureRoundUid(round) {
   const datePart = String(round?.round_date || 'nodate').replace(/[^0-9a-zA-Z_-]/g, '');
   const teePart = String(round?.tee_id ?? '0');
   const modePart = String(round?.game_mode ?? '0');
-  const createdPart = String(round?.created_at || round?.id || Date.now());
+  const createdRaw = String(round?.created_at || round?.updated_at || '');
+  const createdPart = createdRaw
+    ? createdRaw.replace(/[^0-9a-zA-Z_-]/g, '')
+    : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   return `rnd_${datePart}_${teePart}_${modePart}_${createdPart}`;
 }
 
@@ -626,9 +629,11 @@ export function getMasterKey(storeName, rec) {
       if (Number(rec.id) === 1) {
         return 'player_self_1';
       }
-      const fullName = normalizeMasterName(rec.player_name || rec.name || '');
+      const fullName = normalizeMasterName(
+        rec.player_name || `${rec.second_name || ''}${rec.first_name || ''}` || rec.name || ''
+      );
       if (!fullName) {
-        return 'player_empty_dummy';
+        return rec.id != null ? `player_empty_${rec.id}` : null;
       }
       const phone = normalizeMasterName(rec.phone || '');
       return `player_${fullName}_${phone}`;
@@ -819,6 +824,13 @@ export async function mergePayloadIntoLocalDB(payload) {
         copy.club_info_id = idMaps.club_info.get(Number(copy.club_info_id));
       }
 
+      if (store === 'player_info' && Number(copy.id) !== 1) {
+        const pName = normalizeMasterName(
+          copy.player_name || `${copy.second_name || ''}${copy.first_name || ''}` || copy.name || ''
+        );
+        if (!pName) continue;
+      }
+
       const mk = getMasterKey(store, copy);
       const tomb = mk ? localTombstones[`master:${store}:${mk}`] : null;
       const incTs = parseTimeMs(copy.updated_at || copy.created_at);
@@ -998,6 +1010,10 @@ export async function mergePayloadIntoLocalDB(payload) {
 
     const targetRoundId = uidToNewRoundId.get(rUid);
     if (!targetRoundId) continue;
+    const roundTomb = localTombstones[`round:${rUid}`];
+    if (roundTomb && parseTimeMs(roundTomb.deleted_at) >= parseTimeMs(incCard.updated_at || incCard.created_at)) {
+      continue;
+    }
 
     const parentAfter = uidToRoundAfter.get(rUid);
     const copy = { ...incCard, round_id: targetRoundId };
@@ -1076,7 +1092,7 @@ export async function mergePayloadIntoLocalDB(payload) {
     const effectiveLocalMs = Math.max(localMaxMs, cardMs);
     const effectiveIncMs = Math.max(incMaxMs, incCardMs);
 
-    if (localList.length > 0 && effectiveIncMs > effectiveLocalMs + 1000 && incList.length !== localList.length) {
+    if (localList.length > 0 && effectiveIncMs > effectiveLocalMs + 1000) {
       for (const ls of localList) {
         await deleteRecord('shots', ls.id);
       }
@@ -1097,7 +1113,7 @@ export async function mergePayloadIntoLocalDB(payload) {
       continue;
     }
 
-    if (localList.length > 0 && effectiveLocalMs > effectiveIncMs + 1000 && incList.length !== localList.length) {
+    if (localList.length > 0 && effectiveLocalMs > effectiveIncMs + 1000) {
       continue;
     }
 

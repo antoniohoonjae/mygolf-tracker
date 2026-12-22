@@ -1,5 +1,5 @@
 /**
- * app.js (v1.2.2.0-261221)
+ * app.js (v1.2.2.0-261222)
  * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
@@ -129,7 +129,9 @@ function isClubNameMatched(existingClubName, inputClubName) {
   const b = normalizeText(inputClubName);
   if (!a || !b) return false;
   if (a === b) return true;
-  if (a.length >= 2 && b.length >= 2) {
+  const shorter = Math.min(a.length, b.length);
+  const longer = Math.max(a.length, b.length);
+  if (shorter >= 4 && shorter / longer >= 0.6) {
     return a.includes(b) || b.includes(a);
   }
   return false;
@@ -222,6 +224,13 @@ function getTodayISO() {
   const d = new Date();
   const offset = d.getTimezoneOffset() * 60000;
   return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+}
+
+async function touchRoundUpdatedAt(round) {
+  if (!round || typeof round !== 'object') return;
+  round.round_uid = ensureRoundUid(round);
+  stampUpdatedAt(round);
+  await putRecord('rounds', round);
 }
 
 function formatPlayerName(player) {
@@ -1721,6 +1730,7 @@ async function renderRoundTab(container) {
       const compIdx = Number(btn.dataset.comp);
       currentCard.my_partner = Number(currentCard.my_partner) === compIdx ? null : compIdx;
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       showToast(
         currentCard.my_partner
           ? `${playerNames[`comp${compIdx}`]}님이 현재 홀 파트너로 지정되었습니다.`
@@ -1736,6 +1746,7 @@ async function renderRoundTab(container) {
       const cur = Number(currentCard[field] || 0);
       currentCard[field] = cur === 0 ? 1 : 0;
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       showToast(`홀 핸디가 ${currentCard[field] > 0 ? '+1타' : '0타'}로 변경되었습니다.`);
       await renderCurrentTab();
     });
@@ -1750,6 +1761,7 @@ async function renderRoundTab(container) {
         currentVal == null ? Number(currentCard.par) : Math.max(1, Number(currentVal) + delta);
       currentCard[field] = nextVal;
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       await renderCurrentTab();
     });
   });
@@ -1761,6 +1773,7 @@ async function renderRoundTab(container) {
       currentCard.putts =
         currentVal == null ? 2 : Math.max(0, Number(currentVal) + delta);
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       await renderCurrentTab();
     });
   });
@@ -1770,6 +1783,7 @@ async function renderRoundTab(container) {
       const delta = Number(btn.dataset.delta);
       currentCard.penalty_strokes = Math.max(0, Number(currentCard.penalty_strokes || 0) + delta);
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       await renderCurrentTab();
     });
   });
@@ -1783,6 +1797,7 @@ async function renderRoundTab(container) {
         ? 0
         : null;
     await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
     await renderCurrentTab();
   });
 
@@ -1794,12 +1809,14 @@ async function renderRoundTab(container) {
         ? 0
         : null;
     await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
     await renderCurrentTab();
   });
 
   document.getElementById('select-hole-partner')?.addEventListener('change', async (e) => {
     currentCard.my_partner = Number(e.target.value);
     await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
     showToast('현재 홀 파트너가 변경되었습니다.');
     await renderCurrentTab();
   });
@@ -1809,6 +1826,7 @@ async function renderRoundTab(container) {
       const delta = Number(btn.dataset.delta);
       currentCard.manual_adj = Number(currentCard.manual_adj || 0) + delta;
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       await renderCurrentTab();
     });
   });
@@ -2058,6 +2076,7 @@ async function renderRoundTab(container) {
           currentCard.gir = null;
         }
         await putRecord('hole_cards', currentCard);
+        await touchRoundUpdatedAt(round);
         await renderCurrentTab();
       } finally {
         savingShot = false;
@@ -2089,6 +2108,7 @@ async function renderRoundTab(container) {
         currentCard.gir = null;
       }
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
 
       showToast('샷 기록이 삭제되었습니다.');
       await renderCurrentTab();
@@ -2100,6 +2120,7 @@ async function renderRoundTab(container) {
     if (derived) {
       Object.assign(currentCard, derived);
       await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
       showToast('샷 기록 기준으로 타수·FIR·GIR이 갱신되었습니다.');
       await renderCurrentTab();
     }
@@ -3231,20 +3252,35 @@ async function renderStatsTab(container) {
   });
 
   document.getElementById('btn-save-bag')?.addEventListener('click', async () => {
-    for (const item of sortedBag) {
-      const chk = container.querySelector(`.bag-active-chk[data-id="${item.id}"]`);
-      const modelInp = container.querySelector(`.bag-model-inp[data-id="${item.id}"]`);
-      const distInp = container.querySelector(`.bag-dist-inp[data-id="${item.id}"]`);
+    const saveBtn = document.getElementById('btn-save-bag');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const nowIso = new Date().toISOString();
+      for (const item of sortedBag) {
+        const chk = container.querySelector(`.bag-active-chk[data-id="${item.id}"]`);
+        const modelInp = container.querySelector(`.bag-model-inp[data-id="${item.id}"]`);
+        const distInp = container.querySelector(`.bag-dist-inp[data-id="${item.id}"]`);
+        const nextModel = modelInp ? modelInp.value.trim() : item.brand_model;
+        const nextItem = {
+          ...item,
+          is_active: chk?.checked ? 1 : 0,
+          brand_model: nextModel,
+          carry_distance: distInp ? Number(distInp.value || 0) : item.carry_distance
+        };
 
-      await putRecord('my_bag', {
-        ...item,
-        is_active: chk?.checked ? 1 : 0,
-        brand_model: modelInp ? modelInp.value.trim() : item.brand_model,
-        carry_distance: distInp ? Number(distInp.value || 0) : item.carry_distance
-      });
+        const oldKey = getMasterKey('my_bag', item);
+        const newKey = getMasterKey('my_bag', nextItem);
+        if (oldKey && newKey && oldKey !== newKey) {
+          recordMasterTombstone('my_bag', oldKey, nowIso);
+        }
+
+        await putRecord('my_bag', nextItem);
+      }
+      showToast('내 골프백 구성이 저장되었습니다.');
+      await renderCurrentTab();
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
     }
-    showToast('내 골프백 구성이 저장되었습니다.');
-    await renderCurrentTab();
   });
 
   document.getElementById('add-bag-club-form')?.addEventListener('submit', async (e) => {
