@@ -1,0 +1,4352 @@
+[
+  {
+    "region": "normandie",
+    "name": "AS AGCN",
+    "slug": "as-agcn",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/as-agcn"
+  },
+  {
+    "region": "normandie",
+    "name": "BAYEUX OMAHA BEACH",
+    "slug": "bayeux-omaha-beach-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/bayeux-omaha-beach-golf"
+  },
+  {
+    "region": "normandie",
+    "name": "E-PRACTICE",
+    "slug": "e-practice",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/e-practice"
+  },
+  {
+    "region": "normandie",
+    "name": "GARDENGOLF ROUEN FORET VERTE",
+    "slug": "gardengolf-rouen-foret-verte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/gardengolf-rouen-foret-verte"
+  },
+  {
+    "region": "normandie",
+    "name": "9 TROUS DE CABOURG",
+    "slug": "golf-9-trous-de-cabourg",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-9-trous-de-cabourg"
+  },
+  {
+    "region": "normandie",
+    "name": "AUX DAIMS COTE D'ALBATRE",
+    "slug": "golf-aux-daims-cote-d-albatre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-aux-daims-cote-d-albatre"
+  },
+  {
+    "region": "normandie",
+    "name": "BARRIERE DEAUVILLE",
+    "slug": "golf-barriere-deauville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-barriere-deauville"
+  },
+  {
+    "region": "normandie",
+    "name": "HOULGATE",
+    "slug": "golf-bluegreen-houlgate",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-houlgate"
+  },
+  {
+    "region": "normandie",
+    "name": "CENTER PARCS",
+    "slug": "golf-center-parcs",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-center-parcs"
+  },
+  {
+    "region": "normandie",
+    "name": "CENTRE MANCHE",
+    "slug": "golf-centre-manche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-centre-manche"
+  },
+  {
+    "region": "normandie",
+    "name": "CABOURG LE HOME",
+    "slug": "golf-club-de-cabourg-le-home",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-cabourg-le-home"
+  },
+  {
+    "region": "normandie",
+    "name": "GAILLON",
+    "slug": "golf-club-de-gaillon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-gaillon"
+  },
+  {
+    "region": "normandie",
+    "name": "AMIRAUTE",
+    "slug": "golf-club-de-l-amiraute",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-l-amiraute"
+  },
+  {
+    "region": "normandie",
+    "name": "FLERS LE HOULME",
+    "slug": "golf-club-flers-le-houlme",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-flers-le-houlme"
+  },
+  {
+    "region": "normandie",
+    "name": "COMPACT LOUVIGNY",
+    "slug": "golf-compact-louvigny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-compact-louvigny"
+  },
+  {
+    "region": "normandie",
+    "name": "ANDAINE",
+    "slug": "golf-d-andaine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-andaine"
+  },
+  {
+    "region": "normandie",
+    "name": "ARNOUVILLE",
+    "slug": "golf-d-arnouville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-arnouville"
+  },
+  {
+    "region": "normandie",
+    "name": "ETRETAT",
+    "slug": "golf-d-etretat",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-etretat"
+  },
+  {
+    "region": "normandie",
+    "name": "UTAH BEACH",
+    "slug": "golf-d-utah-beach",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-utah-beach"
+  },
+  {
+    "region": "normandie",
+    "name": "BELLEME SAINT MARTIN",
+    "slug": "golf-de-belleme-saint-martin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-belleme-saint-martin"
+  },
+  {
+    "region": "normandie",
+    "name": "CAEN GARCELLES",
+    "slug": "golf-de-caen-garcelles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-caen-garcelles"
+  },
+  {
+    "region": "normandie",
+    "name": "CAEN LA MER",
+    "slug": "golf-de-caen-la-mer",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-caen-la-mer"
+  },
+  {
+    "region": "normandie",
+    "name": "CHERBOURG",
+    "slug": "golf-de-cherbourg",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-cherbourg"
+  },
+  {
+    "region": "normandie",
+    "name": "CLECY CANTELOU",
+    "slug": "golf-de-clecy-cantelou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-clecy-cantelou"
+  },
+  {
+    "region": "normandie",
+    "name": "COUTAINVILLE",
+    "slug": "golf-de-coutainville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-coutainville"
+  },
+  {
+    "region": "normandie",
+    "name": "DEAUVILLE ST GATIEN",
+    "slug": "golf-de-deauville-st-gatien",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-deauville-st-gatien"
+  },
+  {
+    "region": "normandie",
+    "name": "DIEPPE-POURVILLE",
+    "slug": "golf-de-dieppe-pourville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-dieppe-pourville"
+  },
+  {
+    "region": "normandie",
+    "name": "GRANVILLE BAIE ST MICHEL",
+    "slug": "golf-de-granville-baie-st-michel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-granville-baie-st-michel"
+  },
+  {
+    "region": "normandie",
+    "name": "JUMIEGES",
+    "slug": "golf-de-jumieges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-jumieges"
+  },
+  {
+    "region": "normandie",
+    "name": "HIPPODROME D'ALENCON",
+    "slug": "golf-de-l-hippodrome-d-alencon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-hippodrome-d-alencon"
+  },
+  {
+    "region": "normandie",
+    "name": "COTE DES ISLES",
+    "slug": "golf-de-la-cote-des-isles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-cote-des-isles"
+  },
+  {
+    "region": "normandie",
+    "name": "LERY POSES",
+    "slug": "golf-de-lery-poses",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lery-poses"
+  },
+  {
+    "region": "normandie",
+    "name": "ROUEN MONT ST AIGNAN",
+    "slug": "golf-de-rouen-mont-st-aignan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-rouen-mont-st-aignan"
+  },
+  {
+    "region": "normandie",
+    "name": "SAINT JULIEN",
+    "slug": "golf-de-saint-julien",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-julien"
+  },
+  {
+    "region": "normandie",
+    "name": "SAINT-LO",
+    "slug": "golf-de-saint-lo",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-lo"
+  },
+  {
+    "region": "normandie",
+    "name": "VIRE LA DATHEE",
+    "slug": "golf-de-vire-la-dathee",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-vire-la-dathee"
+  },
+  {
+    "region": "normandie",
+    "name": "YERVILLE",
+    "slug": "golf-de-yerville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-yerville"
+  },
+  {
+    "region": "normandie",
+    "name": "DOMAINE DE FORGES",
+    "slug": "golf-domaine-de-forges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-domaine-de-forges"
+  },
+  {
+    "region": "normandie",
+    "name": "BIEF",
+    "slug": "golf-du-bief",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-bief"
+  },
+  {
+    "region": "normandie",
+    "name": "CHAMP DE BATAILLE",
+    "slug": "golf-du-champ-de-bataille",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-champ-de-bataille"
+  },
+  {
+    "region": "normandie",
+    "name": "HAVRE / OCTEVILLE/MER",
+    "slug": "golf-du-havre-octeville-mer",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-havre-octeville-mer"
+  },
+  {
+    "region": "normandie",
+    "name": "EVASION MANNEVILLETTE",
+    "slug": "golf-evasion-mannevillette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-evasion-mannevillette"
+  },
+  {
+    "region": "normandie",
+    "name": "HOTEL DE SAINT-SAENS",
+    "slug": "golf-hotel-de-saint-saens",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-hotel-de-saint-saens"
+  },
+  {
+    "region": "normandie",
+    "name": "MUNICIPAL D'EVREUX",
+    "slug": "golf-municipal-d-evreux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-municipal-d-evreux"
+  },
+  {
+    "region": "normandie",
+    "name": "MUNICIPAL DE BREHAL",
+    "slug": "golf-municipal-de-brehal",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-municipal-de-brehal"
+  },
+  {
+    "region": "normandie",
+    "name": "PGA FRANCE DU VAUDREUIL",
+    "slug": "golf-pga-france-du-vaudreuil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-pga-france-du-vaudreuil"
+  },
+  {
+    "region": "normandie",
+    "name": "PONT AU",
+    "slug": "pont-au-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/pont-au-golf"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ACADEMIE DE UCPA BORDEAUX",
+    "slug": "academie-de-golf-ucpa-bordeaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/academie-de-golf-ucpa-bordeaux"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ALBRET EXPERIENCE",
+    "slug": "albret-golf-experience",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/albret-golf-experience"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ANGOULEME L'HIRONDELLE",
+    "slug": "angouleme-golf-l-hirondelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/angouleme-golf-l-hirondelle"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BALATA PRACTICE",
+    "slug": "balata-golf-practice",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/balata-golf-practice"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BARENA",
+    "slug": "barena-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/barena-golf"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BEAUVOIR",
+    "slug": "beauvoir-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/beauvoir-golf-club"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CAB DE BRIVE PLANCHETORTE",
+    "slug": "cab-golf-de-brive-planchetorte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cab-golf-de-brive-planchetorte"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CABOT BORDEAUX",
+    "slug": "cabot-bordeaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cabot-bordeaux"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "DOMAINE DE SAINT LAZARE",
+    "slug": "domaine-golf-de-saint-lazare",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/domaine-golf-de-saint-lazare"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "AGEN BON ENCONTRE",
+    "slug": "golf-agen-bon-encontre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-agen-bon-encontre"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BORDEAUX LAC",
+    "slug": "golf-bluegreen-bordeaux-lac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-bordeaux-lac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "GUJAN-MESTRAS",
+    "slug": "golf-bluegreen-gujan-mestras",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-gujan-mestras"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "LACANAU - LA MEJANNE",
+    "slug": "golf-bluegreen-lacanau-la-mejanne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-lacanau-la-mejanne"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MAZIERES EN GATINE",
+    "slug": "golf-bluegreen-mazieres-en-gatine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-mazieres-en-gatine"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "NIORT ROMAGNE",
+    "slug": "golf-bluegreen-niort-romagne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-niort-romagne"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PAU ARTIGUELOUVE",
+    "slug": "golf-bluegreen-pau-artiguelouve",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-pau-artiguelouve"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PESSAC",
+    "slug": "golf-bluegreen-pessac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-pessac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ROCHEFORT OCEAN",
+    "slug": "golf-bluegreen-rochefort-ocean",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-rochefort-ocean"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BORDELAIS",
+    "slug": "golf-bordelais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bordelais"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CAP FERRET",
+    "slug": "golf-cap-ferret",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-cap-ferret"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CHATEAU LES MERLES",
+    "slug": "golf-chateau-les-merles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-chateau-les-merles"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ARCANGUES",
+    "slug": "golf-club-d-arcangues",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-arcangues"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "AUBAZINE-CORREZE",
+    "slug": "golf-club-d-aubazine-correze",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-aubazine-correze"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "HOSSEGOR",
+    "slug": "golf-club-d-hossegor",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-hossegor"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "OLERON",
+    "slug": "golf-club-d-oleron",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-oleron"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MONTENDRE",
+    "slug": "golf-club-de-montendre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-montendre"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MONTRAVEL",
+    "slug": "golf-club-de-montravel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-montravel"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MORTEMART",
+    "slug": "golf-club-de-mortemart",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-mortemart"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PERIGUEUX",
+    "slug": "golf-club-de-perigueux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-perigueux"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "DOMAINE DES FORGES",
+    "slug": "golf-club-domaine-des-forges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-domaine-des-forges"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "COMPACT IDRON",
+    "slug": "golf-compact-idron",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-compact-idron"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "AUBETERRE",
+    "slug": "golf-d-aubeterre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-aubeterre"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ILBARRITZ",
+    "slug": "golf-d-ilbarritz",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-ilbarritz"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BARTHE",
+    "slug": "golf-de-barthe",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-barthe"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BIARRITZ LE PHARE",
+    "slug": "golf-de-biarritz-le-phare",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-biarritz-le-phare"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BISCARROSSE",
+    "slug": "golf-de-biscarrosse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-biscarrosse"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BRESSUIRE",
+    "slug": "golf-de-bressuire",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bressuire"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CASTELJALOUX",
+    "slug": "golf-de-casteljaloux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-casteljaloux"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CHANTACO",
+    "slug": "golf-de-chantaco",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chantaco"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CHIBERTA",
+    "slug": "golf-de-chiberta",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chiberta"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "GARAT",
+    "slug": "golf-de-garat",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-garat"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "HIPPODROME",
+    "slug": "golf-de-l-hippodrome2",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-hippodrome2"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CITE VERTE",
+    "slug": "golf-de-la-cite-verte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-cite-verte"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "FORGE",
+    "slug": "golf-de-la-forge",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-forge"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "JENNY",
+    "slug": "golf-de-la-jenny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-jenny"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "JONCHERE",
+    "slug": "golf-de-la-jonchere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-jonchere"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MARTERIE",
+    "slug": "golf-de-la-marterie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-marterie"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "NIVELLE",
+    "slug": "golf-de-la-nivelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-nivelle"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PORCELAINE",
+    "slug": "golf-de-la-porcelaine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-porcelaine"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PREE - LA ROCHELLE",
+    "slug": "golf-de-la-pree-la-rochelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-pree-la-rochelle"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "LOUDUN-FONTEVRAUD",
+    "slug": "golf-de-loudun-fontevraud",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-loudun-fontevraud"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MARMANDE",
+    "slug": "golf-de-marmande",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-marmande"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MOLIETS",
+    "slug": "golf-de-moliets",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-moliets"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MONT DE MARSAN",
+    "slug": "golf-de-mont-de-marsan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-mont-de-marsan"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "NEUVIC",
+    "slug": "golf-de-neuvic",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-neuvic"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "POITIERS-CHALONS",
+    "slug": "golf-de-poitiers-chalons",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-poitiers-chalons"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ROYAN",
+    "slug": "golf-de-royan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-royan"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "SAINTES",
+    "slug": "golf-de-saintes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saintes"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "SALIES DE BEARN",
+    "slug": "golf-de-salies-de-bearn",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-salies-de-bearn"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "SEIGNOSSE",
+    "slug": "golf-de-seignosse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-seignosse"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "SOUSTONS-PINSOLLE",
+    "slug": "golf-de-soustons-pinsolle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-soustons-pinsolle"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "TEYNAC",
+    "slug": "golf-de-teynac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-teynac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "TROUSSE-CHEMISE",
+    "slug": "golf-de-trousse-chemise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-trousse-chemise"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "VILLENEUVE SUR LOT",
+    "slug": "golf-de-villeneuve-sur-lot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-villeneuve-sur-lot"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "AIGUILLES VERTES",
+    "slug": "golf-des-aiguilles-vertes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-aiguilles-vertes"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ARGILEYRES",
+    "slug": "golf-des-argileyres",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-argileyres"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "VIGIERS",
+    "slug": "golf-des-vigiers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-vigiers"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "DOMAINE D'ESSENDIERAS",
+    "slug": "golf-domaine-d-essendieras",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-domaine-d-essendieras"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "BAGANAIS",
+    "slug": "golf-du-baganais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-baganais"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CHATEAU D'ALLOT",
+    "slug": "golf-du-chateau-d-allot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-d-allot"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "CHATEAU DE LA VALLADE",
+    "slug": "golf-du-chateau-de-la-vallade",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-la-vallade"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "COGNAC",
+    "slug": "golf-du-cognac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-cognac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "HAUT-POITOU",
+    "slug": "golf-du-haut-poitou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-haut-poitou"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "SAUTERNAIS",
+    "slug": "golf-du-sauternais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-sauternais"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "THOUARSAIS",
+    "slug": "golf-du-thouarsais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-thouarsais"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "EPHERRA",
+    "slug": "golf-epherra",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-epherra"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "INTERNATIONAL D'ARCACHON",
+    "slug": "golf-international-d-arcachon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-d-arcachon"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ROCHE POSAY",
+    "slug": "golf-la-roche-posay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-la-roche-posay"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "ROCHELLE SUD",
+    "slug": "golf-la-rochelle-sud",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-la-rochelle-sud"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "MUNICIPAL MIMIZAN",
+    "slug": "golf-municipal-mimizan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-municipal-mimizan"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PRACTICE ACADEMY",
+    "slug": "golf-practice-academy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-practice-academy"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "RURAL DU CHAMMET",
+    "slug": "golf-rural-du-chammet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-rural-du-chammet"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "GRAND SAINT-EMILIONNAIS",
+    "slug": "grand-saint-emilionnais-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/grand-saint-emilionnais-golf-club"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "HILL CENTER HOSSEGOR",
+    "slug": "hill-golf-center-hossegor",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/hill-golf-center-hossegor"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PALMYRE RESORT",
+    "slug": "la-palmyre-golf-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/la-palmyre-golf-resort"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PUY D'ARNAC",
+    "slug": "le-golf-de-puy-d-arnac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-golf-de-puy-d-arnac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "WHARF",
+    "slug": "le-wharf-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-wharf-golf-club"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "GREENS D'EUGENIE",
+    "slug": "les-greens-d-eugenie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-greens-d-eugenie"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "LOLIVARIE",
+    "slug": "lolivarie-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/lolivarie-golf-club"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PAU 1856",
+    "slug": "pau-golf-club-1856",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/pau-golf-club-1856"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "PRACTICE DE L'ETANG BLANC",
+    "slug": "practice-de-l-etang-blanc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-de-l-etang-blanc"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "UGOLF BORDEAUX CAMEYRAC",
+    "slug": "ugolf-bordeaux-cameyrac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-bordeaux-cameyrac"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "UGOLF LACANAU ARDILOUSE",
+    "slug": "ugolf-lacanau-ardilouse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-lacanau-ardilouse"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "UGOLF MAKILA",
+    "slug": "ugolf-makila",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-makila"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "UGOLF VILLENAVE D'ORNON",
+    "slug": "ugolf-villenave-d-ornon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-villenave-d-ornon"
+  },
+  {
+    "region": "nouvelle-aquitaine",
+    "name": "UNION SPORTIVE DACQUOISE",
+    "slug": "union-sportive-dacquoise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/union-sportive-dacquoise"
+  },
+  {
+    "region": "occitanie",
+    "name": "AGA PAMIERS",
+    "slug": "aga-pamiers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/aga-pamiers"
+  },
+  {
+    "region": "occitanie",
+    "name": "RODEZ AGGLOMERATION",
+    "slug": "bluegreen-golf-de-rodez-agglomeration",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/bluegreen-golf-de-rodez-agglomeration"
+  },
+  {
+    "region": "occitanie",
+    "name": "BOUYSSET",
+    "slug": "bouysset-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/bouysset-golf"
+  },
+  {
+    "region": "occitanie",
+    "name": "CAHORS",
+    "slug": "cahors-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cahors-golf"
+  },
+  {
+    "region": "occitanie",
+    "name": "CEDR DE GARONNE",
+    "slug": "cedr-golf-de-garonne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cedr-golf-de-garonne"
+  },
+  {
+    "region": "occitanie",
+    "name": "ECOGOLF DE L'ARIEGE",
+    "slug": "ecogolf-de-l-ariege",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ecogolf-de-l-ariege"
+  },
+  {
+    "region": "occitanie",
+    "name": "FONT ROMEU LE NEUF",
+    "slug": "font-romeu-le-neuf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/font-romeu-le-neuf"
+  },
+  {
+    "region": "occitanie",
+    "name": "ACADEMY VILLENEUVE LEZ AVIGNON",
+    "slug": "golf-academy-villeneuve-lez-avignon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-academy-villeneuve-lez-avignon"
+  },
+  {
+    "region": "occitanie",
+    "name": "BEZIERS SAINT THOMAS",
+    "slug": "golf-beziers-saint-thomas",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-beziers-saint-thomas"
+  },
+  {
+    "region": "occitanie",
+    "name": "AIGUELEZE",
+    "slug": "golf-club-d-aigueleze",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-aigueleze"
+  },
+  {
+    "region": "occitanie",
+    "name": "ALES RIBAUTE",
+    "slug": "golf-club-d-ales-ribaute",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-ales-ribaute"
+  },
+  {
+    "region": "occitanie",
+    "name": "UZES",
+    "slug": "golf-club-d-uzes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-uzes"
+  },
+  {
+    "region": "occitanie",
+    "name": "CAMPAGNE",
+    "slug": "golf-club-de-campagne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-campagne"
+  },
+  {
+    "region": "occitanie",
+    "name": "CARCASSONNE",
+    "slug": "golf-club-de-carcassonne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-carcassonne"
+  },
+  {
+    "region": "occitanie",
+    "name": "FABREGUES",
+    "slug": "golf-club-de-fabregues",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-fabregues"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTESCOT",
+    "slug": "golf-club-de-montescot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-montescot"
+  },
+  {
+    "region": "occitanie",
+    "name": "TOULOUSE",
+    "slug": "golf-club-de-toulouse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-toulouse"
+  },
+  {
+    "region": "occitanie",
+    "name": "ESPALAIS",
+    "slug": "golf-club-espalais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-espalais"
+  },
+  {
+    "region": "occitanie",
+    "name": "MAZAMET LA BAROUGE",
+    "slug": "golf-club-mazamet-la-barouge",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-mazamet-la-barouge"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTPELLIER MASSANE",
+    "slug": "golf-club-montpellier-massane",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-montpellier-massane"
+  },
+  {
+    "region": "occitanie",
+    "name": "COUNTRY CLUB DE BIGORRE",
+    "slug": "golf-country-club-de-bigorre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-bigorre"
+  },
+  {
+    "region": "occitanie",
+    "name": "COUNTRY CLUB DE PALMOLA",
+    "slug": "golf-country-club-de-palmola",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-palmola"
+  },
+  {
+    "region": "occitanie",
+    "name": "AUCH-EMBATS",
+    "slug": "golf-d-auch-embats",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-auch-embats"
+  },
+  {
+    "region": "occitanie",
+    "name": "EAUZE GRAND ARMAGNAC",
+    "slug": "golf-d-eauze-grand-armagnac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-eauze-grand-armagnac"
+  },
+  {
+    "region": "occitanie",
+    "name": "BEAUCAIRE SAINT-ROMAN",
+    "slug": "golf-de-beaucaire-saint-roman",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-beaucaire-saint-roman"
+  },
+  {
+    "region": "occitanie",
+    "name": "CASTELNAU LE LEZ",
+    "slug": "golf-de-castelnau-le-lez",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-castelnau-le-lez"
+  },
+  {
+    "region": "occitanie",
+    "name": "CASTRES-GOURJADE",
+    "slug": "golf-de-castres-gourjade",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-castres-gourjade"
+  },
+  {
+    "region": "occitanie",
+    "name": "FALGOS",
+    "slug": "golf-de-falgos",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-falgos"
+  },
+  {
+    "region": "occitanie",
+    "name": "FLEURANCE",
+    "slug": "golf-de-fleurance",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-fleurance"
+  },
+  {
+    "region": "occitanie",
+    "name": "GASCOGNE",
+    "slug": "golf-de-gascogne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-gascogne"
+  },
+  {
+    "region": "occitanie",
+    "name": "AUBRAC",
+    "slug": "golf-de-l-aubrac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-aubrac"
+  },
+  {
+    "region": "occitanie",
+    "name": "GARDE GUERIN",
+    "slug": "golf-de-la-garde-guerin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-garde-guerin"
+  },
+  {
+    "region": "occitanie",
+    "name": "GRANDE MOTTE",
+    "slug": "golf-de-la-grande-motte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-grande-motte"
+  },
+  {
+    "region": "occitanie",
+    "name": "POMMERAIE",
+    "slug": "golf-de-la-pommeraie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-pommeraie"
+  },
+  {
+    "region": "occitanie",
+    "name": "LAMALOU LES BAINS",
+    "slug": "golf-de-lamalou-les-bains",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lamalou-les-bains"
+  },
+  {
+    "region": "occitanie",
+    "name": "LANNEMEZAN",
+    "slug": "golf-de-lannemezan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lannemezan"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTAL",
+    "slug": "golf-de-montal",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-montal"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTAUBAN AIGUILLONS",
+    "slug": "golf-de-montauban-aiguillons",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-montauban-aiguillons"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTAUBAN L'ESTANG",
+    "slug": "golf-de-montauban-l-estang",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-montauban-l-estang"
+  },
+  {
+    "region": "occitanie",
+    "name": "NIMES VACQUEROLLES",
+    "slug": "golf-de-nimes-vacquerolles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-nimes-vacquerolles"
+  },
+  {
+    "region": "occitanie",
+    "name": "SALIES DU SALAT",
+    "slug": "golf-de-salies-du-salat",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-salies-du-salat"
+  },
+  {
+    "region": "occitanie",
+    "name": "TARBES LES TUMULUS",
+    "slug": "golf-de-tarbes-les-tumulus",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-tarbes-les-tumulus"
+  },
+  {
+    "region": "occitanie",
+    "name": "CHARMILLES",
+    "slug": "golf-des-charmilles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-charmilles"
+  },
+  {
+    "region": "occitanie",
+    "name": "GORGES DU TARN",
+    "slug": "golf-des-gorges-du-tarn",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-gorges-du-tarn"
+  },
+  {
+    "region": "occitanie",
+    "name": "ROUCOUS",
+    "slug": "golf-des-roucous",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-roucous"
+  },
+  {
+    "region": "occitanie",
+    "name": "COMMINGES",
+    "slug": "golf-du-comminges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-comminges"
+  },
+  {
+    "region": "occitanie",
+    "name": "GEVAUDAN",
+    "slug": "golf-du-gevaudan",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-gevaudan"
+  },
+  {
+    "region": "occitanie",
+    "name": "PIC SAINT-LOUP",
+    "slug": "golf-du-pic-saint-loup",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-pic-saint-loup"
+  },
+  {
+    "region": "occitanie",
+    "name": "TOTCHE",
+    "slug": "golf-du-totche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-totche"
+  },
+  {
+    "region": "occitanie",
+    "name": "ESTOLOSA",
+    "slug": "golf-estolosa",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-estolosa"
+  },
+  {
+    "region": "occitanie",
+    "name": "INTERNATIONAL CAP D'AGDE",
+    "slug": "golf-international-cap-d-agde",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-cap-d-agde"
+  },
+  {
+    "region": "occitanie",
+    "name": "HIPPODROME DE LALOUBERE",
+    "slug": "golf-l-hippodrome-de-laloubere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-l-hippodrome-de-laloubere"
+  },
+  {
+    "region": "occitanie",
+    "name": "MONTPELLIER FONTCAUDE",
+    "slug": "golf-montpellier-fontcaude",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-montpellier-fontcaude"
+  },
+  {
+    "region": "occitanie",
+    "name": "MUNICIPAL DE LUCHON",
+    "slug": "golf-municipal-de-luchon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-municipal-de-luchon"
+  },
+  {
+    "region": "occitanie",
+    "name": "PITCH & PUTT SAINTE ROSE",
+    "slug": "golf-pitch-putt-sainte-rose",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-pitch-putt-sainte-rose"
+  },
+  {
+    "region": "occitanie",
+    "name": "HALL 18",
+    "slug": "hall-18",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/hall-18"
+  },
+  {
+    "region": "occitanie",
+    "name": "CAZILHAC",
+    "slug": "le-golf-cazilhac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-golf-cazilhac"
+  },
+  {
+    "region": "occitanie",
+    "name": "JARDINS D'ENZO",
+    "slug": "les-jardins-d-enzo",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-jardins-d-enzo"
+  },
+  {
+    "region": "occitanie",
+    "name": "LOURDES PYRENEES",
+    "slug": "lourdes-pyrenees-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/lourdes-pyrenees-golf-club"
+  },
+  {
+    "region": "occitanie",
+    "name": "SAINT CYPRIEN RESORT",
+    "slug": "saint-cyprien-golf-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/saint-cyprien-golf-resort"
+  },
+  {
+    "region": "occitanie",
+    "name": "SOUILLAC COUNTRY CLUB",
+    "slug": "souillac-golf-country-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/souillac-golf-country-club"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF ALBI",
+    "slug": "ugolf-albi",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-albi"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF FIAC",
+    "slug": "ugolf-fiac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-fiac"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF LA RAMEE",
+    "slug": "ugolf-la-ramee",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-la-ramee"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF LAS MARTINES",
+    "slug": "ugolf-las-martines",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-las-martines"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF LOU VERDAI",
+    "slug": "ugolf-lou-verdai",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-lou-verdai"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF TOULOUSE SEILH",
+    "slug": "ugolf-toulouse-seilh",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-toulouse-seilh"
+  },
+  {
+    "region": "occitanie",
+    "name": "UGOLF TOULOUSE TEOULA",
+    "slug": "ugolf-toulouse-teoula",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-toulouse-teoula"
+  },
+  {
+    "region": "outre-mer",
+    "name": "MAYOTTE LES YLANGS",
+    "slug": "mayotte-golf-club-les-ylangs",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/mayotte-golf-club-les-ylangs"
+  },
+  {
+    "region": "paca",
+    "name": "AIX",
+    "slug": "aix-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/aix-golf"
+  },
+  {
+    "region": "paca",
+    "name": "AUTIERO BIOT ACADEMY",
+    "slug": "autiero-biot-academy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/autiero-biot-academy"
+  },
+  {
+    "region": "paca",
+    "name": "CHATEAU L'ARC",
+    "slug": "chateau-l-arc-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/chateau-l-arc-golf-club"
+  },
+  {
+    "region": "paca",
+    "name": "DOMAINE ST ENDREOL & SPA",
+    "slug": "domaine-st-endreol-golf-spa",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/domaine-st-endreol-golf-spa"
+  },
+  {
+    "region": "paca",
+    "name": "AIX-MARSEILLE",
+    "slug": "golf-aix-marseille",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-aix-marseille"
+  },
+  {
+    "region": "paca",
+    "name": "ALPES PROVENCE GAP BAYARD",
+    "slug": "golf-alpes-provence-gap-bayard",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-alpes-provence-gap-bayard"
+  },
+  {
+    "region": "paca",
+    "name": "BASTIDE DE LA SALETTE",
+    "slug": "golf-bastide-de-la-salette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bastide-de-la-salette"
+  },
+  {
+    "region": "paca",
+    "name": "SAINTE MAXIME",
+    "slug": "golf-bluegreen-sainte-maxime",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-sainte-maxime"
+  },
+  {
+    "region": "paca",
+    "name": "MENTON",
+    "slug": "golf-club-de-menton",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-menton"
+  },
+  {
+    "region": "paca",
+    "name": "SAINT-TROPEZ",
+    "slug": "golf-club-de-saint-tropez",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-saint-tropez"
+  },
+  {
+    "region": "paca",
+    "name": "COTE BLEUE",
+    "slug": "golf-cote-bleue",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-cote-bleue"
+  },
+  {
+    "region": "paca",
+    "name": "COUNTRY CLUB DE CANNES MOUGINS",
+    "slug": "golf-country-club-de-cannes-mougins",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-cannes-mougins"
+  },
+  {
+    "region": "paca",
+    "name": "COUNTRY CLUB DE NICE",
+    "slug": "golf-country-club-de-nice",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-nice"
+  },
+  {
+    "region": "paca",
+    "name": "COUNTRY CLUB DE ST DONAT",
+    "slug": "golf-country-club-de-st-donat",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-st-donat"
+  },
+  {
+    "region": "paca",
+    "name": "AIX EN PROVENCE",
+    "slug": "golf-d-aix-en-provence",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-aix-en-provence"
+  },
+  {
+    "region": "paca",
+    "name": "AURON",
+    "slug": "golf-d-auron",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-auron"
+  },
+  {
+    "region": "paca",
+    "name": "BARBAROUX",
+    "slug": "golf-de-barbaroux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-barbaroux"
+  },
+  {
+    "region": "paca",
+    "name": "BARBENTANE",
+    "slug": "golf-de-barbentane",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-barbentane"
+  },
+  {
+    "region": "paca",
+    "name": "BARCELONNETTE PRA-LOUP",
+    "slug": "golf-de-barcelonnette-pra-loup",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-barcelonnette-pra-loup"
+  },
+  {
+    "region": "paca",
+    "name": "BEAUVALLON",
+    "slug": "golf-de-beauvallon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-beauvallon"
+  },
+  {
+    "region": "paca",
+    "name": "BIOT",
+    "slug": "golf-de-biot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-biot"
+  },
+  {
+    "region": "paca",
+    "name": "ECOLE DE L'AIR",
+    "slug": "golf-de-l-ecole-de-l-air",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-ecole-de-l-air"
+  },
+  {
+    "region": "paca",
+    "name": "ESTEREL",
+    "slug": "golf-de-l-esterel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-esterel"
+  },
+  {
+    "region": "paca",
+    "name": "GRANDE BASTIDE",
+    "slug": "golf-de-la-grande-bastide",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-grande-bastide"
+  },
+  {
+    "region": "paca",
+    "name": "SAINTE BAUME",
+    "slug": "golf-de-la-sainte-baume",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-sainte-baume"
+  },
+  {
+    "region": "paca",
+    "name": "TOUR D'OPIO",
+    "slug": "golf-de-la-tour-d-opio",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-tour-d-opio"
+  },
+  {
+    "region": "paca",
+    "name": "VANADE",
+    "slug": "golf-de-la-vanade",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-vanade"
+  },
+  {
+    "region": "paca",
+    "name": "ROQUEBRUNE",
+    "slug": "golf-de-roquebrune",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-roquebrune"
+  },
+  {
+    "region": "paca",
+    "name": "SAINT MARTIN DE CRAU",
+    "slug": "golf-de-saint-martin-de-crau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-martin-de-crau"
+  },
+  {
+    "region": "paca",
+    "name": "SALERNES",
+    "slug": "golf-de-salernes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-salernes"
+  },
+  {
+    "region": "paca",
+    "name": "SAUMANE",
+    "slug": "golf-de-saumane",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saumane"
+  },
+  {
+    "region": "paca",
+    "name": "SERRE PONCON",
+    "slug": "golf-de-serre-poncon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-serre-poncon"
+  },
+  {
+    "region": "paca",
+    "name": "SERVANES",
+    "slug": "golf-de-servanes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-servanes"
+  },
+  {
+    "region": "paca",
+    "name": "TAULANE",
+    "slug": "golf-de-taulane",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-taulane"
+  },
+  {
+    "region": "paca",
+    "name": "TERRE BLANCHE",
+    "slug": "golf-de-terre-blanche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-terre-blanche"
+  },
+  {
+    "region": "paca",
+    "name": "VALCROS",
+    "slug": "golf-de-valcros",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-valcros"
+  },
+  {
+    "region": "paca",
+    "name": "VALESCURE",
+    "slug": "golf-de-valescure",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-valescure"
+  },
+  {
+    "region": "paca",
+    "name": "VALGARDE",
+    "slug": "golf-de-valgarde",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-valgarde"
+  },
+  {
+    "region": "paca",
+    "name": "OCRES",
+    "slug": "golf-des-ocres2",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-ocres2"
+  },
+  {
+    "region": "paca",
+    "name": "CLAUX-AMIC",
+    "slug": "golf-du-claux-amic",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-claux-amic"
+  },
+  {
+    "region": "paca",
+    "name": "GRAND AVIGNON",
+    "slug": "golf-du-grand-avignon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-grand-avignon"
+  },
+  {
+    "region": "paca",
+    "name": "LAVANDOU",
+    "slug": "golf-du-lavandou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-lavandou"
+  },
+  {
+    "region": "paca",
+    "name": "LUBERON",
+    "slug": "golf-du-luberon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-luberon"
+  },
+  {
+    "region": "paca",
+    "name": "VENTOUX-ORANGE",
+    "slug": "golf-du-ventoux-orange",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-ventoux-orange"
+  },
+  {
+    "region": "paca",
+    "name": "INDOOR ACADEMY NICE",
+    "slug": "golf-indoor-academy-nice",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-indoor-academy-nice"
+  },
+  {
+    "region": "paca",
+    "name": "INTERNATIONAL DE PONT ROYAL",
+    "slug": "golf-international-de-pont-royal",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-de-pont-royal"
+  },
+  {
+    "region": "paca",
+    "name": "CABRE D'OR",
+    "slug": "golf-la-cabre-d-or",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-la-cabre-d-or"
+  },
+  {
+    "region": "paca",
+    "name": "OLYMPIQUE DE MONTGENEVRE",
+    "slug": "golf-olympique-de-montgenevre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-olympique-de-montgenevre"
+  },
+  {
+    "region": "paca",
+    "name": "OPIO VALBONNE",
+    "slug": "golf-opio-valbonne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-opio-valbonne"
+  },
+  {
+    "region": "paca",
+    "name": "OUEST PROVENCE MIRAMAS",
+    "slug": "golf-ouest-provence-miramas",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-ouest-provence-miramas"
+  },
+  {
+    "region": "paca",
+    "name": "ROCHES D'AZUR",
+    "slug": "golf-roches-d-azur",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-roches-d-azur"
+  },
+  {
+    "region": "paca",
+    "name": "TEE",
+    "slug": "golf-tee",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-tee"
+  },
+  {
+    "region": "paca",
+    "name": "TRAINING CENTER AIX-MARSEILLE",
+    "slug": "golf-training-center-aix-marseille",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-training-center-aix-marseille"
+  },
+  {
+    "region": "paca",
+    "name": "UP",
+    "slug": "golf-up",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-up"
+  },
+  {
+    "region": "paca",
+    "name": "FREGATE PROVENCE & CC",
+    "slug": "le-fregate-provence-golf-cc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-fregate-provence-golf-cc"
+  },
+  {
+    "region": "paca",
+    "name": "DOMAINE DE MANVILLE",
+    "slug": "le-golf-du-domaine-de-manville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-golf-du-domaine-de-manville"
+  },
+  {
+    "region": "paca",
+    "name": "PETIT DE PIOLENC",
+    "slug": "le-petit-golf-de-piolenc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-petit-golf-de-piolenc"
+  },
+  {
+    "region": "paca",
+    "name": "PROVENCAL",
+    "slug": "le-provencal-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-provencal-golf"
+  },
+  {
+    "region": "paca",
+    "name": "MONTE CARLO",
+    "slug": "monte-carlo-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/monte-carlo-golf-club"
+  },
+  {
+    "region": "paca",
+    "name": "OLD COURSE CANNES",
+    "slug": "old-course-cannes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/old-course-cannes"
+  },
+  {
+    "region": "paca",
+    "name": "PRACTICE DE LOUSTAU",
+    "slug": "practice-de-loustau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-de-loustau"
+  },
+  {
+    "region": "paca",
+    "name": "RIBIERA",
+    "slug": "ribiera-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ribiera-golf"
+  },
+  {
+    "region": "paca",
+    "name": "RIVIERA DE BARBOSSI",
+    "slug": "riviera-golf-de-barbossi",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/riviera-golf-de-barbossi"
+  },
+  {
+    "region": "paca",
+    "name": "ROBION DRIVING",
+    "slug": "robion-driving-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/robion-driving-golf"
+  },
+  {
+    "region": "paca",
+    "name": "ROYAL MOUGINS RESORT",
+    "slug": "royal-mougins-golf-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/royal-mougins-golf-resort"
+  },
+  {
+    "region": "paca",
+    "name": "SWING CENTER MY LE CASTELLET",
+    "slug": "swing-center-my-golf-le-castellet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/swing-center-my-golf-le-castellet"
+  },
+  {
+    "region": "paca",
+    "name": "UGOLF AVIGNON CHATEAUBLANC",
+    "slug": "ugolf-avignon-chateaublanc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-avignon-chateaublanc"
+  },
+  {
+    "region": "paca",
+    "name": "VALBERG",
+    "slug": "valberg-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/valberg-golf-club"
+  },
+  {
+    "region": "paca",
+    "name": "VICTORIA",
+    "slug": "victoria-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/victoria-golf-club"
+  },
+  {
+    "region": "paca",
+    "name": "VIDAUBAN",
+    "slug": "vidauban-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/vidauban-golf-club"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "AGC - FRANCE",
+    "slug": "agc-france",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/agc-france"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "AS DU D'ECANCOURT",
+    "slug": "as-du-golf-d-ecancourt",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/as-du-golf-d-ecancourt"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "BIRDIELAND",
+    "slug": "birdieland",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/birdieland"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT QUENTIN EN YVELINES",
+    "slug": "bluegreen-saint-quentin-en-yvelines",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/bluegreen-saint-quentin-en-yvelines"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "CHILL &",
+    "slug": "chill-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/chill-golf"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "CRECY",
+    "slug": "crecy-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/crecy-golf"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "DAILY DE ST OUEN L'AUMONE",
+    "slug": "daily-golf-de-st-ouen-l-aumone",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/daily-golf-de-st-ouen-l-aumone"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "DAILYGOLF DE BUC",
+    "slug": "dailygolf-de-buc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/dailygolf-de-buc"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "DOMAINE DE LA COUHARDE",
+    "slug": "domaine-de-la-couharde",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/domaine-de-la-couharde"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ERMONT ASSOCIATION",
+    "slug": "ermont-golf-association",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ermont-golf-association"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ETIOLLES",
+    "slug": "etiolles-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/etiolles-golf-club"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "EXCLUSIV CHAT. ROCHEFORT",
+    "slug": "exclusiv-golf-chat.-rochefort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-chat.-rochefort"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "EXCLUSIV CHATEAU DE CELY",
+    "slug": "exclusiv-golf-chateau-de-cely",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-chateau-de-cely"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "EXCLUSIV DE BETHEMONT",
+    "slug": "exclusiv-golf-de-bethemont",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-de-bethemont"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "EXCLUSIV DE FEUCHEROLLES",
+    "slug": "exclusiv-golf-de-feucherolles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-de-feucherolles"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "GARDEN DE CERGY",
+    "slug": "garden-golf-de-cergy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-de-cergy"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "GARDEN DE SENART",
+    "slug": "garden-golf-de-senart",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-de-senart"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "GARDEN SAINT GERMAIN LES CORBEIL",
+    "slug": "garden-golf-saint-germain-les-corbeil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-saint-germain-les-corbeil"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "GUERVILLE",
+    "slug": "golf-bluegreen-guerville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-guerville"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "MAROLLES EN BRIE",
+    "slug": "golf-bluegreen-marolles-en-brie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-marolles-en-brie"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "RUEIL MALMAISON",
+    "slug": "golf-bluegreen-rueil-malmaison",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-rueil-malmaison"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT AUBIN",
+    "slug": "golf-bluegreen-saint-aubin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-saint-aubin"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "VILLENNES SUR SEINE",
+    "slug": "golf-bluegreen-villennes-sur-seine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-villennes-sur-seine"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ABLEIGES",
+    "slug": "golf-club-d-ableiges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-ableiges"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "COUNTRY C. DES PYRAMIDES",
+    "slug": "golf-country-c.-des-pyramides",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-c.-des-pyramides"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ORMESSON",
+    "slug": "golf-d-ormesson",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-ormesson"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "OZOIR LA FERRIERE",
+    "slug": "golf-d-ozoir-la-ferriere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-ozoir-la-ferriere"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "BEYNES",
+    "slug": "golf-de-beynes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-beynes"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "BUSSY-GUERMANTES",
+    "slug": "golf-de-bussy-guermantes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bussy-guermantes"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "COURSON STADE FRANCAIS",
+    "slug": "golf-de-courson-stade-francais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-courson-stade-francais"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "DOMONT MONTMORENCY",
+    "slug": "golf-de-domont-montmorency",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-domont-montmorency"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "FONTAINEBLEAU",
+    "slug": "golf-de-fontainebleau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-fontainebleau"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "FORGES LES BAINS",
+    "slug": "golf-de-forges-les-bains",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-forges-les-bains"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "FOURQUEUX",
+    "slug": "golf-de-fourqueux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-fourqueux"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "GONESSE",
+    "slug": "golf-de-gonesse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-gonesse"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "JOYENVAL",
+    "slug": "golf-de-joyenval",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-joyenval"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ILE FLEURIE",
+    "slug": "golf-de-l-ile-fleurie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-ile-fleurie"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ISLE ADAM",
+    "slug": "golf-de-l-isle-adam",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-isle-adam"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "FORTERESSE",
+    "slug": "golf-de-la-forteresse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-forteresse"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "MARSAUDIERE",
+    "slug": "golf-de-la-marsaudiere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-marsaudiere"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "LESIGNY-REVEILLON",
+    "slug": "golf-de-lesigny-reveillon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lesigny-reveillon"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "MAISONS-LAFFITTE",
+    "slug": "golf-de-maisons-laffitte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-maisons-laffitte"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "MARIVAUX",
+    "slug": "golf-de-marivaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-marivaux"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "MEAUX-BOUTIGNY",
+    "slug": "golf-de-meaux-boutigny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-meaux-boutigny"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "NOISY-LE-ROI",
+    "slug": "golf-de-noisy-le-roi",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-noisy-le-roi"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PARIS",
+    "slug": "golf-de-paris",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-paris"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT CLOUD",
+    "slug": "golf-de-saint-cloud",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-cloud"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT MARC",
+    "slug": "golf-de-saint-marc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-marc"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT NOM LA BRETECHE",
+    "slug": "golf-de-saint-nom-la-breteche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-nom-la-breteche"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SAINT-GERMAIN",
+    "slug": "golf-de-saint-germain",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-germain"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SERAINCOURT",
+    "slug": "golf-de-seraincourt",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-seraincourt"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "TORCY",
+    "slug": "golf-de-torcy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-torcy"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "VAL-GRAND",
+    "slug": "golf-de-val-grand",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-val-grand"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "VILLACOUBLAY-AIR",
+    "slug": "golf-de-villacoublay-air",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-villacoublay-air"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "VILLARCEAUX",
+    "slug": "golf-de-villarceaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-villarceaux"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "BOUCLES DE SEINE",
+    "slug": "golf-des-boucles-de-seine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-boucles-de-seine"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "LOGES",
+    "slug": "golf-des-loges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-loges"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "DPT DE LA POUDRERIE",
+    "slug": "golf-dpt-de-la-poudrerie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-dpt-de-la-poudrerie"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "CHATEAU DE LA CHOUETTE",
+    "slug": "golf-du-chateau-de-la-chouette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-la-chouette"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PARC DU TREMBLAY",
+    "slug": "golf-du-parc-du-tremblay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-parc-du-tremblay"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PRIEURE",
+    "slug": "golf-du-prieure",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-prieure"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "TREMBLAY / MAULDRE",
+    "slug": "golf-du-tremblay-mauldre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-tremblay-mauldre"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "HOTEL DE MONT GRIFFON",
+    "slug": "golf-hotel-de-mont-griffon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-hotel-de-mont-griffon"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "INTERNATIONAL DE ROISSY",
+    "slug": "golf-international-de-roissy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-de-roissy"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "ISABELLA",
+    "slug": "golf-isabella",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-isabella"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "LESIGNY CORBUCHES",
+    "slug": "golf-lesigny-corbuches",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-lesigny-corbuches"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PARIS VAL D'EUROPE",
+    "slug": "golf-paris-val-d-europe",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-paris-val-d-europe"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PARISLONGCHAMP",
+    "slug": "golf-parislongchamp",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-parislongchamp"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "SKILLS",
+    "slug": "golf-skills",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-skills"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "TEAM IPPON",
+    "slug": "golf-team-ippon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-team-ippon"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UCPA BOIS LE ROI",
+    "slug": "golf-ucpa-bois-le-roi",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-ucpa-bois-le-roi"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "&TENNIS DES HARAS DE JARDY",
+    "slug": "golf-tennis-des-haras-de-jardy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-tennis-des-haras-de-jardy"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "KORZEN PRIVATE CLUB",
+    "slug": "korzen-private-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/korzen-private-club"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "NATIONAL",
+    "slug": "le-golf-national",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-golf-national"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "LIBERTY COUNTRY CLUB",
+    "slug": "liberty-country-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/liberty-country-club"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "LOFT53",
+    "slug": "loft53",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/loft53"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "PARIS INTERNATIONAL",
+    "slug": "paris-international-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/paris-international-golf-club"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "POLO DE PARIS",
+    "slug": "polo-de-paris",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/polo-de-paris"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "RACING CLUB DE FRANCE",
+    "slug": "racing-club-de-france",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/racing-club-de-france"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "STADE FRANCAIS",
+    "slug": "stade-francais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/stade-francais"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF DE ROSNY SOUS BOIS",
+    "slug": "ugolf-de-rosny-sous-bois",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-de-rosny-sous-bois"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF DU COUDRAY MONTCEAUX",
+    "slug": "ugolf-du-coudray-montceaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-du-coudray-montceaux"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF GADANCOURT",
+    "slug": "ugolf-gadancourt",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-gadancourt"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF GIF CHEVRY",
+    "slug": "ugolf-gif-chevry",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-gif-chevry"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF MENNECY CHEVANNES",
+    "slug": "ugolf-mennecy-chevannes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-mennecy-chevannes"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "UGOLF VERRIERES-LE-BUISSON",
+    "slug": "ugolf-verrieres-le-buisson",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-verrieres-le-buisson"
+  },
+  {
+    "region": "paris-ile-de-france",
+    "name": "VIVRE LE A MAGNY-LES-HAMEAUX",
+    "slug": "vivre-le-golf-a-magny-les-hameaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/vivre-le-golf-a-magny-les-hameaux"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "AS DE SAINT SEBASTIEN SUR LOIRE",
+    "slug": "as-golf-de-saint-sebastien-sur-loire",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/as-golf-de-saint-sebastien-sur-loire"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "BOURGENAY",
+    "slug": "bourgenay-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/bourgenay-golf-club"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "GARDEN DE CARQUEFOU",
+    "slug": "garden-golf-de-carquefou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-de-carquefou"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "ANGERS - LA PERRIERE",
+    "slug": "golf-angers-la-perriere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-angers-la-perriere"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "DOMANGERE",
+    "slug": "golf-bluegreen-la-domangere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-la-domangere"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "CROISIC",
+    "slug": "golf-bluegreen-le-croisic",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-le-croisic"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "NANTES ERDRE",
+    "slug": "golf-bluegreen-nantes-erdre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-nantes-erdre"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "PAYS SAINT GILLES X VIE",
+    "slug": "golf-bluegreen-pays-saint-gilles-x-vie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-pays-saint-gilles-x-vie"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SAVENAY",
+    "slug": "golf-bluegreen-savenay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-savenay"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "PAYS DE LAVAL",
+    "slug": "golf-club-du-pays-de-laval",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-pays-de-laval"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "ALENCON EN ARCONNAY",
+    "slug": "golf-d-alencon-en-arconnay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-alencon-en-arconnay"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "ANGERS",
+    "slug": "golf-d-angers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-angers"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "ANJOU",
+    "slug": "golf-d-anjou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-anjou"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "BAUGE",
+    "slug": "golf-de-bauge",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bauge"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "CHOLET",
+    "slug": "golf-de-cholet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-cholet"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "GUERANDE",
+    "slug": "golf-de-guerande",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-guerande"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "BRETESCHE",
+    "slug": "golf-de-la-bretesche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-bretesche"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "PRESQU'ILE",
+    "slug": "golf-de-la-presqu-ile",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-presqu-ile"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "MONTJOIE",
+    "slug": "golf-de-montjoie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-montjoie"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "NANTES",
+    "slug": "golf-de-nantes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-nantes"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "PORNIC",
+    "slug": "golf-de-pornic",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-pornic"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SABLE-SOLESMES",
+    "slug": "golf-de-sable-solesmes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-sable-solesmes"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SAINT JEAN DE MONTS",
+    "slug": "golf-de-saint-jean-de-monts",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-jean-de-monts"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SAINT SYLVAIN D'ANJOU",
+    "slug": "golf-de-saint-sylvain-d-anjou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-sylvain-d-anjou"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SAUMUR",
+    "slug": "golf-de-saumur",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saumur"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SEGRE",
+    "slug": "golf-de-segre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-segre"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "24 HEURES - LE MANS",
+    "slug": "golf-des-24-heures-le-mans",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-24-heures-le-mans"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "SABLES D'OLONNE",
+    "slug": "golf-des-sables-d-olonne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-sables-d-olonne"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "ILE D'OR",
+    "slug": "golf-ile-d-or",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-ile-d-or"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "INTERNATIONAL DE LA BAULE",
+    "slug": "golf-international-de-la-baule",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-de-la-baule"
+  },
+  {
+    "region": "pays-de-la-loire",
+    "name": "MANS SARGE",
+    "slug": "le-mans-golf-club-sarge",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-mans-golf-club-sarge"
+  },
+  {
+    "region": "polynesie",
+    "name": "EXCELSIOR - SECTION",
+    "slug": "excelsior-section-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/excelsior-section-golf"
+  },
+  {
+    "region": "polynesie",
+    "name": "INTERNATIONAL DE TAHITI",
+    "slug": "golf-international-de-tahiti",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-international-de-tahiti"
+  },
+  {
+    "region": "polynesie",
+    "name": "MOOREA GREEN PEARL",
+    "slug": "moorea-green-pearl",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/moorea-green-pearl"
+  },
+  {
+    "region": "reunion",
+    "name": "COLORADO",
+    "slug": "golf-club-du-colorado",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-colorado"
+  },
+  {
+    "region": "reunion",
+    "name": "BOURBON",
+    "slug": "golf-de-bourbon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bourbon"
+  },
+  {
+    "region": "reunion",
+    "name": "BASSIN BLEU",
+    "slug": "golf-du-bassin-bleu",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-bassin-bleu"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "ASSOCIATION DU DES ROSIERS",
+    "slug": "association-du-golf-des-rosiers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/association-du-golf-des-rosiers"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "DOMAINE ET DE VAUGOUARD",
+    "slug": "domaine-et-golf-de-vaugouard",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/domaine-et-golf-de-vaugouard"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "ESN",
+    "slug": "esn-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/esn-golf"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "TOURS ARDREE",
+    "slug": "golf-bluegreen-tours-ardree",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-tours-ardree"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "VAL DE L'INDRE",
+    "slug": "golf-club-du-val-de-l-indre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-val-de-l-indre"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "VALLEE DE GERMIGNY",
+    "slug": "golf-club-vallee-de-germigny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-vallee-de-germigny"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "ORLEANS-LIMERE",
+    "slug": "golf-d-orleans-limere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-orleans-limere"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "BOURGES",
+    "slug": "golf-de-bourges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bourges"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "CHARTRES FONTENAY",
+    "slug": "golf-de-chartres-fontenay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chartres-fontenay"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "FLEURAY-AMBOISE",
+    "slug": "golf-de-fleuray-amboise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-fleuray-amboise"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "BOSSE",
+    "slug": "golf-de-la-bosse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-bosse"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "CARTE",
+    "slug": "golf-de-la-carte",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-carte"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "GLORIETTE",
+    "slug": "golf-de-la-gloriette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-gloriette"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "MARCILLY-ORLEANS",
+    "slug": "golf-de-marcilly-orleans",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-marcilly-orleans"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "SANCERRE",
+    "slug": "golf-de-sancerre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-sancerre"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "SULLY SUR LOIRE",
+    "slug": "golf-de-sully-sur-loire",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-sully-sur-loire"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "TOURAINE",
+    "slug": "golf-de-touraine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-touraine"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "ETOILES",
+    "slug": "golf-des-etoiles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-etoiles"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "SARRAYS",
+    "slug": "golf-des-sarrays",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-sarrays"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "BOIS D'O",
+    "slug": "golf-du-bois-d-o",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-bois-d-o"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "CHATEAU D'AUGERVILLE",
+    "slug": "golf-du-chateau-d-augerville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-d-augerville"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "CHATEAU DE CHEVERNY",
+    "slug": "golf-du-chateau-de-cheverny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-cheverny"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "CHATEAU DE MAINTENON",
+    "slug": "golf-du-chateau-de-maintenon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-maintenon"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "PERCHE",
+    "slug": "golf-du-perche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-perche"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "LOCHES-VERNEUIL",
+    "slug": "golf-loches-verneuil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-loches-verneuil"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "ORLEANS DONNERY",
+    "slug": "golf-orleans-donnery",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-orleans-donnery"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "PARC ROBERT HERSANT",
+    "slug": "le-golf-parc-robert-hersant",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/le-golf-parc-robert-hersant"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "AISSES",
+    "slug": "les-aisses-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-aisses-golf"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "BORDES INTERNATIONAL",
+    "slug": "les-bordes-golf-international",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-bordes-golf-international"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "MB CENTRE",
+    "slug": "mb-centre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/mb-centre"
+  },
+  {
+    "region": "centre-val-de-loire",
+    "name": "PRACTICE DE LA BOUCHARDIERE",
+    "slug": "practice-de-la-bouchardiere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-de-la-bouchardiere"
+  },
+  {
+    "region": "corse",
+    "name": "GIGA",
+    "slug": "giga-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/giga-golf"
+  },
+  {
+    "region": "corse",
+    "name": "BORGO",
+    "slug": "golf-club-borgo",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-borgo"
+  },
+  {
+    "region": "corse",
+    "name": "LEZZA SUD CORSE",
+    "slug": "golf-club-de-lezza-sud-corse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-lezza-sud-corse"
+  },
+  {
+    "region": "corse",
+    "name": "CSA BA 126",
+    "slug": "golf-csa-ba-126",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-csa-ba-126"
+  },
+  {
+    "region": "corse",
+    "name": "SPERONE",
+    "slug": "golf-de-sperone",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-sperone"
+  },
+  {
+    "region": "corse",
+    "name": "REGINU",
+    "slug": "golf-du-reginu",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-reginu"
+  },
+  {
+    "region": "corse",
+    "name": "MURTOLI LINKS",
+    "slug": "murtoli-golf-links",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/murtoli-golf-links"
+  },
+  {
+    "region": "etranger",
+    "name": "DOUDAH",
+    "slug": "golf-club-de-la-doudah",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-la-doudah"
+  },
+  {
+    "region": "etranger",
+    "name": "N'DJAMENA",
+    "slug": "golf-club-de-n-djamena",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-n-djamena"
+  },
+  {
+    "region": "etranger",
+    "name": "OUAGADOUGOU",
+    "slug": "golf-club-de-ouagadougou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-ouagadougou"
+  },
+  {
+    "region": "grand-est",
+    "name": "ALSACE LINKS",
+    "slug": "alsace-golf-links",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/alsace-golf-links"
+  },
+  {
+    "region": "grand-est",
+    "name": "DAILY DE REIMS BEZANNES",
+    "slug": "daily-golf-de-reims-bezannes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/daily-golf-de-reims-bezannes"
+  },
+  {
+    "region": "grand-est",
+    "name": "GARDENGOLF DE METZ TECHNOPOLE",
+    "slug": "gardengolf-de-metz-technopole",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/gardengolf-de-metz-technopole"
+  },
+  {
+    "region": "grand-est",
+    "name": "ACADEMIE 57",
+    "slug": "golf-academie-57",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-academie-57"
+  },
+  {
+    "region": "grand-est",
+    "name": "COMBLES EN BARROIS",
+    "slug": "golf-club-combles-en-barrois",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-combles-en-barrois"
+  },
+  {
+    "region": "grand-est",
+    "name": "ARC EN BARROIS",
+    "slug": "golf-club-d-arc-en-barrois",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-arc-en-barrois"
+  },
+  {
+    "region": "grand-est",
+    "name": "STRASBOURG",
+    "slug": "golf-club-de-strasbourg",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-strasbourg"
+  },
+  {
+    "region": "grand-est",
+    "name": "TOUL AVRAINVILLE",
+    "slug": "golf-club-de-toul-avrainville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-toul-avrainville"
+  },
+  {
+    "region": "grand-est",
+    "name": "VITTEL HAZEAU",
+    "slug": "golf-club-de-vittel-hazeau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-vittel-hazeau"
+  },
+  {
+    "region": "grand-est",
+    "name": "BOULEAUX",
+    "slug": "golf-club-des-bouleaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-des-bouleaux"
+  },
+  {
+    "region": "grand-est",
+    "name": "IMAGES D'EPINAL",
+    "slug": "golf-club-des-images-d-epinal",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-des-images-d-epinal"
+  },
+  {
+    "region": "grand-est",
+    "name": "BITCHE",
+    "slug": "golf-de-bitche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bitche"
+  },
+  {
+    "region": "grand-est",
+    "name": "CHALONS EN CHAMPAGNE",
+    "slug": "golf-de-chalons-en-champagne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chalons-en-champagne"
+  },
+  {
+    "region": "grand-est",
+    "name": "FAULQUEMONT PONTPIERRE",
+    "slug": "golf-de-faulquemont-pontpierre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-faulquemont-pontpierre"
+  },
+  {
+    "region": "grand-est",
+    "name": "HOMBOURG",
+    "slug": "golf-de-hombourg",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-hombourg"
+  },
+  {
+    "region": "grand-est",
+    "name": "FORET D'ORIENT",
+    "slug": "golf-de-la-foret-d-orient",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-foret-d-orient"
+  },
+  {
+    "region": "grand-est",
+    "name": "GRANGE AUX ORMES",
+    "slug": "golf-de-la-grange-aux-ormes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-grange-aux-ormes"
+  },
+  {
+    "region": "grand-est",
+    "name": "WANTZENAU",
+    "slug": "golf-de-la-wantzenau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-wantzenau"
+  },
+  {
+    "region": "grand-est",
+    "name": "MADINE",
+    "slug": "golf-de-madine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-madine"
+  },
+  {
+    "region": "grand-est",
+    "name": "METZ CHERISEY",
+    "slug": "golf-de-metz-cherisey",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-metz-cherisey"
+  },
+  {
+    "region": "grand-est",
+    "name": "MOURMELON (CSAG)",
+    "slug": "golf-de-mourmelon-csag",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-mourmelon-csag"
+  },
+  {
+    "region": "grand-est",
+    "name": "PREISCH",
+    "slug": "golf-de-preisch",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-preisch"
+  },
+  {
+    "region": "grand-est",
+    "name": "REIMS",
+    "slug": "golf-de-reims",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-reims"
+  },
+  {
+    "region": "grand-est",
+    "name": "SOUFFLENHEIM",
+    "slug": "golf-de-soufflenheim",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-soufflenheim"
+  },
+  {
+    "region": "grand-est",
+    "name": "TROYES L'ERMITAGE",
+    "slug": "golf-de-troyes-l-ermitage",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-troyes-l-ermitage"
+  },
+  {
+    "region": "grand-est",
+    "name": "TROYES LA CORDELIERE",
+    "slug": "golf-de-troyes-la-cordeliere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-troyes-la-cordeliere"
+  },
+  {
+    "region": "grand-est",
+    "name": "POURSAUDES",
+    "slug": "golf-des-poursaudes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-poursaudes"
+  },
+  {
+    "region": "grand-est",
+    "name": "CHARDONNAY",
+    "slug": "golf-du-chardonnay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chardonnay"
+  },
+  {
+    "region": "grand-est",
+    "name": "DOMAINE DE LA CHAMPELLE",
+    "slug": "golf-du-domaine-de-la-champelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-domaine-de-la-champelle"
+  },
+  {
+    "region": "grand-est",
+    "name": "FORT",
+    "slug": "golf-du-fort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-fort"
+  },
+  {
+    "region": "grand-est",
+    "name": "PAYS DE SARREBOURG",
+    "slug": "golf-du-pays-de-sarrebourg",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-pays-de-sarrebourg"
+  },
+  {
+    "region": "grand-est",
+    "name": "RHIN",
+    "slug": "golf-du-rhin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-rhin"
+  },
+  {
+    "region": "grand-est",
+    "name": "INDOOR 3 FRONTIERES",
+    "slug": "golf-indoor-3-frontieres",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-indoor-3-frontieres"
+  },
+  {
+    "region": "grand-est",
+    "name": "LIGNE BLEUE DES VOSGES",
+    "slug": "golf-la-ligne-bleue-des-vosges",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-la-ligne-bleue-des-vosges"
+  },
+  {
+    "region": "grand-est",
+    "name": "SARREGUEMINES CONFLUENCES",
+    "slug": "golf-sarreguemines-confluences",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-sarreguemines-confluences"
+  },
+  {
+    "region": "grand-est",
+    "name": "VITTEL ERMITAGE",
+    "slug": "golf-vittel-ermitage",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-vittel-ermitage"
+  },
+  {
+    "region": "grand-est",
+    "name": "KEMPFERHOF RESORT",
+    "slug": "kempferhof-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/kempferhof-resort"
+  },
+  {
+    "region": "grand-est",
+    "name": "LALARGUE RESORT",
+    "slug": "lalargue-golf-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/lalargue-golf-resort"
+  },
+  {
+    "region": "grand-est",
+    "name": "SA VERDUN",
+    "slug": "sa-verdun-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/sa-verdun-golf"
+  },
+  {
+    "region": "grand-est",
+    "name": "UGOLF AMMERSCHWIHR",
+    "slug": "ugolf-ammerschwihr",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-ammerschwihr"
+  },
+  {
+    "region": "grand-est",
+    "name": "UGOLF GRAND NANCY PULNOY",
+    "slug": "ugolf-grand-nancy-pulnoy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-grand-nancy-pulnoy"
+  },
+  {
+    "region": "grand-est",
+    "name": "UGOLF LONGWY INTERNATIONAL",
+    "slug": "ugolf-longwy-international",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-longwy-international"
+  },
+  {
+    "region": "grand-est",
+    "name": "UGOLF NANCY AINGERAY",
+    "slug": "ugolf-nancy-aingeray",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-nancy-aingeray"
+  },
+  {
+    "region": "grand-est",
+    "name": "UGOLF THIONVILLE RD",
+    "slug": "ugolf-thionville-rd",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-thionville-rd"
+  },
+  {
+    "region": "guadeloupe",
+    "name": "SAINT FRANCOIS - GUADELOUPE",
+    "slug": "golf-de-saint-francois-guadeloupe",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-francois-guadeloupe"
+  },
+  {
+    "region": "guadeloupe",
+    "name": "ECOLE DES ABYMES",
+    "slug": "golf-ecole-des-abymes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-ecole-des-abymes"
+  },
+  {
+    "region": "guadeloupe",
+    "name": "TAMARINS",
+    "slug": "golf-les-tamarins",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-les-tamarins"
+  },
+  {
+    "region": "guyane",
+    "name": "3 COLLINES MATITI GUYANE",
+    "slug": "golf-3-collines-matiti-guyane",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-3-collines-matiti-guyane"
+  },
+  {
+    "region": "guyane",
+    "name": "ANSE",
+    "slug": "golf-de-l-anse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-anse"
+  },
+  {
+    "region": "guyane",
+    "name": "PRACTICE DE MATOURY",
+    "slug": "practice-golf-de-matoury",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-golf-de-matoury"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "AA SAINT OMER",
+    "slug": "aa-saint-omer-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/aa-saint-omer-golf-club"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CAP DU BOIS DE RUMINGHEM",
+    "slug": "cap-golf-club-du-bois-de-ruminghem",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cap-golf-club-du-bois-de-ruminghem"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "DUNKERQUE",
+    "slug": "dunkerque-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/dunkerque-golf-club"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "GARDEN FORET DE CHANTILLY",
+    "slug": "garden-golf-foret-de-chantilly",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-foret-de-chantilly"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "GEM GOEULZIN",
+    "slug": "gem-goeulzin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/gem-goeulzin"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CC DE CHAUMONT-EN-VEXIN",
+    "slug": "golf-cc-de-chaumont-en-vexin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-cc-de-chaumont-en-vexin"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "AMIENS",
+    "slug": "golf-club-d-amiens",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-d-amiens"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "SALOUEL",
+    "slug": "golf-club-de-salouel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-salouel"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "VALENCIENNES",
+    "slug": "golf-club-de-valenciennes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-valenciennes"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "THUMERIES-MONCHEAUX",
+    "slug": "golf-club-thumeries-moncheaux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-thumeries-moncheaux"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "APREMONT",
+    "slug": "golf-d-apremont",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-apremont"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "HARDELOT",
+    "slug": "golf-d-hardelot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-hardelot"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "BELLE DUNE",
+    "slug": "golf-de-belle-dune",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-belle-dune"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "BETHUNE",
+    "slug": "golf-de-bethune",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bethune"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "BONDUES",
+    "slug": "golf-de-bondues",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bondues"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "BRIGODE",
+    "slug": "golf-de-brigode",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-brigode"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CHAMPAGNE",
+    "slug": "golf-de-champagne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-champagne"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CHANTILLY",
+    "slug": "golf-de-chantilly",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chantilly"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "AILETTE",
+    "slug": "golf-de-l-ailette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-ailette"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "LILLE METROPOLE",
+    "slug": "golf-de-lille-metropole",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lille-metropole"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "MENNEVILLE",
+    "slug": "golf-de-menneville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-menneville"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "MORFONTAINE",
+    "slug": "golf-de-morfontaine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-morfontaine"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "MORMAL",
+    "slug": "golf-de-mormal",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-mormal"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "RARAY",
+    "slug": "golf-de-raray",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-raray"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "REBETZ",
+    "slug": "golf-de-rebetz",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-rebetz"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "SAINT QUENTIN MESNIL",
+    "slug": "golf-de-saint-quentin-mesnil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-quentin-mesnil"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "SOISSONS",
+    "slug": "golf-de-soissons",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-soissons"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "FLANDRES",
+    "slug": "golf-des-flandres",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-flandres"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CAMBRESIS",
+    "slug": "golf-du-cambresis",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-cambresis"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "CHATEAU D'HUMIERES",
+    "slug": "golf-du-chateau-d-humieres",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-d-humieres"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "DOUAISIS, LE BOIS DES RETZ",
+    "slug": "golf-du-douaisis-le-bois-des-retz",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-douaisis-le-bois-des-retz"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "PARC D'OLHAIN",
+    "slug": "golf-du-parc-d-olhain",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-parc-d-olhain"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "SART",
+    "slug": "golf-du-sart",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-sart"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "TOUQUET",
+    "slug": "golf-du-touquet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-touquet"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "VAL SECRET",
+    "slug": "golf-du-val-secret",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-val-secret"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "EDUCATIF DE DOUAI",
+    "slug": "golf-educatif-de-douai",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-educatif-de-douai"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "VERT PARC",
+    "slug": "golf-le-vert-parc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-le-vert-parc"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "LYS-CHANTILLY",
+    "slug": "golf-lys-chantilly",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-lys-chantilly"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "GREEN BREAK",
+    "slug": "green-break",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/green-break"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "INESIS PARK",
+    "slug": "inesis-golf-park",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/inesis-golf-park"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "PARCOURS - D'ARRAS",
+    "slug": "les-parcours-golf-d-arras",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-parcours-golf-d-arras"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "MERIGNIES COUNTRY CLUB",
+    "slug": "merignies-golf-country-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/merignies-golf-country-club"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "NAMPONT SAINT MARTIN",
+    "slug": "nampont-saint-martin-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/nampont-saint-martin-golf-club"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "PRACTICE - BERCK",
+    "slug": "practice-golf-berck",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-golf-berck"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "UGOLF DES TEMPLIERS",
+    "slug": "ugolf-des-templiers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-des-templiers"
+  },
+  {
+    "region": "hauts-de-france",
+    "name": "WIMEREUX",
+    "slug": "wimereux-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/wimereux-golf-club"
+  },
+  {
+    "region": "martinique",
+    "name": "DEPARTEMENTAL DE L'ESPERANCE",
+    "slug": "golf-departemental-de-l-esperance",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-departemental-de-l-esperance"
+  },
+  {
+    "region": "bretagne",
+    "name": "CAP MALO LE",
+    "slug": "cap-malo-le-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/cap-malo-le-golf"
+  },
+  {
+    "region": "bretagne",
+    "name": "CARHAIX",
+    "slug": "carhaix-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/carhaix-golf"
+  },
+  {
+    "region": "bretagne",
+    "name": "CLUB LA CRINIERE",
+    "slug": "club-la-criniere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/club-la-criniere"
+  },
+  {
+    "region": "bretagne",
+    "name": "DINARD",
+    "slug": "dinard-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/dinard-golf"
+  },
+  {
+    "region": "bretagne",
+    "name": "EXCLUSIV DE CICE-BLOSSAC",
+    "slug": "exclusiv-golf-de-cice-blossac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-de-cice-blossac"
+  },
+  {
+    "region": "bretagne",
+    "name": "GAEA DE LANCIEUX",
+    "slug": "gaea-golf-de-lancieux",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/gaea-golf-de-lancieux"
+  },
+  {
+    "region": "bretagne",
+    "name": "BADEN",
+    "slug": "golf-bluegreen-baden",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-baden"
+  },
+  {
+    "region": "bretagne",
+    "name": "ODET",
+    "slug": "golf-bluegreen-l-odet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-l-odet"
+  },
+  {
+    "region": "bretagne",
+    "name": "LAC AU DUC PLOERMEL",
+    "slug": "golf-bluegreen-lac-au-duc-ploermel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-lac-au-duc-ploermel"
+  },
+  {
+    "region": "bretagne",
+    "name": "PLENEUF VAL ANDRE",
+    "slug": "golf-bluegreen-pleneuf-val-andre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-pleneuf-val-andre"
+  },
+  {
+    "region": "bretagne",
+    "name": "PLOEMEUR-OCEAN",
+    "slug": "golf-bluegreen-ploemeur-ocean",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-ploemeur-ocean"
+  },
+  {
+    "region": "bretagne",
+    "name": "RENNES ST JACQUES",
+    "slug": "golf-bluegreen-rennes-st-jacques",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-rennes-st-jacques"
+  },
+  {
+    "region": "bretagne",
+    "name": "RHUYS KERVER",
+    "slug": "golf-bluegreen-rhuys-kerver",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-rhuys-kerver"
+  },
+  {
+    "region": "bretagne",
+    "name": "SAINT LAURENT",
+    "slug": "golf-bluegreen-saint-laurent",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-saint-laurent"
+  },
+  {
+    "region": "bretagne",
+    "name": "VAL QUEVEN",
+    "slug": "golf-bluegreen-val-queven",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-val-queven"
+  },
+  {
+    "region": "bretagne",
+    "name": "CHATEAU DU BOIS GUY",
+    "slug": "golf-chateau-du-bois-guy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-chateau-du-bois-guy"
+  },
+  {
+    "region": "bretagne",
+    "name": "BEGARD",
+    "slug": "golf-de-begard",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-begard"
+  },
+  {
+    "region": "bretagne",
+    "name": "BELLE ILE EN MER",
+    "slug": "golf-de-belle-ile-en-mer",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-belle-ile-en-mer"
+  },
+  {
+    "region": "bretagne",
+    "name": "BREST IROISE",
+    "slug": "golf-de-brest-iroise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-brest-iroise"
+  },
+  {
+    "region": "bretagne",
+    "name": "BREST LES ABERS",
+    "slug": "golf-de-brest-les-abers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-brest-les-abers"
+  },
+  {
+    "region": "bretagne",
+    "name": "BREST MARINE LE BERGOT",
+    "slug": "golf-de-brest-marine-le-bergot",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-brest-marine-le-bergot"
+  },
+  {
+    "region": "bretagne",
+    "name": "BREST PEN-AR-BED",
+    "slug": "golf-de-brest-pen-ar-bed",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-brest-pen-ar-bed"
+  },
+  {
+    "region": "bretagne",
+    "name": "CADEN",
+    "slug": "golf-de-caden",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-caden"
+  },
+  {
+    "region": "bretagne",
+    "name": "CORNOUAILLE",
+    "slug": "golf-de-cornouaille",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-cornouaille"
+  },
+  {
+    "region": "bretagne",
+    "name": "DINAN - LA CORBINAIS",
+    "slug": "golf-de-dinan-la-corbinais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-dinan-la-corbinais"
+  },
+  {
+    "region": "bretagne",
+    "name": "FREHEL - SABLES D'OR LES PINS",
+    "slug": "golf-de-frehel-sables-d-or-les-pins",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-frehel-sables-d-or-les-pins"
+  },
+  {
+    "region": "bretagne",
+    "name": "KERBERNEZ",
+    "slug": "golf-de-kerbernez",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-kerbernez"
+  },
+  {
+    "region": "bretagne",
+    "name": "BAIE DE MORLAIX",
+    "slug": "golf-de-la-baie-de-morlaix",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-baie-de-morlaix"
+  },
+  {
+    "region": "bretagne",
+    "name": "BAIE DE SAINT-BRIEUC",
+    "slug": "golf-de-la-baie-de-saint-brieuc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-baie-de-saint-brieuc"
+  },
+  {
+    "region": "bretagne",
+    "name": "COTE DES SABLES",
+    "slug": "golf-de-la-cote-des-sables",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-cote-des-sables"
+  },
+  {
+    "region": "bretagne",
+    "name": "FRESLONNIERE",
+    "slug": "golf-de-la-freslonniere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-freslonniere"
+  },
+  {
+    "region": "bretagne",
+    "name": "LANNIRON - QUIMPER",
+    "slug": "golf-de-lanniron-quimper",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lanniron-quimper"
+  },
+  {
+    "region": "bretagne",
+    "name": "QUIBERON",
+    "slug": "golf-de-quiberon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-quiberon"
+  },
+  {
+    "region": "bretagne",
+    "name": "SAINT SAMSON",
+    "slug": "golf-de-saint-samson",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-samson"
+  },
+  {
+    "region": "bretagne",
+    "name": "SAINT-CAST COTE D'EMERAUDE",
+    "slug": "golf-de-saint-cast-cote-d-emeraude",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-cast-cote-d-emeraude"
+  },
+  {
+    "region": "bretagne",
+    "name": "SAINT-MALO",
+    "slug": "golf-de-saint-malo",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-saint-malo"
+  },
+  {
+    "region": "bretagne",
+    "name": "TREMEREUC",
+    "slug": "golf-de-tremereuc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-tremereuc"
+  },
+  {
+    "region": "bretagne",
+    "name": "VANNES-ATLANTHEIX",
+    "slug": "golf-de-vannes-atlantheix",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-vannes-atlantheix"
+  },
+  {
+    "region": "bretagne",
+    "name": "BOIS DES ROCHERS",
+    "slug": "golf-du-bois-des-rochers",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-bois-des-rochers"
+  },
+  {
+    "region": "bretagne",
+    "name": "GILLES DE BOISGELIN",
+    "slug": "golf-gilles-de-boisgelin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-gilles-de-boisgelin"
+  },
+  {
+    "region": "bretagne",
+    "name": "MUNI. DE CESSON-SEVIGNE",
+    "slug": "golf-muni.-de-cesson-sevigne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-muni.-de-cesson-sevigne"
+  },
+  {
+    "region": "bretagne",
+    "name": "ORMES & RESORT",
+    "slug": "les-ormes-golf-resort",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/les-ormes-golf-resort"
+  },
+  {
+    "region": "bretagne",
+    "name": "SAINT GREGOIRE",
+    "slug": "saint-gregoire-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/saint-gregoire-golf-club"
+  },
+  {
+    "region": "bretagne",
+    "name": "UP'N",
+    "slug": "up-n-golf",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/up-n-golf"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "COUNTRY CLUB DIJON BOURGOGNE",
+    "slug": "country-club-dijon-bourgogne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/country-club-dijon-bourgogne"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "DOMAINE ET DU RONCEMAY",
+    "slug": "domaine-et-golf-du-roncemay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/domaine-et-golf-du-roncemay"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "QUETIGNY GRAND DIJON",
+    "slug": "golf-bluegreen-quetigny-grand-dijon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-quetigny-grand-dijon"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "VAL D'AMOUR",
+    "slug": "golf-bluegreen-val-d-amour",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-val-d-amour"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CHALON/SAONE LA ROSERAIE",
+    "slug": "golf-chalon-saone-la-roseraie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-chalon-saone-la-roseraie"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "AGGLOMERATION SENONAISE",
+    "slug": "golf-club-agglomeration-senonaise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-agglomeration-senonaise"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PONTARLIER",
+    "slug": "golf-club-de-pontarlier",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-pontarlier"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "BEAUNE-LEVERNOIS",
+    "slug": "golf-de-beaune-levernois",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-beaune-levernois"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "BESANCON",
+    "slug": "golf-de-besancon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-besancon"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "BOURBON-LANCY",
+    "slug": "golf-de-bourbon-lancy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bourbon-lancy"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CLAIRIS",
+    "slug": "golf-de-clairis",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-clairis"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CHASSAGNE",
+    "slug": "golf-de-la-chassagne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-chassagne"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "MACON LA SALLE",
+    "slug": "golf-de-macon-la-salle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-macon-la-salle"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PRUNEVELLE",
+    "slug": "golf-de-prunevelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-prunevelle"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "ROUGEMONT LE CHATEAU",
+    "slug": "golf-de-rougemont-le-chateau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-rougemont-le-chateau"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "SALIVES",
+    "slug": "golf-de-salives",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-salives"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "TANLAY",
+    "slug": "golf-de-tanlay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-tanlay"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "VENAREY LES LAUMES",
+    "slug": "golf-de-venarey-les-laumes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-venarey-les-laumes"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "QUATRE SAISONS",
+    "slug": "golf-des-quatre-saisons",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-quatre-saisons"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "VOSGES DU SUD",
+    "slug": "golf-des-vosges-du-sud",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-vosges-du-sud"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "DOMAINE DU MONT SAINT JEAN",
+    "slug": "golf-domaine-du-mont-saint-jean",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-domaine-du-mont-saint-jean"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CHATEAU D'AVOISE",
+    "slug": "golf-du-chateau-d-avoise",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-d-avoise"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CHATEAU DE BOURNEL",
+    "slug": "golf-du-chateau-de-bournel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-bournel"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "CHATEAU DE CHAILLY",
+    "slug": "golf-du-chateau-de-chailly",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-chailly"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PRE LAMY",
+    "slug": "golf-du-pre-lamy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-pre-lamy"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "ROCHAT - LES ROUSSES",
+    "slug": "golf-du-rochat-les-rousses",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-rochat-les-rousses"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "VAL DE SORNE",
+    "slug": "golf-du-val-de-sorne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-val-de-sorne"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "MUNICIPAL VILLE D'AUTUN",
+    "slug": "golf-municipal-ville-d-autun",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-municipal-ville-d-autun"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PUBLIC DE MONTCEAU",
+    "slug": "golf-public-de-montceau",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-public-de-montceau"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PUBLIC DU NIVERNAIS",
+    "slug": "golf-public-du-nivernais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-public-du-nivernais"
+  },
+  {
+    "region": "bourgogne-f.-comte",
+    "name": "PRACTICE DES 4 ARPENTS",
+    "slug": "practice-des-4-arpents",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-des-4-arpents"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "AIRSHOT SPIRIT",
+    "slug": "airshot-golf-spirit",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/airshot-golf-spirit"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CEG DU LEMAN",
+    "slug": "ceg-du-leman",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ceg-du-leman"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CLUB DE ALPE D'HUEZ",
+    "slug": "club-de-golf-alpe-d-huez",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/club-de-golf-alpe-d-huez"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "EASYGOLF DU BOURGET",
+    "slug": "easygolf-du-bourget",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/easygolf-du-bourget"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "EVIAN RESORT",
+    "slug": "evian-resort-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/evian-resort-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "& COUNTRY CLUB DE BOSSEY",
+    "slug": "golf-country-club-de-bossey",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-club-de-bossey"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GRAND LYON CHASSIEU",
+    "slug": "golf-bluegreen-grand-lyon-chassieu",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-grand-lyon-chassieu"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GRENOBLE SEYSSINS",
+    "slug": "golf-bluegreen-grenoble-seyssins",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-grenoble-seyssins"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GRENOBLE-BRESSON",
+    "slug": "golf-bluegreen-grenoble-bresson",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-grenoble-bresson"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "SAINT ETIENNE",
+    "slug": "golf-bluegreen-saint-etienne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-bluegreen-saint-etienne"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CHANALETS BOURG VALENCE",
+    "slug": "golf-chanalets-bourg-valence",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-chanalets-bourg-valence"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "AVORIAZ",
+    "slug": "golf-club-avoriaz",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-avoriaz"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CHAMONIX MT BLANC",
+    "slug": "golf-club-de-chamonix-mt-blanc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-chamonix-mt-blanc"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "COURCHEVEL",
+    "slug": "golf-club-de-courchevel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-courchevel"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LYON",
+    "slug": "golf-club-de-lyon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-lyon"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VEZAC AURILLAC",
+    "slug": "golf-club-de-vezac-aurillac",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-vezac-aurillac"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DEUX ALPES",
+    "slug": "golf-club-des-deux-alpes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-des-deux-alpes"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DOMAINE DE CHAMPLONG",
+    "slug": "golf-club-domaine-de-champlong",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-domaine-de-champlong"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CAMPANIL",
+    "slug": "golf-club-du-campanil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-campanil"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "FOREZ",
+    "slug": "golf-club-du-forez",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-forez"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VAL DE CHER",
+    "slug": "golf-club-du-val-de-cher",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-val-de-cher"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VERCORS",
+    "slug": "golf-club-du-vercors",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-du-vercors"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ESERY",
+    "slug": "golf-club-esery",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-esery"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MERIBEL",
+    "slug": "golf-club-meribel",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-meribel"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "AIX LES BAINS",
+    "slug": "golf-d-aix-les-bains",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-aix-les-bains"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ALBON",
+    "slug": "golf-d-albon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-d-albon"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BOURG-EN-BRESSE",
+    "slug": "golf-de-bourg-en-bresse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-bourg-en-bresse"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CHAUDES AIGUES",
+    "slug": "golf-de-chaudes-aigues",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-chaudes-aigues"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CORRENCON EN VERCORS",
+    "slug": "golf-de-correncon-en-vercors",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-correncon-en-vercors"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CUNLHAT",
+    "slug": "golf-de-cunlhat",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-cunlhat"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DOLOMIEU",
+    "slug": "golf-de-dolomieu",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-dolomieu"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GONVILLE",
+    "slug": "golf-de-gonville",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-gonville"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GRENOBLE CHARMEIL",
+    "slug": "golf-de-grenoble-charmeil",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-grenoble-charmeil"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "HAUTE AUVERGNE",
+    "slug": "golf-de-haute-auvergne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-haute-auvergne"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "HIPPODROME",
+    "slug": "golf-de-l-hippodrome",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-l-hippodrome"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BIEVRE",
+    "slug": "golf-de-la-bievre",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-bievre"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BRESSE",
+    "slug": "golf-de-la-bresse",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-bresse"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "COMMANDERIE",
+    "slug": "golf-de-la-commanderie",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-commanderie"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DROME-PROVENCALE",
+    "slug": "golf-de-la-drome-provencale",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-drome-provencale"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MANCHETTE",
+    "slug": "golf-de-la-manchette",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-manchette"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PLAINE",
+    "slug": "golf-de-la-plaine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-plaine"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ROSIERE",
+    "slug": "golf-de-la-rosiere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-rosiere"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "SORELLE",
+    "slug": "golf-de-la-sorelle",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-sorelle"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VALDAINE",
+    "slug": "golf-de-la-valdaine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-valdaine"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VALSERINE",
+    "slug": "golf-de-la-valserine",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-la-valserine"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LYON VERGER",
+    "slug": "golf-de-lyon-verger",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-lyon-verger"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MACHILLY",
+    "slug": "golf-de-machilly",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-machilly"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MAURIAC - VAL SAINT JEAN",
+    "slug": "golf-de-mauriac-val-saint-jean",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-mauriac-val-saint-jean"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MONTROTTIER",
+    "slug": "golf-de-montrottier",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-montrottier"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MORNEX",
+    "slug": "golf-de-mornex",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-mornex"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MOULINS LES AVENELLES",
+    "slug": "golf-de-moulins-les-avenelles",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-moulins-les-avenelles"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "RIOM",
+    "slug": "golf-de-riom",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-riom"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ROYAT CHARADE",
+    "slug": "golf-de-royat-charade",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-royat-charade"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ST GENIS",
+    "slug": "golf-de-st-genis",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-st-genis"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ST POURCAIN SUR SIOULE",
+    "slug": "golf-de-st-pourcain-sur-sioule",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-st-pourcain-sur-sioule"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VALENCE SAINT DIDIER",
+    "slug": "golf-de-valence-saint-didier",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-valence-saint-didier"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ALPES",
+    "slug": "golf-des-alpes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-alpes"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ARCS",
+    "slug": "golf-des-arcs",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-arcs"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BORDS DE LOIRE",
+    "slug": "golf-des-bords-de-loire",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-bords-de-loire"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ETANGS",
+    "slug": "golf-des-etangs",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-etangs"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VOLCANS",
+    "slug": "golf-des-volcans",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-des-volcans"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BATTUT",
+    "slug": "golf-du-battut",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-battut"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BEAUJOLAIS",
+    "slug": "golf-du-beaujolais",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-beaujolais"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "BELVEDERE",
+    "slug": "golf-du-belvedere",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-belvedere"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CHAMBON SUR LIGNON",
+    "slug": "golf-du-chambon-sur-lignon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chambon-sur-lignon"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CHATEAU DE BOURNET",
+    "slug": "golf-du-chateau-de-bournet",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-chateau-de-bournet"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CLOU",
+    "slug": "golf-du-clou",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-clou"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DOMAINE DE DIVONNE",
+    "slug": "golf-du-domaine-de-divonne",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-domaine-de-divonne"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DOMAINE DE SAGNOL",
+    "slug": "golf-du-domaine-de-sagnol",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-domaine-de-sagnol"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "DOMAINE DE SAINT CLAIR",
+    "slug": "golf-du-domaine-de-saint-clair",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-domaine-de-saint-clair"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GOUVERNEUR",
+    "slug": "golf-du-gouverneur",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-gouverneur"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GRANIER APREMONT",
+    "slug": "golf-du-granier-apremont",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-granier-apremont"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "HAUT BUGEY",
+    "slug": "golf-du-haut-bugey",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-haut-bugey"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LAC D'ANNECY",
+    "slug": "golf-du-lac-d-annecy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-lac-d-annecy"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LAC DE TIGNES",
+    "slug": "golf-du-lac-de-tignes",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-lac-de-tignes"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MONT DORE",
+    "slug": "golf-du-mont-dore",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-mont-dore"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PUY EN VELAY",
+    "slug": "golf-du-puy-en-velay",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-puy-en-velay"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "SPORTING CLUB DE VICHY",
+    "slug": "golf-du-sporting-club-de-vichy",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-sporting-club-de-vichy"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VAL D'AUZON",
+    "slug": "golf-du-val-d-auzon",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-du-val-d-auzon"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "FLAINE-LES-CARROZ",
+    "slug": "golf-flaine-les-carroz",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-flaine-les-carroz"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "ROCHER BLANC",
+    "slug": "golf-le-rocher-blanc",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-le-rocher-blanc"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "GETS",
+    "slug": "golf-les-gets",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-les-gets"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LYON TASSIN",
+    "slug": "golf-lyon-tassin",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-lyon-tassin"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PITCH & PUTT BAS EN BASSET",
+    "slug": "golf-pitch-putt-bas-en-basset",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-pitch-putt-bas-en-basset"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PUBLIC DE MIRIBEL-JONAGE",
+    "slug": "golf-public-de-miribel-jonage",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-public-de-miribel-jonage"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "RESORT DE MEGEVE",
+    "slug": "golf-resort-de-megeve",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-resort-de-megeve"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "STE AGATHE-MONTLUCON-NERIS",
+    "slug": "golf-ste-agathe-montlucon-neris",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-ste-agathe-montlucon-neris"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "URIAGE",
+    "slug": "golf-uriage",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-uriage"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "VICHY FORET/MONTPENSIER",
+    "slug": "golf-vichy-foret-montpensier",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-vichy-foret-montpensier"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "&COUNTRY DE MAISON BLANCHE",
+    "slug": "golf-country-de-maison-blanche",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-country-de-maison-blanche"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "JIVA HILL",
+    "slug": "jiva-hill-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/jiva-hill-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "CLUSAZ",
+    "slug": "la-clusaz-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/la-clusaz-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "LYON SALVAGNY",
+    "slug": "lyon-salvagny-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/lyon-salvagny-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "MONT FAIRWAY",
+    "slug": "mont-fairway",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/mont-fairway"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PLAY INDOOR",
+    "slug": "play-golf-indoor",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/play-golf-indoor"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PORTE DE SAVOIE",
+    "slug": "porte-de-savoie-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/porte-de-savoie-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "PRACTICE MONTAGNY",
+    "slug": "practice-golf-montagny",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/practice-golf-montagny"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "SUPERFLU",
+    "slug": "superflu-golf-club",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/superflu-golf-club"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "SWING HOUSE CHAMONIX",
+    "slug": "swing-house-chamonix",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/swing-house-chamonix"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "TEE TIME",
+    "slug": "tee-time",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/tee-time"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "UGOLF DES TROIS VALLONS",
+    "slug": "ugolf-des-trois-vallons",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-des-trois-vallons"
+  },
+  {
+    "region": "auvergne-rhone-alpes",
+    "name": "UGOLF MIONNAY GARDEN",
+    "slug": "ugolf-mionnay-garden",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/ugolf-mionnay-garden"
+  },
+  {
+    "region": "nouvelle-caledonie",
+    "name": "EXCLUSIV DEVA",
+    "slug": "exclusiv-golf-deva",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/exclusiv-golf-deva"
+  },
+  {
+    "region": "nouvelle-caledonie",
+    "name": "GARDEN DUMBEA",
+    "slug": "garden-golf-dumbea",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/garden-golf-dumbea"
+  },
+  {
+    "region": "nouvelle-caledonie",
+    "name": "OUENGHI",
+    "slug": "golf-club-de-la-ouenghi",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-club-de-la-ouenghi"
+  },
+  {
+    "region": "nouvelle-caledonie",
+    "name": "TINA",
+    "slug": "golf-de-tina",
+    "url": "https://www.ffgolf.org/parcours-detours/guide-des-golfs/golf-de-tina"
+  }
+]
