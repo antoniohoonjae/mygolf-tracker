@@ -1,15 +1,16 @@
 /**
- * db.js (v1.0.0.0-261220)
+ * db.js (v1.1.1.0-261224)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
  * - hole_cards/shots 병합 시 updated_at 누락/폴백 개선 및 Tombstone(tombstones) 반영
  * - player_info 이름을 player_name 단독 필드로 통합 및 구버전 백업(player_name 키 누락) 병합 보완
+ * - 백업 복원 시 누락 스토어 보존 가드 및 쓰기 트랜잭션 tx.oncomplete 대기 적용
  */
 
 import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
 
-export const APP_VERSION = '1.0.0.0.261220';
+export const APP_VERSION = '1.1.1.0-261224';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
@@ -17,7 +18,6 @@ const DB_VERSION = 4;
 const DEVICE_ID_KEY = 'mygolf_device_id';
 const DEVICE_SOURCES_KEY = 'mygolf_device_sources';
 const TOMBSTONES_KEY = 'mygolf_tombstones';
-
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -54,7 +54,6 @@ const STORE_NAMES = [
   'hole_cards',
   'shots'
 ];
-
 
 const TEE_SCHEME_STORAGE_KEY = 'mygolf_tee_code_scheme';
 
@@ -404,11 +403,16 @@ export async function addRecord(storeName, record) {
   stampUpdatedAt(copy);
 
   return new Promise((resolve, reject) => {
+    let resultKey;
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.add(copy);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
+    tx.oncomplete = () => resolve(resultKey);
+    tx.onerror = () => reject(tx.error || req.error);
+    tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
@@ -418,11 +422,16 @@ export async function putRecord(storeName, record) {
   stampUpdatedAt(copy);
 
   return new Promise((resolve, reject) => {
+    let resultKey;
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.put(copy);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
+    tx.oncomplete = () => resolve(resultKey);
+    tx.onerror = () => reject(tx.error || req.error);
+    tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
@@ -430,11 +439,16 @@ export async function putRecordRaw(storeName, record) {
   const db = await initDB();
   const cleanRecord = sanitizePlainObject(record);
   return new Promise((resolve, reject) => {
+    let resultKey;
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.put(cleanRecord);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
+    tx.oncomplete = () => resolve(resultKey);
+    tx.onerror = () => reject(tx.error || req.error);
+    tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
@@ -444,8 +458,9 @@ export async function deleteRecord(storeName, id) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.delete(Number(id));
-    req.onsuccess = () => resolve(true);
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || req.error);
+    tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
@@ -455,8 +470,9 @@ export async function clearStore(storeName) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.clear();
-    req.onsuccess = () => resolve(true);
-    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || req.error);
+    tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
@@ -745,7 +761,6 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
     }
   }
 
-  // player_name 키가 누락된 구버전 백업 병합 보완 (second_name/first_name/name 폴백 포함)
   if (
     Number(localRec.id) === 1 &&
     ('player_name' in localRec ||
@@ -1104,6 +1119,9 @@ export async function mergePayloadIntoLocalDB(payload) {
     if (remapped.tee_id && idMaps.tee_info?.has(Number(remapped.tee_id))) {
       remapped.tee_id = idMaps.tee_info.get(Number(remapped.tee_id));
     }
+    if (remapped.course_id && idMaps.course_info?.has(Number(remapped.course_id))) {
+      remapped.course_id = idMaps.course_info.get(Number(remapped.course_id));
+    }
     for (const cKey of ['comp1_id', 'comp2_id', 'comp3_id']) {
       if (remapped[cKey] && idMaps.player_info?.has(Number(remapped[cKey]))) {
         remapped[cKey] = idMaps.player_info.get(Number(remapped[cKey]));
@@ -1438,9 +1456,13 @@ export async function importFullDatabaseJSON(jsonPayload) {
 
     try {
       for (const store of STORE_NAMES) {
+        // 백업 JSON에 포함되지 않은 스토어는 기존 데이터를 지우지 않고 보존
+        if (!(store in migratedTables) || !Array.isArray(migratedTables[store])) {
+          continue;
+        }
         const os = tx.objectStore(store);
         os.clear();
-        const rows = Array.isArray(migratedTables[store]) ? migratedTables[store] : [];
+        const rows = migratedTables[store];
         for (const row of rows) {
           const clean = sanitizePlainObject(row);
           if (store === 'player_info') {

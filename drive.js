@@ -1,7 +1,9 @@
 /**
- * drive.js (v1.0.0.0-261220)
+ * drive.js (v1.1.1.0-261224)
  * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 실패 라운드 재시도 큐(mygolf_dirty_round_uids),
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
+ * - 동시 동기화 방지 락(mutex) 추가
+ * - listPendingFiles() 페이지네이션(nextPageToken) 지원
  */
 
 import {
@@ -36,6 +38,7 @@ const DIRTY_ROUNDS_KEY = 'mygolf_dirty_round_uids';
 let tokenClient = null;
 let accessToken = null;
 let tokenExpiresAt = 0;
+let activeSyncPromise = null;
 
 function getLocalDateISO() {
   const d = new Date();
@@ -279,13 +282,24 @@ async function listPendingFiles(folderId, promptMode = '') {
   const query = encodeURIComponent(
     `name contains '${PENDING_PREFIX}' and '${folderId}' in parents and mimeType='application/json' and trashed=false`
   );
-  const res = await driveFetch(
-    `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime asc`,
-    {},
-    promptMode
-  );
-  const data = await res.json();
-  return data.files || [];
+  const allFiles = [];
+  let pageToken = '';
+
+  do {
+    const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const res = await driveFetch(
+      `https://www.googleapis.com/drive/v3/files?q=${query}&fields=nextPageToken,files(id,name,modifiedTime)&orderBy=modifiedTime asc&pageSize=100${tokenParam}`,
+      {},
+      promptMode
+    );
+    const data = await res.json();
+    if (Array.isArray(data.files) && data.files.length > 0) {
+      allFiles.push(...data.files);
+    }
+    pageToken = data.nextPageToken || '';
+  } while (pageToken);
+
+  return allFiles;
 }
 
 async function downloadJsonByFileId(fileId, promptMode = '') {
@@ -306,20 +320,12 @@ async function uploadJsonFile(folderId, fileName, payloadObj, existingFile = nul
     : { name: fileName, mimeType: 'application/json', parents: [folderId] };
 
   const multipartBody =
-    `--${boundary}
-` +
-    `Content-Type: application/json; charset=UTF-8
-
-` +
-    `${JSON.stringify(metadata)}
-` +
-    `--${boundary}
-` +
-    `Content-Type: application/json; charset=UTF-8
-
-` +
-    `${jsonString}
-` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${JSON.stringify(metadata)}\r\n` +
+    `--${boundary}\r\n` +
+    `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+    `${jsonString}\r\n` +
     `--${boundary}--`;
 
   const uploadUrl = existingFile
@@ -394,11 +400,7 @@ export async function uploadTempRoundPacket(roundId, promptMode = '') {
   return { file: savedTemp, packet };
 }
 
-/**
- * 병합 전 '로컬 pending 업로드 -> 원격 pending & backup 우선 Pull/병합 -> 최종 backup PATCH' 순서 고정
- * - 실패했던 재시도 큐(mygolf_dirty_round_uids) 라운드를 최우선으로 업로드
- */
-export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
+async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
   const folderId = await getOrCreateBackupFolderId(promptMode);
   const uploadedUids = [];
 
@@ -427,9 +429,11 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
 
   // 2) 원격 pending 목록 및 golf_db_backup.json을 모두 내려받아 로컬 DB에 병합 (원격 우선 Pull)
   const pendingFiles = await listPendingFiles(folderId, promptMode);
+  const mergedPendingFiles = [];
   for (const pf of pendingFiles) {
     const packet = await downloadJsonByFileId(pf.id, promptMode);
     await mergePayloadIntoLocalDB(packet);
+    mergedPendingFiles.push(pf);
   }
 
   const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
@@ -450,8 +454,8 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
     promptMode
   );
 
-  // 4) 백업 반영이 끝난 pending 파일 정리 (다른 기기가 올린 파일은 device_sources에 병합되었으므로 정리)
-  for (const pf of pendingFiles) {
+  // 4) 백업 반영이 끝난 pending 파일만 정리
+  for (const pf of mergedPendingFiles) {
     try {
       await deleteDriveFile(pf.id, promptMode);
     } catch (err) {
@@ -465,15 +469,29 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
   }
 
   clearDeletedCoursesLog();
-  saveLocalSyncMeta(savedBackup, { mergedPendingCount: pendingFiles.length });
+  saveLocalSyncMeta(savedBackup, { mergedPendingCount: mergedPendingFiles.length });
 
   return {
     ok: true,
     file: savedBackup,
-    mergedPendingCount: pendingFiles.length,
+    mergedPendingCount: mergedPendingFiles.length,
     flushedDirtyCount: dirtyUidsToClear.length,
     version: APP_VERSION
   };
+}
+
+/**
+ * 병합 전 '로컬 pending 업로드 -> 원격 pending & backup 우선 Pull/병합 -> 최종 backup PATCH' 순서 고정
+ * - 동시 호출 시 기존 동기화 작업 완료를 대기해 충돌을 방지(mutex)
+ */
+export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
+  if (activeSyncPromise) {
+    return activeSyncPromise;
+  }
+  activeSyncPromise = runMergePendingAndSyncBackup(targetRoundId, promptMode).finally(() => {
+    activeSyncPromise = null;
+  });
+  return activeSyncPromise;
 }
 
 export async function runDailyInitialPullIfNeeded() {
@@ -484,7 +502,6 @@ export async function runDailyInitialPullIfNeeded() {
   const today = getLocalDateISO();
   const lastPullDate = localStorage.getItem(DAILY_PULL_DATE_KEY);
 
-  // 대기 큐에 미전송 라운드가 있으면 날짜와 무관하게 재동기화 우선 시도
   if (dirtyUids.length > 0) {
     try {
       await mergePendingAndSyncBackup(null, 'none');
@@ -552,12 +569,18 @@ export async function syncOnRoundFinished(roundId) {
     return { ...res, reason: 'synced' };
   } catch (err) {
     if (roundUid) addDirtyRoundUid(roundUid);
+    const errMsg = String(err?.message || '');
+    const isAuthExpired =
+      !hasValidAccessToken() ||
+      /인증|auth|token|401|consent|interaction_required|login_required/i.test(errMsg);
     return {
       ok: false,
-      reason: 'auth_required',
+      reason: isAuthExpired ? 'token_expired' : 'sync_error',
       queued: Boolean(roundUid),
       error: err,
-      message: `동기화 실패(대기 큐 저장됨): ${err.message}`
+      message: isAuthExpired
+        ? '구글 로그인 토큰이 만료되어 대기 큐에 저장했습니다. 드라이브 탭에서 다시 로그인·동기화해 주세요.'
+        : `드라이브 동기화 오류(대기 큐 저장됨): ${errMsg}`
     };
   }
 }

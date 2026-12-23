@@ -1,5 +1,5 @@
 /**
- * app.js (v1.0.0.0-261220)
+ * app.js (v1.1.1.0-261224)
  * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
  * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
  * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
@@ -220,7 +220,7 @@ function renderColoredShotLineHtml(shot) {
   )} | ${escapeHtml(p.dir)} | ${red(p.curve, p.isTroubleCurve)} | ${red(
     p.spot,
     p.isTroubleSpot
-  )} | ${red(p.penalty, p.isTroublePenalty)}`;
+  )} | ${red(p.penalty, p.isTroublePenalty)}</span>`;
 }
 
 function getTodayISO() {
@@ -2058,17 +2058,10 @@ async function renderRoundTab(container) {
     if (distInput) distInput.placeholder = isPt ? '걸음수' : '남은 m';
   });
 
-  document.getElementById('shot-lie-select')?.addEventListener('change', async (e) => {
+  document.getElementById('shot-lie-select')?.addEventListener('change', (e) => {
     const val = e.target.value;
     state.draftLie = val ? Number(val) : null;
-    if (prevShot && val) {
-      const mappedSpot = lieToSpotCode(Number(val));
-      if (mappedSpot != null) {
-        prevShot.result_spot = mappedSpot;
-        await putRecord('shots', prevShot);
-        showToast(`이전 #${prevShot.shot_no}번 샷 위치가 '${getResultSpotLabel(mappedSpot)}'로 변경되었습니다.`);
-      }
-    }
+    // 이전 샷(prevShot.result_spot)을 자동으로 덮어쓰지 않고 현재 샷의 라이(draftLie)만 변경합니다.
   });
 
   const spotInput = document.getElementById('shot-result-spot-input');
@@ -3251,16 +3244,15 @@ async function renderStatsTab(container) {
   );
   const recent10Shots = allShots.filter((s) => recentCardIds.has(Number(s.hole_card_id)));
 
-  const lastRound = sortedRecentRounds[0] || null;
-  const lastRoundCardIds = new Set(
-    lastRound
-      ? allCards.filter((hc) => Number(hc.round_id) === Number(lastRound.id)).map((hc) => Number(hc.id))
-      : []
+  const recent5Rounds = sortedRecentRounds.slice(0, 5);
+  const recent5RoundIds = new Set(recent5Rounds.map((r) => Number(r.id)));
+  const recent5CardIds = new Set(
+    allCards.filter((hc) => recent5RoundIds.has(Number(hc.round_id))).map((hc) => Number(hc.id))
   );
-  const lastRoundShots = allShots.filter((s) => lastRoundCardIds.has(Number(s.hole_card_id)));
+  const recent5Shots = allShots.filter((s) => recent5CardIds.has(Number(s.hole_card_id)));
 
   const overall = calculateRoundStats(allCards);
-  const shotStats = analyzeShotTendencies(allShots, recent10Shots, lastRoundShots);
+  const shotStats = analyzeShotTendencies(allShots, recent10Shots, recent5Shots);
 
   const avg18Score =
     overall.playedHoles > 0
@@ -3332,7 +3324,7 @@ async function renderStatsTab(container) {
             .map((item) => {
               const codeInfo = CLUB_CODES[item.club_code];
               return `
-                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 64px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
+                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 84px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
                   Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
                 }; min-width:0;">
                   <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
@@ -3440,7 +3432,7 @@ async function renderStatsTab(container) {
       <div class="card">
         <h2 class="card-title">
           <span>💥 컨택 품질 분포</span>
-          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R · 마지막R</span>
+          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R · 최근 ${recent5Rounds.length}R</span>
         </h2>
         <div style="display:grid; gap:6px;">
           ${shotStats.keyContactMetrics
@@ -3463,9 +3455,9 @@ async function renderStatsTab(container) {
                   <div style="font-size:10px; color:var(--text-sub);">(${m.recent10Count}샷)</div>
                 </div>
                 <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
-                  <div style="font-size:11px; color:var(--text-sub);">마지막 R</div>
-                  <strong style="color:var(--primary);">${m.lastRoundPct}%</strong>
-                  <div style="font-size:10px; color:var(--text-sub);">(${m.lastRoundCount}샷)</div>
+                  <div style="font-size:11px; color:var(--text-sub);">최근 5R</div>
+                  <strong style="color:var(--primary);">${m.recent5Pct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.recent5Count}샷)</div>
                 </div>
               </div>
             </div>
@@ -3589,7 +3581,7 @@ async function renderDriveSyncTab(container) {
     ? new Date(syncMeta.remoteModifiedTime).getTime()
     : 0;
   const isTimeMismatch =
-    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 60000;
+    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 300000;
 
   container.innerHTML = `
     <div class="card">

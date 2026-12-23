@@ -1,10 +1,12 @@
 /**
- * sw.js (v1.0.0.0-261220)
+ * sw.js (v1.1.1.0-261224)
  * 오프라인 실행을 위한 Service Worker (Network-first 전략)
  * iOS Safari / Android Chrome / Samsung Internet 공통
+ * - activate 단계에서 접두사(mygolf-pwa-cache-) 일치 캐시만 삭제하도록 개선
  */
 
-const CACHE_NAME = 'mygolf-pwa-cache-v1.0.0.0-261220';
+const CACHE_PREFIX = 'mygolf-pwa-cache-';
+const CACHE_NAME = `${CACHE_PREFIX}v1.1.1.0-261224`;
 
 const APP_SHELL_FILES = [
   './',
@@ -42,7 +44,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
             .map((oldKey) => caches.delete(oldKey))
         )
       )
