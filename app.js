@@ -60,7 +60,8 @@ import {
   resolvePartnerIndex,
   deriveHoleMetricsFromShots,
   getShotFormattedParts,
-  analyzeShotTendencies
+  analyzeShotTendencies,
+  calculateLossAndRecoveryStats
 } from './game_logic.js';
 
 import {

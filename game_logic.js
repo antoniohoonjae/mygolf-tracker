@@ -30,6 +30,8 @@ export function calculateRoundStats(holeCards) {
   let firOpps = 0;
   let girHit = 0;
   let girOpps = 0;
+  let girPlusOneHit = 0;
+  let girPlusOneOpps = 0;
 
   const distribution = {
     eagleOrBetter: 0,
@@ -57,7 +59,18 @@ export function calculateRoundStats(holeCards) {
       else distribution.tripleOrWorse += 1;
 
       girOpps += 1;
-      if (Number(h.gir) === 1) girHit += 1;
+      const isGir =
+        h.gir !== null && h.gir !== undefined
+          ? Number(h.gir) === 1
+          : h.putts != null
+          ? score - Number(h.putts) <= par - 2
+          : false;
+      if (isGir) girHit += 1;
+
+      if (h.putts != null) {
+        girPlusOneOpps += 1;
+        if (score - Number(h.putts) <= par - 1) girPlusOneHit += 1;
+      }
 
       if (par >= 4 && h.fir !== null && h.fir !== undefined) {
         firOpps += 1;
@@ -76,16 +89,22 @@ export function calculateRoundStats(holeCards) {
     totalScore,
     toPar: totalScore - totalParPlayed,
     totalPutts,
-    avgPuttsPerHole: puttHoles > 0 ? Math.round((totalPutts / puttHoles) * 10) / 10 : null,
+    puttHoles,
+    avgPuttsPerHole: puttHoles > 0 ? Math.round((totalPutts / puttHoles) * 100) / 100 : null,
     fir: {
       hits: firHit,
       opportunities: firOpps,
-      rate: firOpps > 0 ? Math.round((firHit / firOpps) * 100) : null
+      rate: firOpps > 0 ? Math.round((firHit / firOpps) * 10000) / 100 : null
     },
     gir: {
       hits: girHit,
       opportunities: girOpps,
-      rate: girOpps > 0 ? Math.round((girHit / girOpps) * 100) : null
+      rate: girOpps > 0 ? Math.round((girHit / girOpps) * 10000) / 100 : null
+    },
+    girPlusOne: {
+      hits: girPlusOneHit,
+      opportunities: girPlusOneOpps,
+      rate: girPlusOneOpps > 0 ? Math.round((girPlusOneHit / girPlusOneOpps) * 10000) / 100 : null
     },
     distribution
   };
@@ -336,31 +355,31 @@ export function getShotFormattedParts(shot) {
 
 /**
  * 뒷땅(3), 탑핑(4), 스카이(8), 생크(7), 약뒷땅(10), 약탑핑(11), 덜맞음(12)의
- * 전체 샷 대비 % 및 최근 10 라운딩 기준 % 계산
+ * 전체 샷 대비 % 및 최근 10 라운딩 / 최근 5 라운딩 기준 % 계산
  */
 export const TROUBLE_CONTACT_CODES = [3, 4, 7, 8, 10, 11, 12];
 
-export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw, lastRoundShotsRaw = []) {
+export function calculateKeyContactMetrics(
+  allShotsRaw,
+  recent10ShotsRaw,
+  recent5ShotsRaw = []
+) {
   const notPutt = (s) => Number(s.club) !== 90;
   const allShots = Array.isArray(allShotsRaw) ? allShotsRaw.filter(notPutt) : [];
   const recent10Shots = Array.isArray(recent10ShotsRaw) ? recent10ShotsRaw.filter(notPutt) : [];
-  const lastRoundShots = Array.isArray(lastRoundShotsRaw) ? lastRoundShotsRaw.filter(notPutt) : [];
+  const recent5Shots = Array.isArray(recent5ShotsRaw) ? recent5ShotsRaw.filter(notPutt) : [];
 
   const totalAllShots = allShots.length;
   const totalRecent10Shots = recent10Shots.length;
-  const totalLastRoundShots = lastRoundShots.length;
+  const totalRecent5Shots = recent5Shots.length;
 
   const isTrouble = (s) => TROUBLE_CONTACT_CODES.includes(Number(s.contact));
 
   const allCount = allShots.filter(isTrouble).length;
   const recent10Count = recent10Shots.filter(isTrouble).length;
-  const lastRoundCount = lastRoundShots.filter(isTrouble).length;
+  const recent5Count = recent5Shots.filter(isTrouble).length;
 
-  const allPct = totalAllShots > 0 ? Math.round((allCount / totalAllShots) * 1000) / 10 : 0;
-  const recent10Pct =
-    totalRecent10Shots > 0 ? Math.round((recent10Count / totalRecent10Shots) * 1000) / 10 : 0;
-  const lastRoundPct =
-    totalLastRoundShots > 0 ? Math.round((lastRoundCount / totalLastRoundShots) * 1000) / 10 : 0;
+  const pct2 = (num, den) => (den > 0 ? Math.round((num / den) * 10000) / 100 : 0);
 
   return [
     {
@@ -368,40 +387,101 @@ export function calculateKeyContactMetrics(allShotsRaw, recent10ShotsRaw, lastRo
       codes: TROUBLE_CONTACT_CODES,
       label: '트러블 샷',
       allCount,
-      allPct,
+      allPct: pct2(allCount, totalAllShots),
       allTotal: totalAllShots,
       recent10Count,
-      recent10Pct,
+      recent10Pct: pct2(recent10Count, totalRecent10Shots),
       recent10Total: totalRecent10Shots,
-      lastRoundCount,
-      lastRoundPct,
-      lastRoundTotal: totalLastRoundShots
+      recent5Count,
+      recent5Pct: pct2(recent5Count, totalRecent5Shots),
+      recent5Total: totalRecent5Shots
     }
   ];
 }
 
-export function analyzeShotTendencies(shots, recent10Shots = [], lastRoundShots = []) {
+function getGroupedDirection(dirCode) {
+  const num = Number(dirCode);
+  // 정면(1), 약한푸쉬(4), 약한풀(5) -> 정타/안정권
+  if (num === 1 || num === 4 || num === 5) {
+    return { key: 'stable', label: '정면·안정', isTrouble: false, side: 'center' };
+  }
+  if (num === 2) {
+    return { key: 'push', label: '푸쉬', isTrouble: true, side: 'right' };
+  }
+  if (num === 3) {
+    return { key: 'pull', label: '풀', isTrouble: true, side: 'left' };
+  }
+  return null;
+}
+
+function getGroupedCurve(curveCode) {
+  const num = Number(curveCode);
+  if (num === 1) return { key: 'straight', label: '스트레이트', isSevere: false, side: 'center' };
+  if (num === 2) return { key: 'draw', label: '드로우', isSevere: false, side: 'left' };
+  if (num === 3) return { key: 'hook', label: '훅', isSevere: false, side: 'left' };
+  if (num === 4) return { key: 'hook', label: '훅', isSevere: true, side: 'left' }; // 악성 훅 -> 훅 합산
+  if (num === 5) return { key: 'fade', label: '페이드', isSevere: false, side: 'right' };
+  if (num === 6) return { key: 'slice', label: '슬라이스', isSevere: false, side: 'right' };
+  if (num === 7) return { key: 'slice', label: '슬라이스', isSevere: true, side: 'right' }; // 악성 슬라이스 -> 슬라이스 합산
+  if (num === 8) return { key: 'punch', label: '번치샷', isSevere: false, side: 'center' };
+  if (num === 9) return { key: 'snake', label: '뱀샷', isSevere: true, side: 'center' };
+  return null;
+}
+
+export function analyzeShotTendencies(shots, recent10Shots = [], recent5Shots = []) {
   const aimingMap = {};
   const contactMap = {};
   const dirMap = {};
   const curveMap = {};
 
-  for (const s of shots) {
-    const cCode = Number(s.club);
-    if (cCode !== 90) {
-      if (s.aiming && AIMING_CODES[s.aiming]) {
-        aimingMap[s.aiming] = (aimingMap[s.aiming] || 0) + 1;
+  const nonPuttShots = (Array.isArray(shots) ? shots : []).filter((s) => Number(s.club) !== 90);
+  const comboMap = {};
+  let validDirCurveCount = 0;
+  let stableStartCount = 0;
+  let leftFamilyCount = 0;
+  let rightFamilyCount = 0;
+  let severeHookCount = 0;
+  let severeSliceCount = 0;
+
+  for (const s of nonPuttShots) {
+    if (s.aiming && AIMING_CODES[s.aiming]) {
+      aimingMap[s.aiming] = (aimingMap[s.aiming] || 0) + 1;
+    }
+    if (s.contact && CONTACT_CODES[s.contact]) {
+      contactMap[s.contact] = (contactMap[s.contact] || 0) + 1;
+    }
+    if (s.target_dir && DIRECTION_CODES[s.target_dir]) {
+      dirMap[s.target_dir] = (dirMap[s.target_dir] || 0) + 1;
+    }
+    const curveVal = s.curve || s.miss_shape;
+    if (curveVal && CURVE_CODES[curveVal]) {
+      curveMap[curveVal] = (curveMap[curveVal] || 0) + 1;
+    }
+
+    const dGrp = s.target_dir ? getGroupedDirection(s.target_dir) : null;
+    const cGrp = curveVal ? getGroupedCurve(curveVal) : null;
+    if (dGrp || cGrp) {
+      validDirCurveCount += 1;
+      if (dGrp?.key === 'stable') stableStartCount += 1;
+      if (dGrp?.side === 'left' || cGrp?.side === 'left') leftFamilyCount += 1;
+      if (dGrp?.side === 'right' || cGrp?.side === 'right') rightFamilyCount += 1;
+      if (Number(curveVal) === 4) severeHookCount += 1;
+      if (Number(curveVal) === 7) severeSliceCount += 1;
+
+      const dLabel = dGrp ? dGrp.label : '미입력';
+      const cLabel = cGrp ? cGrp.label : '미입력';
+      const comboKey = `${dGrp?.key || 'none'}__${cGrp?.key || 'none'}`;
+      if (!comboMap[comboKey]) {
+        comboMap[comboKey] = {
+          key: comboKey,
+          label: `${dLabel} + ${cLabel}`,
+          count: 0,
+          severeCount: 0,
+          isTroubleStart: Boolean(dGrp?.isTrouble)
+        };
       }
-      if (s.contact && CONTACT_CODES[s.contact]) {
-        contactMap[s.contact] = (contactMap[s.contact] || 0) + 1;
-      }
-      if (s.target_dir && DIRECTION_CODES[s.target_dir]) {
-        dirMap[s.target_dir] = (dirMap[s.target_dir] || 0) + 1;
-      }
-      const curveVal = s.curve || s.miss_shape;
-      if (curveVal && CURVE_CODES[curveVal]) {
-        curveMap[curveVal] = (curveMap[curveVal] || 0) + 1;
-      }
+      comboMap[comboKey].count += 1;
+      if (cGrp?.isSevere) comboMap[comboKey].severeCount += 1;
     }
   }
 
@@ -421,16 +501,171 @@ export function analyzeShotTendencies(shots, recent10Shots = [], lastRoundShots 
     .map(([k, count]) => ({ code: Number(k), label: CURVE_CODES[k], count }))
     .sort((a, b) => b.count - a.count);
 
-  const keyContactMetrics = calculateKeyContactMetrics(shots, recent10Shots, lastRoundShots);
+  const directionCurveCombos = Object.values(comboMap).sort((a, b) => b.count - a.count);
+
+  const keyContactMetrics = calculateKeyContactMetrics(nonPuttShots, recent10Shots, recent5Shots);
 
   return {
-    totalShotsRecorded: shots.length,
-    totalRecent10Shots: recent10Shots.length,
-    totalLastRoundShots: lastRoundShots.length,
+    totalShotsRecorded: nonPuttShots.length,
+    totalRecent10Shots: (Array.isArray(recent10Shots) ? recent10Shots : []).filter((s) => Number(s.club) !== 90).length,
+    totalRecent5Shots: (Array.isArray(recent5Shots) ? recent5Shots : []).filter((s) => Number(s.club) !== 90).length,
     keyContactMetrics,
     topAimings,
     topContacts,
     topDirections,
-    topCurves
+    topCurves,
+    directionCurveSummary: {
+      total: validDirCurveCount,
+      stableStartCount,
+      stableStartPct: validDirCurveCount > 0 ? Math.round((stableStartCount / validDirCurveCount) * 10000) / 100 : 0,
+      leftFamilyCount,
+      leftFamilyPct: validDirCurveCount > 0 ? Math.round((leftFamilyCount / validDirCurveCount) * 10000) / 100 : 0,
+      rightFamilyCount,
+      rightFamilyPct: validDirCurveCount > 0 ? Math.round((rightFamilyCount / validDirCurveCount) * 10000) / 100 : 0,
+      severeHookCount,
+      severeSliceCount,
+      combos: directionCurveCombos
+    }
+  };
+}
+
+/**
+ * 유효 홀 풀(validHoles)과 전체 샷(allShots)을 이용해
+ * 타수 손실(더블+ 원인 TOP 3, Par별 평균 오버파, 리커버리) 및
+ * 3종 만회 지표(벙커 만회, 1벌타 만회, 2벌타+ 만회) 계산
+ */
+export function calculateLossAndRecoveryStats(validHoles = [], allShots = []) {
+  const shotsByCardId = new Map();
+  for (const s of allShots) {
+    const cid = Number(s.hole_card_id);
+    if (!shotsByCardId.has(cid)) shotsByCardId.set(cid, []);
+    shotsByCardId.get(cid).push(s);
+  }
+
+  let doublePlusHoles = 0;
+  let totalScoredHoles = 0;
+
+  let causePenalty = 0;
+  let causeTroubleContact = 0;
+  let causeShortGameOr3Putt = 0;
+
+  const parStats = {
+    3: { count: 0, overSum: 0 },
+    4: { count: 0, overSum: 0 },
+    5: { count: 0, overSum: 0 }
+  };
+
+  let recoveryOpps = 0;
+  let recoverySaves = 0;
+
+  let bunkerSaveOpps = 0;
+  let bunkerSaves = 0;
+
+  let pen1Opps = 0;
+  let pen1Saves = 0;
+
+  let pen2Opps = 0;
+  let pen2Saves = 0;
+
+  for (const h of validHoles) {
+    if (h.my_score == null) continue;
+    totalScoredHoles += 1;
+
+    const score = Number(h.my_score);
+    const par = Number(h.par || 4);
+    const diff = score - par;
+    const putts = h.putts != null ? Number(h.putts) : null;
+    const hShots = shotsByCardId.get(Number(h.id)) || [];
+
+    if (par === 3 || par === 4 || par === 5) {
+      parStats[par].count += 1;
+      parStats[par].overSum += diff;
+    }
+
+    const shotPenSum = hShots.reduce((acc, s) => acc + Number(s.penalty || 0), 0);
+    const totalPen = Math.max(Number(h.penalty_strokes || 0), shotPenSum);
+
+    const hasHazardOrObSpot = hShots.some((s) => [50, 55].includes(Number(s.result_spot)));
+    const hasTroubleContact = hShots.some(
+      (s) => Number(s.club) !== 90 && TROUBLE_CONTACT_CODES.includes(Number(s.contact))
+    );
+
+    if (diff >= 2) {
+      doublePlusHoles += 1;
+      if (totalPen > 0 || hasHazardOrObSpot) {
+        causePenalty += 1;
+      } else if (hasTroubleContact) {
+        causeTroubleContact += 1;
+      } else if (putts != null && putts >= 3) {
+        causeShortGameOr3Putt += 1;
+      } else {
+        causeShortGameOr3Putt += 1;
+      }
+    }
+
+    // 리커버리 (Up & Down): GIR 실패 홀 중 파 이상 저장
+    const isGir =
+      h.gir !== null && h.gir !== undefined
+        ? Number(h.gir) === 1
+        : putts != null
+        ? score - putts <= par - 2
+        : false;
+    if (!isGir && putts != null) {
+      recoveryOpps += 1;
+      if (score <= par) recoverySaves += 1;
+    }
+
+    // 벙커 만회 (그린사이드 벙커 result_spot 60~69 진입 후 1퍼트 마무리)
+    const hadGsBunker = hShots.some((s) => {
+      const sp = Number(s.result_spot || 0);
+      return sp >= 60 && sp <= 69;
+    });
+    if (hadGsBunker && putts != null) {
+      bunkerSaveOpps += 1;
+      if (putts <= 1) bunkerSaves += 1;
+    }
+
+    // 1벌타 만회: penalty === 1 인 홀에서 score <= par
+    if (totalPen === 1) {
+      pen1Opps += 1;
+      if (score <= par) pen1Saves += 1;
+    }
+
+    // 2벌타+ 만회: penalty >= 2 인 홀에서 score <= par + penalty - 1
+    if (totalPen >= 2) {
+      pen2Opps += 1;
+      if (score <= par + totalPen - 1) pen2Saves += 1;
+    }
+  }
+
+  const avgOver = (p) =>
+    parStats[p].count > 0 ? Math.round((parStats[p].overSum / parStats[p].count) * 100) / 100 : null;
+
+  const rate2 = (num, den) => (den > 0 ? Math.round((num / den) * 10000) / 100 : 0);
+
+  return {
+    totalScoredHoles,
+    doublePlusHoles,
+    doublePlusRate: rate2(doublePlusHoles, totalScoredHoles),
+    parOver: {
+      par3: avgOver(3),
+      par4: avgOver(4),
+      par5: avgOver(5)
+    },
+    recovery: {
+      saves: recoverySaves,
+      opps: recoveryOpps,
+      rate: rate2(recoverySaves, recoveryOpps)
+    },
+    causes: [
+      { key: 'penalty', label: '벌타·OB·해저드 시작', count: causePenalty },
+      { key: 'contact', label: '트러블 컨택 시작', count: causeTroubleContact },
+      { key: 'short_putt', label: '그린 주변/3퍼트 손실', count: causeShortGameOr3Putt }
+    ].sort((a, b) => b.count - a.count),
+    saves3: {
+      bunker: { saves: bunkerSaves, opps: bunkerSaveOpps, rate: rate2(bunkerSaves, bunkerSaveOpps) },
+      pen1: { saves: pen1Saves, opps: pen1Opps, rate: rate2(pen1Saves, pen1Opps) },
+      pen2Plus: { saves: pen2Saves, opps: pen2Opps, rate: rate2(pen2Saves, pen2Opps) }
+    }
   };
 }
