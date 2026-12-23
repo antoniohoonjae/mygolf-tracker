@@ -245,6 +245,31 @@ function getPlayerRawName(player) {
   return fallbackName;
 }
 
+function compareAlpha(a, b) {
+  return String(a || '').localeCompare(String(b || ''), ['ko', 'en'], {
+    sensitivity: 'base',
+    numeric: true
+  });
+}
+
+function sortTeesAlphabetically(tees, courses, clubs) {
+  return [...tees].sort((a, b) => {
+    const cA = courses.find((c) => Number(c.id) === Number(a.course_id));
+    const clA = cA ? clubs.find((cl) => Number(cl.id) === Number(cA.club_id)) : null;
+    const cB = courses.find((c) => Number(c.id) === Number(b.course_id));
+    const clB = cB ? clubs.find((cl) => Number(cl.id) === Number(cB.club_id)) : null;
+    const byClub = compareAlpha(clA?.name || '', clB?.name || '');
+    if (byClub !== 0) return byClub;
+    const byCourse = compareAlpha(cA?.name || '', cB?.name || '');
+    if (byCourse !== 0) return byCourse;
+    return TEE_ORDER.indexOf(Number(a.tee_code)) - TEE_ORDER.indexOf(Number(b.tee_code));
+  });
+}
+
+function sortPlayersAlphabetically(players) {
+  return [...players].sort((a, b) => compareAlpha(formatPlayerName(a), formatPlayerName(b)));
+}
+
 function formatPlayerName(player) {
   if (!player) return '미지정';
   const raw = getPlayerRawName(player);
@@ -458,9 +483,9 @@ async function renderHomeTab(container) {
   };
   const myRawName = getPlayerRawName(me);
   const isMyInfoMissing = !myRawName;
-  const companions = players.filter((p) => Number(p.id) !== 1);
+  const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
 
-  const teeOptions = tees.map((t) => {
+  const teeOptions = sortTeesAlphabetically(tees, courses, clubs).map((t) => {
     const course = courses.find((c) => Number(c.id) === Number(t.course_id));
     const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
     const teeLabel = TEE_CODES[t.tee_code]?.label || `Tee ${t.tee_code}`;
@@ -596,9 +621,12 @@ async function renderHomeTab(container) {
                 const course = tee ? courses.find((c) => Number(c.id) === Number(tee.course_id)) : null;
                 const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
                 const isFinished = Number(r.status) === 2;
-                const statusBadge = !isFinished
+                const excludedBadge = !isRoundIncludedInStats(r, me)
+                  ? `<span style="background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; margin-left:4px;">통계 제외</span>`
+                  : '';
+                const statusBadge = (!isFinished
                   ? `<span style="background:#fef3c7; color:#b45309; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700;">진행 중</span>`
-                  : `<span style="background:#e8f5ee; color:#0f5132; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700;">완료됨</span>`;
+                  : `<span style="background:#e8f5ee; color:#0f5132; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:700;">완료됨</span>`) + excludedBadge;
 
                 return `
                   <div style="border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px; min-width:0;">
@@ -2345,7 +2373,7 @@ async function renderCoursesAndPlayersTab(container) {
   ]);
 
   const me = players.find((p) => Number(p.id) === 1);
-  const companions = players.filter((p) => Number(p.id) !== 1);
+  const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
 
   const editingPlayer =
     state.editingPlayerId != null
@@ -2495,24 +2523,30 @@ async function renderCoursesAndPlayersTab(container) {
           : ''
       }
 
-      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;">
         ${
           companions.length === 0
-            ? `<span style="font-size:13px; color:var(--text-sub);">등록된 동반자가 없습니다.</span>`
+            ? `<span style="font-size:13px; color:var(--text-sub); grid-column:span 2;">등록된 동반자가 없습니다.</span>`
             : companions
                 .map(
                   (p) => `
-                <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg); border:1px solid ${
+                <div style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; background:var(--bg); border:1px solid ${
                   editingPlayer && Number(editingPlayer.id) === Number(p.id)
                     ? '#f59e0b'
                     : 'var(--border)'
-                }; padding:6px 10px; border-radius:999px; font-size:13px; max-width:100%;">
-                  <strong>${escapeHtml(formatPlayerName(p))}</strong>
-                  <span style="color:var(--text-sub);">HC ${p.handicap}${p.gender && GENDER_CODES[p.gender] ? ` · ${escapeHtml(GENDER_CODES[p.gender])}` : ''}${p.default_tee && TEE_CODES[p.default_tee] ? ` · ${escapeHtml(TEE_CODES[p.default_tee].label)}` : ''}</span>
-                  <button type="button" class="btn-edit-player" data-id="${p.id}"
-                    style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:11px; padding:2px 7px; border-radius:999px; cursor:pointer;">수정</button>
-                  <button type="button" class="btn-del-player" data-id="${p.id}"
-                    style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0 2px;">×</button>
+                }; padding:7px 9px; border-radius:10px; font-size:12px; min-width:0;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; min-width:0;">
+                    <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(formatPlayerName(p))}</strong>
+                    <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+                      <button type="button" class="btn-edit-player" data-id="${p.id}"
+                        style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:10px; padding:2px 6px; border-radius:6px; cursor:pointer;">수정</button>
+                      <button type="button" class="btn-del-player" data-id="${p.id}"
+                        style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0 2px; font-size:14px;">×</button>
+                    </div>
+                  </div>
+                  <div style="color:var(--text-sub); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                    HC ${p.handicap}${p.gender && GENDER_CODES[p.gender] ? ` · ${escapeHtml(GENDER_CODES[p.gender])}` : ''}${p.default_tee && TEE_CODES[p.default_tee] ? ` · ${escapeHtml(TEE_CODES[p.default_tee].label)}` : ''}
+                  </div>
                 </div>
               `
                 )
@@ -2670,7 +2704,7 @@ async function renderCoursesAndPlayersTab(container) {
       ${
         tees.length === 0
           ? `<p style="color:var(--text-sub); margin:0; font-size:14px;">위 양식에서 첫 번째 골프장을 등록해 주세요.</p>`
-          : tees
+          : sortTeesAlphabetically(tees, courses, clubs)
               .map((t) => {
                 const course = courses.find((c) => Number(c.id) === Number(t.course_id));
                 const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
@@ -3332,7 +3366,11 @@ async function renderStatsTab(container) {
     container.innerHTML = `
       ${switcherHtml}
       <div class="card">
-        <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+        <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀${
+          rawRounds.length > rounds.length
+            ? ` <span style="font-size:11px; color:#991b1b; background:#fee2e2; padding:2px 6px; border-radius:999px;">제외 ${rawRounds.length - rounds.length}건</span>`
+            : ''
+        }) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
         <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
