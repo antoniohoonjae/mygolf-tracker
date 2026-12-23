@@ -1,15 +1,15 @@
 /**
- * db.js (v1.2.2.0-261222)
+ * db.js (v1.0.0.0-261220)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
  * - hole_cards/shots 병합 시 updated_at 누락/폴백 개선 및 Tombstone(tombstones) 반영
- * - player_info 이름을 player_name 단독 필드로 통합
+ * - player_info 이름을 player_name 단독 필드로 통합 및 구버전 백업(player_name 키 누락) 병합 보완
  */
 
 import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
 
-export const APP_VERSION = '1.2.2.0-261222';
+export const APP_VERSION = '1.0.0.0.261220';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
@@ -643,6 +643,15 @@ function parseTimeMs(val) {
   return Number.isNaN(t) ? 0 : t;
 }
 
+function extractPlayerName(rec) {
+  if (!rec || typeof rec !== 'object') return '';
+  const unified = String(rec.player_name || '').trim();
+  if (unified) return unified;
+  const legacy = `${rec.second_name || ''}${rec.first_name || ''}`.trim();
+  if (legacy) return legacy;
+  return String(rec.name || '').trim();
+}
+
 function computeRoundCompleteness(cards = [], shots = []) {
   let scoredHoles = 0;
   let scoreSum = 0;
@@ -724,26 +733,35 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
     const locTee = normalizeTeeCode(localRec.default_tee);
     const incTee = normalizeTeeCode(incomingRec.default_tee);
     if (locTee !== null && incTee === null) {
+      const locName = extractPlayerName(localRec);
+      const incName = extractPlayerName(incomingRec);
       const winner =
-        Number(localRec.id) === 1 &&
-        !String(localRec.player_name || '').trim() &&
-        String(incomingRec.player_name || '').trim()
-          ? { ...incomingRec, id: localRec.id, default_tee: locTee }
+        Number(localRec.id) === 1 && !locName && incName
+          ? { ...incomingRec, id: localRec.id, player_name: incName, default_tee: locTee }
           : incMs > localMs + 1000
-          ? { ...incomingRec, id: localRec.id, default_tee: locTee }
-          : { ...localRec, default_tee: locTee };
+          ? { ...incomingRec, id: localRec.id, player_name: incName || locName, default_tee: locTee }
+          : { ...localRec, player_name: locName || incName, default_tee: locTee };
       return winner;
     }
   }
 
-  if (Number(localRec.id) === 1 && 'player_name' in localRec && 'player_name' in incomingRec) {
-    const locName = String(localRec.player_name || '').trim();
-    const incName = String(incomingRec.player_name || '').trim();
+  // player_name 키가 누락된 구버전 백업 병합 보완 (second_name/first_name/name 폴백 포함)
+  if (
+    Number(localRec.id) === 1 &&
+    ('player_name' in localRec ||
+      'player_name' in incomingRec ||
+      'second_name' in localRec ||
+      'second_name' in incomingRec ||
+      'name' in localRec ||
+      'name' in incomingRec)
+  ) {
+    const locName = extractPlayerName(localRec);
+    const incName = extractPlayerName(incomingRec);
     if (locName && !incName) {
-      return { ...localRec };
+      return { ...localRec, player_name: locName };
     }
     if (!locName && incName) {
-      return { ...incomingRec, id: localRec.id };
+      return { ...incomingRec, id: localRec.id, player_name: incName };
     }
   }
 
@@ -787,9 +805,7 @@ export function getMasterKey(storeName, rec) {
       if (Number(rec.id) === 1) {
         return 'player_self_1';
       }
-      const fullName = normalizeMasterName(
-        rec.player_name || `${rec.second_name || ''}${rec.first_name || ''}` || rec.name || ''
-      );
+      const fullName = normalizeMasterName(extractPlayerName(rec));
       if (!fullName) {
         return rec.id != null ? `player_empty_${rec.id}` : null;
       }
@@ -982,11 +998,14 @@ export async function mergePayloadIntoLocalDB(payload) {
         copy.club_info_id = idMaps.club_info.get(Number(copy.club_info_id));
       }
 
-      if (store === 'player_info' && Number(copy.id) !== 1) {
-        const pName = normalizeMasterName(
-          copy.player_name || `${copy.second_name || ''}${copy.first_name || ''}` || copy.name || ''
-        );
-        if (!pName) continue;
+      if (store === 'player_info') {
+        const extractedName = extractPlayerName(copy);
+        if (!String(copy.player_name || '').trim() && extractedName) {
+          copy.player_name = extractedName;
+        }
+        if (Number(copy.id) !== 1 && !normalizeMasterName(extractedName)) {
+          continue;
+        }
       }
 
       const mk = getMasterKey(store, copy);
@@ -1423,7 +1442,14 @@ export async function importFullDatabaseJSON(jsonPayload) {
         os.clear();
         const rows = Array.isArray(migratedTables[store]) ? migratedTables[store] : [];
         for (const row of rows) {
-          const req = os.put(sanitizePlainObject(row));
+          const clean = sanitizePlainObject(row);
+          if (store === 'player_info') {
+            const extractedName = extractPlayerName(clean);
+            if (!String(clean.player_name || '').trim() && extractedName) {
+              clean.player_name = extractedName;
+            }
+          }
+          const req = os.put(clean);
           req.onerror = (e) => {
             e.preventDefault();
             fail(req.error);
