@@ -280,7 +280,7 @@ function formatPlayerName(player) {
 function buildTeeSelectOptionsHtml(selectedTee = null, includeUnset = true) {
   const norm = normalizeTeeCode(selectedTee);
   const unsetOpt = includeUnset
-    ? `<option value="" ${norm === null ? 'selected' : ''}>X (미설정)</option>`
+    ? `<option value="" ${norm === null ? 'selected' : ''}>티박스(미설정)</option>`
     : '';
   const opts = TEE_ORDER.filter((k) => TEE_CODES[k])
     .map(
@@ -2528,28 +2528,38 @@ async function renderCoursesAndPlayersTab(container) {
           companions.length === 0
             ? `<span style="font-size:13px; color:var(--text-sub); grid-column:span 2;">등록된 동반자가 없습니다.</span>`
             : companions
-                .map(
-                  (p) => `
-                <div style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; background:var(--bg); border:1px solid ${
+                .map((p) => {
+                  const genderIcon =
+                    p.gender === 'M'
+                      ? `<span title="남성" style="color:#2563eb; font-weight:700; font-size:12px; flex-shrink:0;">♂</span>`
+                      : p.gender === 'F'
+                      ? `<span title="여성" style="color:#dc2626; font-weight:700; font-size:12px; flex-shrink:0;">♀</span>`
+                      : '';
+                  const teeInfo = p.default_tee && TEE_CODES[p.default_tee] ? TEE_CODES[p.default_tee] : null;
+                  const teeBadge = teeInfo
+                    ? `<span title="${escapeHtml(teeInfo.label)}" style="display:inline-block; width:14px; height:10px; border-radius:2px; background:${teeInfo.color}; border:1px solid #9ca3af; flex-shrink:0;"></span>`
+                    : `<span title="티박스 미설정" style="color:var(--danger); font-weight:800; font-size:12px; line-height:1; flex-shrink:0;">✕</span>`;
+                  return `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--bg); border:1px solid ${
                   editingPlayer && Number(editingPlayer.id) === Number(p.id)
                     ? '#f59e0b'
                     : 'var(--border)'
-                }; padding:7px 9px; border-radius:10px; font-size:12px; min-width:0;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; min-width:0;">
-                    <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(formatPlayerName(p))}</strong>
-                    <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-                      <button type="button" class="btn-edit-player" data-id="${p.id}"
-                        style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:10px; padding:2px 6px; border-radius:6px; cursor:pointer;">수정</button>
-                      <button type="button" class="btn-del-player" data-id="${p.id}"
-                        style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0 2px; font-size:14px;">×</button>
-                    </div>
+                }; padding:5px 6px; border-radius:8px; font-size:12px; min-width:0;">
+                  <div style="display:flex; align-items:center; gap:4px; min-width:0; flex:1;">
+                    <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;">${escapeHtml(formatPlayerName(p))}</strong>
+                    <span style="color:var(--text-sub); font-size:11px; flex-shrink:0;">${escapeHtml(p.handicap ?? '-')}</span>
+                    ${genderIcon}
+                    ${teeBadge}
                   </div>
-                  <div style="color:var(--text-sub); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    HC ${p.handicap}${p.gender && GENDER_CODES[p.gender] ? ` · ${escapeHtml(GENDER_CODES[p.gender])}` : ''}${p.default_tee && TEE_CODES[p.default_tee] ? ` · ${escapeHtml(TEE_CODES[p.default_tee].label)}` : ''}
+                  <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <button type="button" class="btn-edit-player" data-id="${p.id}" title="수정"
+                      style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; border:1px solid var(--danger); background:#fff; color:var(--danger); font-weight:800; font-size:11px; padding:0 4px; border-radius:5px; cursor:pointer;">M</button>
+                    <button type="button" class="btn-del-player" data-id="${p.id}" title="삭제"
+                      style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0; font-size:15px;">✕</button>
                   </div>
                 </div>
-              `
-                )
+              `;
+                })
                 .join('')
         }
       </div>
