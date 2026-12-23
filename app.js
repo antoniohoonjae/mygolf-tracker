@@ -157,7 +157,6 @@ function recordDeletedCourseInfo({ clubName, courseName, teeCode, teeId, courseI
       used_round_count: Number(usedRoundCount || 0)
     };
     list.unshift(entry);
-    // 최근 100건만 유지
     localStorage.setItem(key, JSON.stringify(list.slice(0, 100)));
   } catch (_) {}
 }
@@ -360,7 +359,6 @@ function syncSpotDraftStateFromCode(spotCode) {
     state.shotDraftZone = Math.floor(num / 10) * 10;
     state.shotDraftGridPos = num % 10;
   } else if (num >= 91 && num <= 98) {
-    // 구 GS 러프 코드 하위호환
     state.shotDraftZone = 100;
     state.shotDraftGridPos = num % 10;
   } else if (num >= 101 && num <= 109) {
@@ -380,7 +378,6 @@ export async function initApp() {
     });
   });
 
-  // 온라인 복귀 시 대기 큐에 쌓인 미전송 라운드 자동 재전송
   if (!onlineListenerBound) {
     onlineListenerBound = true;
     window.addEventListener('online', async () => {
@@ -2061,7 +2058,6 @@ async function renderRoundTab(container) {
   document.getElementById('shot-lie-select')?.addEventListener('change', (e) => {
     const val = e.target.value;
     state.draftLie = val ? Number(val) : null;
-    // 이전 샷(prevShot.result_spot)을 자동으로 덮어쓰지 않고 현재 샷의 라이(draftLie)만 변경합니다.
   });
 
   const spotInput = document.getElementById('shot-result-spot-input');
@@ -2448,7 +2444,7 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card" id="companion-manager-card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
       <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
-        <input type="text" name="player_name" id="add-player-name-input" placeholder="동반자 이름" required
+        <input type="text" name="player_name" id="add-player-name-input" placeholder="동반자 이름 (최대 5자 권장)" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
         <input type="number" step="1" name="handicap" placeholder="핸디캡" value="0" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
@@ -2509,9 +2505,15 @@ async function renderCoursesAndPlayersTab(container) {
               )
               .join('')}
           </select>
-          <button type="submit" class="btn btn-primary" style="grid-column: span 2; width:100%; min-width:0; min-height:38px;">
-            💾 동반자 수정 저장
-          </button>
+          <div style="grid-column: span 2; display:flex; gap:8px; align-items:center; min-width:0;">
+            <button type="submit" class="btn btn-primary" style="flex:1; min-width:0; min-height:38px;">
+              💾 동반자 수정 저장
+            </button>
+            <button type="button" id="btn-delete-editing-player" class="btn btn-outline"
+              style="min-height:38px; padding:0 12px; font-size:12px; font-weight:700; color:var(--danger); border-color:#fca5a5; background:#fff; flex-shrink:0;">
+              삭제
+            </button>
+          </div>
         </form>
       `
           : ''
@@ -2533,23 +2535,19 @@ async function renderCoursesAndPlayersTab(container) {
                   const teeBadge = teeInfo
                     ? `<span title="${escapeHtml(teeInfo.label)}" style="display:inline-block; width:14px; height:10px; border-radius:2px; background:${teeInfo.color}; border:1px solid #9ca3af; flex-shrink:0;"></span>`
                     : `<span title="티박스 미설정" style="color:var(--danger); font-weight:800; font-size:12px; line-height:1; flex-shrink:0;">✕</span>`;
+                  const isEditing = editingPlayer && Number(editingPlayer.id) === Number(p.id);
                   return `
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--bg); border:1px solid ${
-                  editingPlayer && Number(editingPlayer.id) === Number(p.id)
-                    ? '#f59e0b'
-                    : 'var(--border)'
-                }; padding:5px 6px; border-radius:8px; font-size:12px; min-width:0;">
-                  <div style="display:flex; align-items:center; gap:4px; min-width:0; flex:1;">
-                    <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;">${escapeHtml(formatPlayerName(p))}</strong>
-                    <span style="color:var(--text-sub); font-size:11px; flex-shrink:0;">${escapeHtml(p.handicap ?? '-')}</span>
+                <div role="button" tabindex="0" class="companion-card-item" data-id="${p.id}" title="${escapeHtml(formatPlayerName(p))} · 클릭하여 수정/삭제"
+                  style="display:flex; align-items:center; justify-content:space-between; gap:4px; background:${
+                    isEditing ? '#fef3c7' : 'var(--bg)'
+                  }; border:1.5px solid ${
+                    isEditing ? '#f59e0b' : 'var(--border)'
+                  }; padding:7px 8px; border-radius:8px; font-size:12px; min-width:0; cursor:pointer;">
+                  <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; font-size:12.5px;">${escapeHtml(formatPlayerName(p))}</strong>
+                  <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <span style="color:var(--text-sub); font-size:11px;">${escapeHtml(p.handicap ?? '-')}</span>
                     ${genderIcon}
                     ${teeBadge}
-                  </div>
-                  <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                    <button type="button" class="btn-edit-player" data-id="${p.id}" title="수정"
-                      style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; border:1px solid var(--danger); background:#fff; color:var(--danger); font-weight:800; font-size:11px; padding:0 4px; border-radius:5px; cursor:pointer;">M</button>
-                    <button type="button" class="btn-del-player" data-id="${p.id}" title="삭제"
-                      style="display:inline-flex; align-items:center; justify-content:center; min-width:24px; height:24px; border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer; padding:0; font-size:15px;">✕</button>
                   </div>
                 </div>
               `;
@@ -2822,14 +2820,22 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
-  container.querySelectorAll('.btn-edit-player').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      state.editingPlayerId = Number(btn.dataset.id);
-      await renderCurrentTab();
-      document.getElementById('edit-player-form')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
-      });
+  const openCompanionEditor = async (playerId) => {
+    state.editingPlayerId = Number(playerId);
+    await renderCurrentTab();
+    document.getElementById('edit-player-form')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+  };
+
+  container.querySelectorAll('.companion-card-item').forEach((card) => {
+    card.addEventListener('click', () => openCompanionEditor(card.dataset.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCompanionEditor(card.dataset.id);
+      }
     });
   });
 
@@ -2857,20 +2863,19 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
-  container.querySelectorAll('.btn-del-player').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (!confirm('이 동반자를 목록에서 삭제하시겠습니까?')) return;
-      const targetId = Number(btn.dataset.id);
-      const targetPlayer = await getById('player_info', targetId);
-      if (targetPlayer) {
-        const pKey = getMasterKey('player_info', targetPlayer);
-        if (pKey) recordMasterTombstone('player_info', pKey, new Date().toISOString());
-      }
-      await deleteRecord('player_info', targetId);
-      if (state.editingPlayerId === targetId) state.editingPlayerId = null;
-      showToast('동반자가 삭제되었습니다.');
-      await renderCurrentTab();
-    });
+  document.getElementById('btn-delete-editing-player')?.addEventListener('click', async () => {
+    if (!editingPlayer) return;
+    if (!confirm(`"${formatPlayerName(editingPlayer)}" 동반자를 목록에서 삭제하시겠습니까?`)) return;
+    const targetId = Number(editingPlayer.id);
+    const targetPlayer = await getById('player_info', targetId);
+    if (targetPlayer) {
+      const pKey = getMasterKey('player_info', targetPlayer);
+      if (pKey) recordMasterTombstone('player_info', pKey, new Date().toISOString());
+    }
+    await deleteRecord('player_info', targetId);
+    state.editingPlayerId = null;
+    showToast('동반자가 삭제되었습니다.');
+    await renderCurrentTab();
   });
 
   const clubNameInput = document.getElementById('add-club-name-input');
