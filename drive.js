@@ -14,6 +14,7 @@ import {
   mergePayloadIntoLocalDB,
   exportFullDatabaseJSON,
   importFullDatabaseJSON,
+  migrateLocalTeeCodesIfNeeded,
   clearDeletedCoursesLog,
   safeParseJSON
 } from './db.js';
@@ -438,6 +439,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
   }
 
   // 3) 병합 완료된 최종 로컬 DB를 golf_db_backup.json으로 PATCH 업로드 (device_sources, tombstones 포함)
+  await migrateLocalTeeCodesIfNeeded();
   const fullPayload = await exportFullDatabaseJSON();
   fullPayload.app_version = APP_VERSION;
   const savedBackup = await uploadJsonFile(

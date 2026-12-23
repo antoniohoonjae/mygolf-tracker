@@ -7,6 +7,8 @@
  * - player_info 이름을 player_name 단독 필드로 통합
  */
 
+import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode } from './codes.js';
+
 export const APP_VERSION = '1.2.2.0-261222';
 export const openDB = initDB;
 
@@ -52,6 +54,126 @@ const STORE_NAMES = [
   'hole_cards',
   'shots'
 ];
+
+
+const TEE_SCHEME_STORAGE_KEY = 'mygolf_tee_code_scheme';
+
+export function getLocalTeeCodeScheme() {
+  const raw = Number(localStorage.getItem(TEE_SCHEME_STORAGE_KEY) || 0);
+  return Number.isFinite(raw) ? raw : 0;
+}
+
+export function setLocalTeeCodeScheme(scheme = TEE_CODE_SCHEME_VERSION) {
+  try {
+    localStorage.setItem(TEE_SCHEME_STORAGE_KEY, String(Number(scheme)));
+  } catch (_) {}
+}
+
+export function shouldMigrateLegacyTeeCodes(payload = null) {
+  if (payload && typeof payload === 'object') {
+    const scheme = Number(payload.tee_code_scheme ?? payload.teeCodeScheme ?? 0);
+    if (scheme >= TEE_CODE_SCHEME_VERSION) return false;
+    const ver = String(payload.app_version || '');
+    if (ver.startsWith('1.1.1.') || ver.startsWith('1.3.3.') || ver.startsWith('2.')) {
+      return false;
+    }
+    return true;
+  }
+  return getLocalTeeCodeScheme() < TEE_CODE_SCHEME_VERSION;
+}
+
+export function migrateTeeCodesInTables(tables, payload = null) {
+  if (!tables || typeof tables !== 'object') return tables;
+  if (!shouldMigrateLegacyTeeCodes(payload)) return tables;
+
+  if (Array.isArray(tables.tee_info)) {
+    tables.tee_info = tables.tee_info.map((t) => {
+      if (!t || typeof t !== 'object') return t;
+      return {
+        ...t,
+        tee_code: migrateLegacyTeeCode(t.tee_code)
+      };
+    });
+  }
+
+  if (Array.isArray(tables.player_info)) {
+    tables.player_info = tables.player_info.map((p) => {
+      if (!p || typeof p !== 'object') return p;
+      if (p.default_tee === null || p.default_tee === undefined || p.default_tee === '') return p;
+      return {
+        ...p,
+        default_tee: migrateLegacyTeeCode(p.default_tee)
+      };
+    });
+  }
+
+  if (Array.isArray(tables.rounds)) {
+    tables.rounds = tables.rounds.map((r) => {
+      if (!r || typeof r !== 'object') return r;
+      const copy = { ...r };
+      for (const field of ['my_tee', 'comp1_tee', 'comp2_tee', 'comp3_tee', 'base_tee']) {
+        if (copy[field] !== null && copy[field] !== undefined && copy[field] !== '') {
+          copy[field] = migrateLegacyTeeCode(copy[field]);
+        }
+      }
+      return copy;
+    });
+  }
+
+  return tables;
+}
+
+export async function migrateLocalTeeCodesIfNeeded() {
+  await initDB();
+  if (getLocalTeeCodeScheme() >= TEE_CODE_SCHEME_VERSION) return false;
+
+  const [tees, players, rounds] = await Promise.all([
+    getAll('tee_info'),
+    getAll('player_info'),
+    getAll('rounds')
+  ]);
+
+  let changed = false;
+
+  for (const t of tees) {
+    const nextCode = migrateLegacyTeeCode(t.tee_code);
+    if (nextCode !== t.tee_code) {
+      await putRecordRaw('tee_info', { ...t, tee_code: nextCode });
+      changed = true;
+    }
+  }
+
+  for (const p of players) {
+    if (p.default_tee !== null && p.default_tee !== undefined && p.default_tee !== '') {
+      const nextTee = migrateLegacyTeeCode(p.default_tee);
+      if (nextTee !== p.default_tee) {
+        await putRecordRaw('player_info', { ...p, default_tee: nextTee });
+        changed = true;
+      }
+    }
+  }
+
+  for (const r of rounds) {
+    let rChanged = false;
+    const copy = { ...r };
+    for (const field of ['my_tee', 'comp1_tee', 'comp2_tee', 'comp3_tee', 'base_tee']) {
+      if (copy[field] !== null && copy[field] !== undefined && copy[field] !== '') {
+        const nextVal = migrateLegacyTeeCode(copy[field]);
+        if (nextVal !== copy[field]) {
+          copy[field] = nextVal;
+          rChanged = true;
+        }
+      }
+    }
+    if (rChanged) {
+      await putRecordRaw('rounds', copy);
+      changed = true;
+    }
+  }
+
+  setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
+  return changed;
+}
 
 let dbInstance = null;
 let dbOpening = null;
@@ -223,6 +345,7 @@ export async function resetIndexedDBOnly() {
   await deleteIndexedDBDatabase();
   await initDB();
   await seedInitialData();
+  setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
   return { ok: true, mode: 'indexeddb_only' };
 }
 
@@ -236,6 +359,7 @@ export async function resetAllLocalData() {
   localStorage.clear();
   await initDB();
   await seedInitialData();
+  setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
   return { ok: true, mode: 'all' };
 }
 
@@ -488,6 +612,7 @@ export async function buildRoundPacket(roundId) {
     device_id: devId,
     exported_at: nowIso,
     round_uid: round.round_uid,
+    tee_code_scheme: TEE_CODE_SCHEME_VERSION,
     device_sources: deviceSources,
     tombstones: getTombstones(),
     tables: {
@@ -794,7 +919,7 @@ export async function mergePayloadIntoLocalDB(payload) {
   }
   saveDeviceSourcesMap(localSources);
 
-  const incTables = payload.tables;
+  const incTables = migrateTeeCodesInTables({ ...payload.tables }, payload);
   const masterStores = [
     'club_info',
     'course_info',
@@ -1189,6 +1314,7 @@ export async function exportFullDatabaseJSON() {
     app_version: APP_VERSION,
     device_id: devId,
     exported_at: new Date().toISOString(),
+    tee_code_scheme: TEE_CODE_SCHEME_VERSION,
     device_sources: deviceSources,
     tombstones: getTombstones(),
     tables
@@ -1233,6 +1359,7 @@ function validateBackupPayload(jsonPayload) {
 
 export async function importFullDatabaseJSON(jsonPayload) {
   validateBackupPayload(jsonPayload);
+  const migratedTables = migrateTeeCodesInTables({ ...jsonPayload.tables }, jsonPayload);
 
   const db = await initDB();
   return new Promise((resolve, reject) => {
@@ -1256,6 +1383,7 @@ export async function importFullDatabaseJSON(jsonPayload) {
         if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object' && !Array.isArray(jsonPayload.tombstones)) {
           localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(sanitizePlainObject(jsonPayload.tombstones)));
         }
+        setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
         resolve(true);
       }
     };
@@ -1271,7 +1399,7 @@ export async function importFullDatabaseJSON(jsonPayload) {
       for (const store of STORE_NAMES) {
         const os = tx.objectStore(store);
         os.clear();
-        const rows = Array.isArray(jsonPayload.tables[store]) ? jsonPayload.tables[store] : [];
+        const rows = Array.isArray(migratedTables[store]) ? migratedTables[store] : [];
         for (const row of rows) {
           const req = os.put(sanitizePlainObject(row));
           req.onerror = (e) => {

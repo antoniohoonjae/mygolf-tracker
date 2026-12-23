@@ -5,13 +5,33 @@
 
 export const TEE_CODES = {
   1: { label: '블랙', color: '#1f2937' },
-  3: { label: '화이트', color: '#f3f4f6' },
-  4: { label: '옐로우', color: '#eab308' },
-  2: { label: '블루', color: '#2563eb' },
+  2: { label: '화이트', color: '#f3f4f6' },
+  3: { label: '옐로우', color: '#eab308' },
+  4: { label: '블루', color: '#2563eb' },
   5: { label: '레드', color: '#dc2626' }
 };
 
-export const TEE_ORDER = [1, 3, 4, 2, 5];
+export const TEE_ORDER = [1, 2, 3, 4, 5];
+
+export const TEE_CODE_SCHEME_VERSION = 2;
+
+// 구 티박스 코드(블루=2, 옐로우=4) -> 프랑스 표준(화이트=2, 옐로우=3, 블루=4)
+export const LEGACY_TEE_CODE_MAP = {
+  1: 1,
+  2: 4,
+  3: 2,
+  4: 3,
+  5: 5
+};
+
+export function migrateLegacyTeeCode(code) {
+  if (code === null || code === undefined || code === '') return code;
+  const num = Number(code);
+  if (Number.isNaN(num)) return code;
+  return Object.prototype.hasOwnProperty.call(LEGACY_TEE_CODE_MAP, num)
+    ? LEGACY_TEE_CODE_MAP[num]
+    : num;
+}
 
 export const GAME_MODES = {
   1: '일반 스트로크',

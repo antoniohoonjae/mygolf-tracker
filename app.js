@@ -49,6 +49,7 @@ import {
   resetIndexedDBOnly,
   resetLocalStorageOnly,
   resetAllLocalData,
+  migrateLocalTeeCodesIfNeeded,
   safeParseJSON
 } from './db.js';
 
@@ -306,6 +307,7 @@ export async function initApp() {
     });
   }
 
+  await migrateLocalTeeCodesIfNeeded();
   const dailyPull = await runDailyInitialPullIfNeeded();
   if (dailyPull.pulled) {
     showToast(
