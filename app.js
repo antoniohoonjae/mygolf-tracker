@@ -30,7 +30,8 @@ import {
   PENALTY_CODES,
   getResultSpotLabel,
   spotToLieCode,
-  lieToSpotCode
+  lieToSpotCode,
+  normalizeTeeCode
 } from './codes.js';
 
 import {
@@ -251,6 +252,66 @@ function formatPlayerName(player) {
   return Number(player.id) === 1 ? '미입력' : `선수 #${player.id}`;
 }
 
+function buildTeeSelectOptionsHtml(selectedTee = null, includeUnset = true) {
+  const norm = normalizeTeeCode(selectedTee);
+  const unsetOpt = includeUnset
+    ? `<option value="" ${norm === null ? 'selected' : ''}>X (미설정)</option>`
+    : '';
+  const opts = TEE_ORDER.filter((k) => TEE_CODES[k])
+    .map(
+      (k) =>
+        `<option value="${k}" ${norm === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+    )
+    .join('');
+  return unsetOpt + opts;
+}
+
+function isRoundIncludedInStats(round, myPlayer) {
+  if (!round) return false;
+  if (typeof round.include_in_stats === 'boolean') {
+    return round.include_in_stats;
+  }
+  const myTee = normalizeTeeCode(round.my_tee);
+  const defaultTee = normalizeTeeCode(myPlayer?.default_tee);
+  if (myTee !== null && defaultTee !== null) {
+    return myTee === defaultTee;
+  }
+  return true;
+}
+
+async function finalizeRoundTeeSettings(round, players) {
+  const byId = new Map(players.map((p) => [Number(p.id), p]));
+  const slots = [
+    { id: 1, teeField: 'my_tee' },
+    { id: round.comp1_id ? Number(round.comp1_id) : null, teeField: 'comp1_tee' },
+    { id: round.comp2_id ? Number(round.comp2_id) : null, teeField: 'comp2_tee' },
+    { id: round.comp3_id ? Number(round.comp3_id) : null, teeField: 'comp3_tee' }
+  ];
+
+  let myConfirmedDefaultTee = normalizeTeeCode(byId.get(1)?.default_tee);
+  for (const slot of slots) {
+    if (!slot.id) continue;
+    const player = byId.get(slot.id);
+    if (!player) continue;
+    const finalTee = normalizeTeeCode(round[slot.teeField]);
+    const masterTee = normalizeTeeCode(player.default_tee);
+    if (masterTee === null && finalTee !== null) {
+      player.default_tee = finalTee;
+      await putRecord('player_info', player);
+      if (slot.id === 1) {
+        myConfirmedDefaultTee = finalTee;
+      }
+    }
+  }
+
+  const finalMyTee = normalizeTeeCode(round.my_tee);
+  if (finalMyTee !== null && myConfirmedDefaultTee !== null) {
+    round.include_in_stats = finalMyTee === myConfirmedDefaultTee;
+  } else {
+    round.include_in_stats = true;
+  }
+}
+
 function resetShotDraft() {
   state.editingShotId = null;
   state.lastSyncedEditingShotId = null;
@@ -414,7 +475,7 @@ async function renderHomeTab(container) {
   const companionSelectOptions = companions
     .map(
       (p) =>
-        `<option value="${p.id}" data-handi="${p.handicap ?? 18}">${escapeHtml(
+        `<option value="${p.id}" data-handi="${p.handicap ?? 18}" data-tee="${normalizeTeeCode(p.default_tee) ?? ''}">${escapeHtml(
           formatPlayerName(p)
         )} (HC ${p.handicap ?? '-'})</option>`
     )
@@ -438,7 +499,8 @@ async function renderHomeTab(container) {
         <form id="new-round-form" style="display: grid; gap: 12px; min-width: 0;">
           <div style="min-width: 0;">
             <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">구장 / 티박스 선택</label>
-            <select name="tee_id" required style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <select name="tee_id" id="home-tee-id-select" required style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="" selected>구장을 선택하세요</option>
               ${teeOptions.map((o) => `<option value="${o.id}">${escapeHtml(o.label)}</option>`).join('')}
             </select>
           </div>
@@ -459,15 +521,21 @@ async function renderHomeTab(container) {
             </div>
           </div>
 
-          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px;">
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
             <div style="min-width:0;">
-              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디캡 ${
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디 ${
                 isMyInfoMissing
-                  ? `<span style="color:var(--danger); font-weight:700;">(내 정보를 입력하세요.)</span>`
+                  ? `<span style="color:var(--danger); font-weight:700;">(정보입력)</span>`
                   : `(${escapeHtml(myRawName)})`
               }</label>
               <input type="number" step="1" name="my_handi" value="${me.handicap ?? 0}" required
                 style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 티박스</label>
+              <select name="my_tee" id="my-tee-select" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${buildTeeSelectOptionsHtml(me.default_tee, true)}
+              </select>
             </div>
             <div style="min-width:0;">
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">날씨</label>
@@ -486,7 +554,7 @@ async function renderHomeTab(container) {
             ${[1, 2, 3]
               .map(
                 (idx) => `
-              <div style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr); gap:6px; margin-bottom:8px;">
                 <select name="comp${idx}_id" class="comp-select" data-idx="${idx}"
                   style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                   <option value="">동반자${idx} 없음</option>
@@ -494,6 +562,10 @@ async function renderHomeTab(container) {
                 </select>
                 <input type="number" step="1" name="comp${idx}_handi" id="comp${idx}_handi" placeholder="핸디"
                   style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+                <select name="comp${idx}_tee" id="comp${idx}_tee"
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                  ${buildTeeSelectOptionsHtml(null, true)}
+                </select>
               </div>
             `
               )
@@ -505,9 +577,7 @@ async function renderHomeTab(container) {
               style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block" id="btn-start-round" ${
-            isMyInfoMissing ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''
-          }>
+          <button type="submit" class="btn btn-primary btn-block" id="btn-start-round" disabled style="opacity:0.5; cursor:not-allowed;">
             🏌️ 18홀 스코어카드 생성 및 시작
           </button>
         </form>
@@ -563,6 +633,19 @@ async function renderHomeTab(container) {
     switchTab('courses');
   });
 
+  const homeTeeSelect = document.getElementById('home-tee-id-select');
+  const startRoundBtn = document.getElementById('btn-start-round');
+  const syncStartRoundBtnState = () => {
+    if (!startRoundBtn) return;
+    const noCourse = !homeTeeSelect || !homeTeeSelect.value;
+    const disabled = isMyInfoMissing || noCourse;
+    startRoundBtn.disabled = disabled;
+    startRoundBtn.style.opacity = disabled ? '0.5' : '1';
+    startRoundBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+  };
+  homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
+  syncStartRoundBtnState();
+
   container.querySelectorAll('.comp-select').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       const idx = e.target.dataset.idx;
@@ -570,6 +653,10 @@ async function renderHomeTab(container) {
       const handiInput = document.getElementById(`comp${idx}_handi`);
       if (handiInput) {
         handiInput.value = selectedOpt?.dataset?.handi || '';
+      }
+      const teeSel = document.getElementById(`comp${idx}_tee`);
+      if (teeSel) {
+        teeSel.value = selectedOpt?.dataset?.tee || '';
       }
     });
   });
@@ -586,29 +673,59 @@ async function renderHomeTab(container) {
       }
       const fd = new FormData(e.target);
 
+      const selectedTeeId = fd.get('tee_id');
+      if (!selectedTeeId) {
+        showToast('구장을 선택하세요.');
+        return;
+      }
+
       const gameMode = Number(fd.get('game_mode'));
+      const myTee = normalizeTeeCode(fd.get('my_tee'));
       const c1 = fd.get('comp1_id');
       const c2 = fd.get('comp2_id');
       const c3 = fd.get('comp3_id');
+      const c1Tee = c1 ? normalizeTeeCode(fd.get('comp1_tee')) : null;
+      const c2Tee = c2 ? normalizeTeeCode(fd.get('comp2_tee')) : null;
+      const c3Tee = c3 ? normalizeTeeCode(fd.get('comp3_tee')) : null;
+
+      if (myTee === null) {
+        showToast(`${formatPlayerName(me)}님의 티박스가 설정되지 않았습니다.`);
+        return;
+      }
+      for (const [cid, ctee] of [[c1, c1Tee], [c2, c2Tee], [c3, c3Tee]]) {
+        if (cid && ctee === null) {
+          const p = players.find((pl) => Number(pl.id) === Number(cid));
+          showToast(`${formatPlayerName(p)}님의 티박스가 설정되지 않았습니다.`);
+          return;
+        }
+      }
 
       if (gameMode === 2 && (!c1 || !c2 || !c3)) {
         showToast('좌충우돌 모드는 동반자 3명을 모두 선택해야 합니다.');
         return;
       }
 
+      const myDefaultTee = normalizeTeeCode(me.default_tee);
+      const includeInStats = myDefaultTee === null ? true : myTee === myDefaultTee;
+
       submitting = true;
       try {
         const newId = await createNewRound({
-          tee_id: Number(fd.get('tee_id')),
+          tee_id: Number(selectedTeeId),
           round_date: fd.get('round_date'),
           game_mode: gameMode,
           my_handi: Number(fd.get('my_handi')),
+          my_tee: myTee,
           comp1_id: c1 ? Number(c1) : null,
           comp1_handi: c1 ? Number(fd.get('comp1_handi') || 0) : null,
+          comp1_tee: c1 ? c1Tee : null,
           comp2_id: c2 ? Number(c2) : null,
           comp2_handi: c2 ? Number(fd.get('comp2_handi') || 0) : null,
+          comp2_tee: c2 ? c2Tee : null,
           comp3_id: c3 ? Number(c3) : null,
           comp3_handi: c3 ? Number(fd.get('comp3_handi') || 0) : null,
+          comp3_tee: c3 ? c3Tee : null,
+          include_in_stats: includeInStats,
           weather: Number(fd.get('weather')),
           memo: fd.get('memo')
         });
@@ -1060,6 +1177,7 @@ async function renderRoundTab(container) {
       name: `${playerNames.me} (나)`,
       score: currentCard.my_score,
       handi: Number(currentCard.my_game_handi || 0),
+      tee: normalizeTeeCode(round.my_tee),
       isPartner: false
     },
     round.comp1_id
@@ -1069,6 +1187,7 @@ async function renderRoundTab(container) {
           name: playerNames.comp1,
           score: currentCard.comp1_score,
           handi: Number(currentCard.comp1_game_handi || 0),
+          tee: normalizeTeeCode(round.comp1_tee),
           isPartner: activePartnerIdx === 1
         }
       : null,
@@ -1079,6 +1198,7 @@ async function renderRoundTab(container) {
           name: playerNames.comp2,
           score: currentCard.comp2_score,
           handi: Number(currentCard.comp2_game_handi || 0),
+          tee: normalizeTeeCode(round.comp2_tee),
           isPartner: activePartnerIdx === 2
         }
       : null,
@@ -1089,6 +1209,7 @@ async function renderRoundTab(container) {
           name: playerNames.comp3,
           score: currentCard.comp3_score,
           handi: Number(currentCard.comp3_game_handi || 0),
+          tee: normalizeTeeCode(round.comp3_tee),
           isPartner: activePartnerIdx === 3
         }
       : null
@@ -1259,6 +1380,10 @@ async function renderRoundTab(container) {
                       }; font-weight:700; cursor:pointer;">
                       홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
                     </button>
+                    <select class="round-player-tee-select" data-field="${p.key}_tee" data-name="${escapeHtml(p.name)}"
+                      style="font-size:11px; padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:#fff; width:auto; min-width:68px;">
+                      ${buildTeeSelectOptionsHtml(p.tee, p.tee === null)}
+                    </select>
                     ${diffBadge}
                   </div>
                 </div>
@@ -1724,8 +1849,38 @@ async function renderRoundTab(container) {
     await renderCurrentTab();
   });
 
+  container.querySelectorAll('.round-player-tee-select').forEach((sel) => {
+    sel.addEventListener('change', async (e) => {
+      const field = e.target.dataset.field;
+      const pName = e.target.dataset.name || '선수';
+      const nextTee = normalizeTeeCode(e.target.value);
+      if (nextTee === null) {
+        showToast(`${pName}님의 티박스는 미설정(X)으로 변경할 수 없습니다.`);
+        e.target.value = round[field] != null ? String(round[field]) : '';
+        return;
+      }
+      round[field] = nextTee;
+      await touchRoundUpdatedAt(round);
+      showToast(`${pName}님의 출발 티박스가 ${TEE_CODES[nextTee]?.label || nextTee}로 변경되었습니다.`);
+    });
+  });
+
   document.getElementById('btn-toggle-round-status')?.addEventListener('click', async () => {
     const nextStatus = Number(round.status) === 1 ? 2 : 1;
+    if (nextStatus === 2) {
+      if (normalizeTeeCode(round.my_tee) === null) {
+        showToast(`${playerNames.me}님의 티박스가 설정되지 않았습니다.`);
+        return;
+      }
+      for (const idx of [1, 2, 3]) {
+        if (round[`comp${idx}_id`] && normalizeTeeCode(round[`comp${idx}_tee`]) === null) {
+          showToast(`${playerNames[`comp${idx}`]}님의 티박스가 설정되지 않았습니다.`);
+          return;
+        }
+      }
+      await finalizeRoundTeeSettings(round, players);
+    }
+
     round.status = nextStatus;
     round.round_uid = ensureRoundUid(round);
     stampUpdatedAt(round);
@@ -3022,12 +3177,20 @@ async function renderCoursesAndPlayersTab(container) {
 }
 
 async function renderStatsTab(container) {
-  const [rounds, allCards, allShots, myBag] = await Promise.all([
+  const [rawRounds, rawCards, rawShots, myBag, players] = await Promise.all([
     getAll('rounds'),
     getAll('hole_cards'),
     getAll('shots'),
-    getAll('my_bag')
+    getAll('my_bag'),
+    getAll('player_info')
   ]);
+
+  const me = players.find((p) => Number(p.id) === 1) || null;
+  const rounds = rawRounds.filter((r) => isRoundIncludedInStats(r, me));
+  const includedRoundIds = new Set(rounds.map((r) => Number(r.id)));
+  const allCards = rawCards.filter((hc) => includedRoundIds.has(Number(hc.round_id)));
+  const includedCardIds = new Set(allCards.map((hc) => Number(hc.id)));
+  const allShots = rawShots.filter((s) => includedCardIds.has(Number(s.hole_card_id)));
 
   const sortedRecentRounds = [...rounds]
     .sort((a, b) => {

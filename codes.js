@@ -24,10 +24,17 @@ export const LEGACY_TEE_CODE_MAP = {
   5: 5
 };
 
-export function migrateLegacyTeeCode(code) {
-  if (code === null || code === undefined || code === '') return code;
+export function normalizeTeeCode(code) {
+  if (code === null || code === undefined || code === '') return null;
   const num = Number(code);
-  if (Number.isNaN(num)) return code;
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Object.prototype.hasOwnProperty.call(TEE_CODES, num) ? num : null;
+}
+
+export function migrateLegacyTeeCode(code) {
+  if (code === null || code === undefined || code === '') return null;
+  const num = Number(code);
+  if (!Number.isFinite(num) || num <= 0) return null;
   return Object.prototype.hasOwnProperty.call(LEGACY_TEE_CODE_MAP, num)
     ? LEGACY_TEE_CODE_MAP[num]
     : num;

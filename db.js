@@ -7,7 +7,7 @@
  * - player_info 이름을 player_name 단독 필드로 통합
  */
 
-import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode } from './codes.js';
+import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
 
 export const APP_VERSION = '1.2.2.0-261222';
 export const openDB = initDB;
@@ -511,12 +511,18 @@ export async function createNewRound(roundInput) {
     round_date: roundInput.round_date,
     game_mode: Number(roundInput.game_mode ?? 1),
     my_handi: Number(roundInput.my_handi ?? 0),
+    my_tee: normalizeTeeCode(roundInput.my_tee),
     comp1_id: roundInput.comp1_id ?? null,
     comp1_handi: roundInput.comp1_handi ?? null,
+    comp1_tee: roundInput.comp1_id ? normalizeTeeCode(roundInput.comp1_tee) : null,
     comp2_id: roundInput.comp2_id ?? null,
     comp2_handi: roundInput.comp2_handi ?? null,
+    comp2_tee: roundInput.comp2_id ? normalizeTeeCode(roundInput.comp2_tee) : null,
     comp3_id: roundInput.comp3_id ?? null,
     comp3_handi: roundInput.comp3_handi ?? null,
+    comp3_tee: roundInput.comp3_id ? normalizeTeeCode(roundInput.comp3_tee) : null,
+    include_in_stats:
+      typeof roundInput.include_in_stats === 'boolean' ? roundInput.include_in_stats : true,
     weather: Number(roundInput.weather ?? 1),
     memo: roundInput.memo || '',
     status: 1,
@@ -711,6 +717,22 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
     }
     if (!locEmpty && incEmpty && localMs >= incMs - 1000) {
       return { ...localRec };
+    }
+  }
+
+  if ('default_tee' in localRec || 'default_tee' in incomingRec) {
+    const locTee = normalizeTeeCode(localRec.default_tee);
+    const incTee = normalizeTeeCode(incomingRec.default_tee);
+    if (locTee !== null && incTee === null) {
+      const winner =
+        Number(localRec.id) === 1 &&
+        !String(localRec.player_name || '').trim() &&
+        String(incomingRec.player_name || '').trim()
+          ? { ...incomingRec, id: localRec.id, default_tee: locTee }
+          : incMs > localMs + 1000
+          ? { ...incomingRec, id: localRec.id, default_tee: locTee }
+          : { ...localRec, default_tee: locTee };
+      return winner;
     }
   }
 
