@@ -442,6 +442,9 @@ export async function initApp() {
 
 export async function switchTab(tabName) {
   state.currentTab = tabName;
+  if (tabName === 'round') {
+    state.roundViewMode = 'list';
+  }
   state.editingTeeId = null;
   state.editingPlayerId = null;
   resetShotDraft();
@@ -915,6 +918,12 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   ].filter(Boolean);
 
   container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <button type="button" id="btn-back-to-round-list" class="btn btn-outline" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700;">
+        ◀ 기록 목록으로
+      </button>
+      <span style="font-size:12px; color:var(--text-sub); font-weight:600;">완료된 라운드 상세</span>
+    </div>
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
         <div style="min-width:0;">
@@ -1065,6 +1074,12 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     </div>
   `;
 
+  document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
+    state.roundViewMode = 'list';
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
   document.getElementById('btn-reopen-round')?.addEventListener('click', async () => {
     round.status = 1;
     stampUpdatedAt(round);
@@ -1131,24 +1146,30 @@ async function renderRoundListStep(container) {
               const statusBadge = isFinished
                 ? `<span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">완료</span>`
                 : `<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">진행중</span>`;
-              const scoreSummary =
-                rStats.playedHoles > 0
-                  ? `${rStats.totalScore}타 (${rStats.toPar >= 0 ? '+' + rStats.toPar : rStats.toPar}) · ${rStats.playedHoles}/${rCards.length || 18}홀`
-                  : `기록 없음`;
+              const diffVal = rStats.playedHoles > 0 ? calcDifferential(rStats.totalScore, rTee) : null;
+              const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
+              const scoreIdxDisplay = rStats.playedHoles > 0 ? `${rStats.totalScore}/${idxStr}` : `-/-`;
+              const holeCountVal = rCards.length || Number(rCourse?.hole_count) || 18;
+              const parVal = rCourse?.par || (rCards.length > 0 ? rCards.reduce((sum, h) => sum + Number(h.par || 0), 0) : 72);
 
               return `
                 <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <button type="button" class="btn-open-round-detail" data-id="${r.id}"
                     style="flex:1; min-width:0; text-align:left; background:none; border:none; padding:0; cursor:pointer;">
-                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
+                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
                       <strong style="font-size:13px;">${escapeHtml(formatDateTimeDisplay(r.round_date, r.start_time))}</strong>
                       ${statusBadge}
                     </div>
-                    <div style="font-size:13px; font-weight:700; color:var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                      ${escapeHtml(rClub?.name || '구장')} · ${escapeHtml(rCourse?.name || 'Main Course')}
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                      <div style="font-size:16px; font-weight:800; color:var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        ${escapeHtml(rClub?.name || '구장')}
+                      </div>
+                      <div style="font-size:15px; font-weight:800; color:var(--text-main); flex-shrink:0;">
+                        ${escapeHtml(scoreIdxDisplay)}
+                      </div>
                     </div>
-                    <div style="font-size:12px; color:var(--text-sub); margin-top:2px;">
-                      ${escapeHtml(scoreSummary)} · ${escapeHtml(GAME_MODES[r.game_mode] || '')}
+                    <div style="font-size:12px; color:var(--text-sub); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      ${escapeHtml(rCourse?.name || 'Main Course')} / ${holeCountVal}홀 / Par ${parVal} / ${escapeHtml(GAME_MODES[r.game_mode] || '')}
                     </div>
                   </button>
                   <button type="button" class="btn-delete-round-list" data-id="${r.id}"
