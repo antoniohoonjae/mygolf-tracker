@@ -4,6 +4,7 @@
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  * - 동시 동기화 방지 락(mutex) 추가
  * - listPendingFiles() 페이지네이션(nextPageToken) 지원
+ * - 백업 복원 시 restore_epoch 스냅샷 업로드 및 타 기기 복원 덮어쓰기 반영
  */
 
 import {
@@ -18,6 +19,9 @@ import {
   importFullDatabaseJSON,
   migrateLocalTeeCodesIfNeeded,
   clearDeletedCoursesLog,
+  getLocalRestoreEpoch,
+  setLocalRestoreEpoch,
+  parseRestoreEpochMs,
   safeParseJSON
 } from './db.js';
 
@@ -404,6 +408,27 @@ async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '
   const folderId = await getOrCreateBackupFolderId(promptMode);
   const uploadedUids = [];
 
+  const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
+  const remoteJson = existingBackup ? await downloadJsonByFileId(existingBackup.id, promptMode) : null;
+
+  // 원격이 더 최신 restore_epoch(복원 스냅샷)를 가지고 있으면 병합 대신 로컬 전체 덮어쓰기 적용
+  const localEpochMs = parseRestoreEpochMs(getLocalRestoreEpoch());
+  const remoteEpochMs = parseRestoreEpochMs(remoteJson?.restore_epoch);
+  if (remoteJson && remoteEpochMs > localEpochMs) {
+    await importFullDatabaseJSON(remoteJson, { restoreEpoch: remoteJson.restore_epoch });
+    clearDirtyRoundUids();
+    clearDeletedCoursesLog();
+    saveLocalSyncMeta(existingBackup, { overwrittenByRestore: true, restoreEpoch: remoteJson.restore_epoch });
+    return {
+      ok: true,
+      file: existingBackup,
+      mergedPendingCount: 0,
+      flushedDirtyCount: 0,
+      overwrittenByRestore: true,
+      version: APP_VERSION
+    };
+  }
+
   // 1) targetRoundId 및 재시도 대기 큐(mygolf_dirty_round_uids)의 로컬 패킷 우선 업로드
   const dirtyUids = getDirtyRoundUids();
   const dirtyUidSet = new Set(dirtyUids.map(String));
@@ -436,13 +461,11 @@ async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '
     mergedPendingFiles.push(pf);
   }
 
-  const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
-  if (existingBackup) {
-    const remoteJson = await downloadJsonByFileId(existingBackup.id, promptMode);
+  if (remoteJson) {
     await mergePayloadIntoLocalDB(remoteJson);
   }
 
-  // 3) 병합 완료된 최종 로컬 DB를 golf_db_backup.json으로 PATCH 업로드 (device_sources, tombstones 포함)
+  // 3) 병합 완료된 최종 로컬 DB를 golf_db_backup.json으로 PATCH 업로드 (device_sources, tombstones, restore_epoch 포함)
   await migrateLocalTeeCodesIfNeeded();
   const fullPayload = await exportFullDatabaseJSON();
   fullPayload.app_version = APP_VERSION;
@@ -494,6 +517,42 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
   return activeSyncPromise;
 }
 
+/**
+ * 백업 복원 직후 복원 스냅샷을 드라이브에 강제 업로드(병합 대신 덮어쓰기)하고 기존 pending 파일 정리
+ */
+export async function uploadRestoreSnapshotToDrive(restoreEpoch, promptMode = '') {
+  const folderId = await getOrCreateBackupFolderId(promptMode);
+  const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
+
+  // 이전 pending 파일 정리 (복원 시점 이후 데이터가 다시 병합되지 않도록 방지)
+  const pendingFiles = await listPendingFiles(folderId, promptMode);
+  for (const pf of pendingFiles) {
+    try {
+      await deleteDriveFile(pf.id, promptMode);
+    } catch (err) {
+      console.warn('[Drive] 복원 중 임시 파일 삭제 실패:', pf.name, err);
+    }
+  }
+
+  const fullPayload = await exportFullDatabaseJSON();
+  fullPayload.app_version = APP_VERSION;
+  fullPayload.restore_epoch = restoreEpoch;
+  fullPayload.restored_from_backup = true;
+
+  const savedBackup = await uploadJsonFile(
+    folderId,
+    BACKUP_FILE_NAME,
+    fullPayload,
+    existingBackup,
+    promptMode
+  );
+
+  clearDirtyRoundUids();
+  clearDeletedCoursesLog();
+  saveLocalSyncMeta(savedBackup, { restoreEpoch, restoredSnapshotUploaded: true });
+  return { ok: true, file: savedBackup, restoreEpoch };
+}
+
 export async function runDailyInitialPullIfNeeded() {
   if (!navigator.onLine) return { pulled: false, reason: 'offline' };
   if (!isGoogleDriveLoggedIn()) return { pulled: false, reason: 'not_logged_in' };
@@ -518,15 +577,27 @@ export async function runDailyInitialPullIfNeeded() {
 
   try {
     const folderId = await getOrCreateBackupFolderId('none');
+    const backupFile = await findFileInFolder(folderId, BACKUP_FILE_NAME, 'none');
+    const remoteJson = backupFile ? await downloadJsonByFileId(backupFile.id, 'none') : null;
+
+    const localEpochMs = parseRestoreEpochMs(getLocalRestoreEpoch());
+    const remoteEpochMs = parseRestoreEpochMs(remoteJson?.restore_epoch);
+    if (remoteJson && remoteEpochMs > localEpochMs) {
+      await importFullDatabaseJSON(remoteJson, { restoreEpoch: remoteJson.restore_epoch });
+      clearDirtyRoundUids();
+      clearDeletedCoursesLog();
+      saveLocalSyncMeta(backupFile, { overwrittenByRestore: true, restoreEpoch: remoteJson.restore_epoch });
+      localStorage.setItem(DAILY_PULL_DATE_KEY, today);
+      return { pulled: true, overwrittenByRestore: true, version: APP_VERSION };
+    }
+
     const pendingFiles = await listPendingFiles(folderId, 'none');
     for (const pf of pendingFiles) {
       const packet = await downloadJsonByFileId(pf.id, 'none');
       await mergePayloadIntoLocalDB(packet);
     }
 
-    const backupFile = await findFileInFolder(folderId, BACKUP_FILE_NAME, 'none');
-    if (backupFile) {
-      const remoteJson = await downloadJsonByFileId(backupFile.id, 'none');
+    if (remoteJson) {
       await mergePayloadIntoLocalDB(remoteJson);
       saveLocalSyncMeta(backupFile);
     }
@@ -631,6 +702,22 @@ export async function restoreFromLocalFile(fileObj) {
   if (!jsonPayload) {
     throw new Error('유효하지 않거나 손상된 JSON 백업 파일입니다.');
   }
-  await importFullDatabaseJSON(jsonPayload);
-  return jsonPayload;
+
+  const restoreEpoch = new Date().toISOString();
+  await importFullDatabaseJSON(jsonPayload, { restoreEpoch });
+  setLocalRestoreEpoch(restoreEpoch);
+  clearDirtyRoundUids();
+
+  let cloudSynced = false;
+  let cloudError = null;
+  if (navigator.onLine && isGoogleDriveLoggedIn()) {
+    try {
+      await uploadRestoreSnapshotToDrive(restoreEpoch, '');
+      cloudSynced = true;
+    } catch (err) {
+      cloudError = err;
+    }
+  }
+
+  return { jsonPayload, restoreEpoch, cloudSynced, cloudError };
 }
