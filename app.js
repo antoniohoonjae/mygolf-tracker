@@ -530,9 +530,10 @@ async function renderHomeTab(container) {
     })
     .join('');
 
-  const defaultDate = getTodayISO();
-  const defaultTime = '08:00';
-  const [defY, defM, defD] = defaultDate.split('-').map(Number);
+  const todayISO = getTodayISO();
+  const [defY, defM, defD] = todayISO.split('-').map(Number);
+  const defaultDate = '';
+  const defaultTime = '';
 
   container.innerHTML = `
     <div class="card">
@@ -563,7 +564,7 @@ async function renderHomeTab(container) {
               <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">라운딩 시작 일시</label>
               <button type="button" id="btn-round-datetime-picker"
                 style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:#fff; text-align:left; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">
-                <span id="round-datetime-display">${escapeHtml(formatDateTimeDisplay(defaultDate, defaultTime))}</span>
+                <span id="round-datetime-display">--.--.-- --:--</span>
               </button>
               <input type="hidden" name="round_date" id="round-date-input" value="${defaultDate}" />
               <input type="hidden" name="start_time" id="round-time-input" value="${defaultTime}" />
@@ -694,6 +695,50 @@ async function renderHomeTab(container) {
   homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
   syncStartRoundBtnState();
 
+  const homeTeeSelect = document.getElementById('home-tee-id-select');
+  homeTeeSelect?.addEventListener('change', (e) => {
+    const dateInp = document.getElementById('round-date-input');
+    const timeInp = document.getElementById('round-time-input');
+    const disp = document.getElementById('round-datetime-display');
+    if (!e.target.value) {
+      if (dateInp) dateInp.value = '';
+      if (timeInp) timeInp.value = '';
+      if (disp) disp.textContent = '--.--.-- --:--';
+      return;
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    const h = now.getHours();
+    const min = now.getMinutes();
+    const dateVal = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const timeVal = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    if (dateInp) dateInp.value = dateVal;
+    if (timeInp) timeInp.value = timeVal;
+    if (disp) disp.textContent = formatDateTimeDisplay(dateVal, timeVal);
+
+    const pY = document.getElementById('picker-year');
+    const pM = document.getElementById('picker-month');
+    const pD = document.getElementById('picker-day');
+    const pH = document.getElementById('picker-hour');
+    const pMin = document.getElementById('picker-minute');
+    if (pY) pY.value = String(y);
+    if (pM) pM.value = String(m);
+    if (pD) pD.value = String(d);
+    if (pH) pH.value = String(h);
+    if (pMin) {
+      const minValStr = String(min);
+      if (!Array.from(pMin.options).some((opt) => opt.value === minValStr)) {
+        const opt = document.createElement('option');
+        opt.value = minValStr;
+        opt.textContent = `${String(min).padStart(2, '0')}분`;
+        pMin.appendChild(opt);
+      }
+      pMin.value = minValStr;
+    }
+  });
+
   const dtPickerBtn = document.getElementById('btn-round-datetime-picker');
   const dtPopover = document.getElementById('round-datetime-popover');
   const dtConfirmBtn = document.getElementById('btn-picker-confirm');
@@ -782,10 +827,13 @@ async function renderHomeTab(container) {
 
       submitting = true;
       try {
+        const nowSubmit = new Date();
+        const fallbackDate = `${nowSubmit.getFullYear()}-${String(nowSubmit.getMonth() + 1).padStart(2, '0')}-${String(nowSubmit.getDate()).padStart(2, '0')}`;
+        const fallbackTime = `${String(nowSubmit.getHours()).padStart(2, '0')}:${String(nowSubmit.getMinutes()).padStart(2, '0')}`;
         const newId = await createNewRound({
           tee_id: Number(selectedTeeId),
-          round_date: fd.get('round_date'),
-          start_time: fd.get('start_time') || '08:00',
+          round_date: fd.get('round_date') || fallbackDate,
+          start_time: fd.get('start_time') || fallbackTime,
           game_mode: gameMode,
           my_handi: Number(fd.get('my_handi')),
           my_tee: myTee,
@@ -946,10 +994,11 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   })</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">Index</div>
+          <div style="font-size:11px; color:var(--text-sub);">Index / HC</div>
           <strong style="font-size:16px;">${(() => {
             const diffVal = calcDifferential(stats.totalScore, tee);
-            return diffVal != null ? diffVal.toFixed(1) : '-';
+            const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
+            return `${idxStr} / ${round.my_handi ?? '-'}`;
           })()}</strong>
         </div>
         <div>
@@ -963,9 +1012,6 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
       </div>
     </div>
 
-    ${
-      playerScoreSummary.length > 1
-        ? `
     <div class="card">
       <h2 class="card-title"><span>👥 동반자 점수 요약</span></h2>
       <div style="display:grid; gap:6px;">
@@ -983,9 +1029,6 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           .join('')}
       </div>
     </div>
-    `
-        : ''
-    }
 
     ${
       isJwachong && jwachongData
@@ -1046,8 +1089,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
             return `
               <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; min-width:0;">
-                <div class="report-hole-toggle" data-hole="${hc.hole_no}" role="button" tabindex="0"
-                  style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                   <strong style="font-size:13px; color:var(--primary);">
                     ${hc.hole_no}H (Par ${hc.par}) · 내 점수 ${hc.my_score ?? '-'}타
                   </strong>
@@ -1056,24 +1098,22 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
                     이 홀 수정
                   </button>
                 </div>
-                <div class="report-hole-shots" data-hole="${hc.hole_no}" style="display:none; margin-top:8px;">
-                  ${
-                    hShots.length === 0
-                      ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
-                      : `<div style="display:grid; gap:4px;">
-                          ${hShots
-                            .map(
-                              (s) => `
-                                <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
-                                  style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
-                                  ${renderColoredShotLineHtml(s)}
-                                </div>
-                              `
-                            )
-                            .join('')}
-                        </div>`
-                  }
-                </div>
+                ${
+                  hShots.length === 0
+                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
+                    : `<div style="display:grid; gap:4px;">
+                        ${hShots
+                          .map(
+                            (s) => `
+                              <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
+                                style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
+                                ${renderColoredShotLineHtml(s)}
+                              </div>
+                            `
+                          )
+                          .join('')}
+                      </div>`
+                }
               </div>
             `;
           })
@@ -1096,19 +1136,8 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     await renderCurrentTab();
   });
 
-  container.querySelectorAll('.report-hole-toggle').forEach((header) => {
-    header.addEventListener('click', () => {
-      const holeNo = header.dataset.hole;
-      const body = container.querySelector(`.report-hole-shots[data-hole="${holeNo}"]`);
-      if (body) {
-        body.style.display = body.style.display === 'none' ? 'block' : 'none';
-      }
-    });
-  });
-
   container.querySelectorAll('.btn-goto-hole-edit').forEach((btn) => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
+    btn.addEventListener('click', async () => {
       round.status = 1;
       stampUpdatedAt(round);
       await putRecord('rounds', round);
