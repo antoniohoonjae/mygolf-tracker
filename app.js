@@ -82,6 +82,7 @@ import {
 
 const state = {
   currentTab: 'home',
+  roundViewMode: 'list', // 'list' | 'detail' (스코어카드 2단계 흐름)
   statsView: 'stats', // 'stats' | 'bag' 분리
   activeRoundId: null,
   selectedHoleNo: 1,
@@ -801,6 +802,7 @@ async function renderHomeTab(container) {
 
         state.activeRoundId = newId;
         state.selectedHoleNo = 1;
+        state.roundViewMode = 'detail';
         resetShotDraft();
         showToast('새 라운딩 18홀 카드가 생성되었습니다!');
         await switchTab('round');
@@ -1094,18 +1096,112 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   });
 }
 
-async function renderRoundTab(container) {
-  if (!state.activeRoundId) {
-    container.innerHTML = `
-      <div class="card">
-        <h2 class="card-title"><span>🏌️ 활성화된 라운딩 없음 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
-        <p style="font-size:14px; color:var(--text-sub);">
-          홈 탭에서 새 라운딩을 시작하거나 기존 라운딩을 선택해 주세요.
+async function renderRoundListStep(container) {
+  const [rounds, clubs, courses, tees, holeCards] = await Promise.all([
+    getAll('rounds'),
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('hole_cards')
+  ]);
+
+  const sortedRounds = [...rounds].sort(compareRoundsDesc);
+
+  container.innerHTML = `
+    <div class="card">
+      <h2 class="card-title"><span>📋 라운드 기록 목록 (${sortedRounds.length}건) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      ${
+        sortedRounds.length === 0
+          ? `
+        <p style="font-size:14px; color:var(--text-sub); margin:0 0 12px 0;">
+          저장된 라운드 기록이 없습니다. 홈 탭에서 새 라운딩을 시작해 주세요.
         </p>
-        <button type="button" class="btn btn-primary btn-block" id="btn-back-home">홈으로 이동</button>
-      </div>
-    `;
-    document.getElementById('btn-back-home')?.addEventListener('click', () => switchTab('home'));
+        <button type="button" class="btn btn-primary btn-block" id="btn-go-home-from-list">홈으로 이동</button>
+      `
+          : `
+        <div style="display:grid; gap:8px;">
+          ${sortedRounds
+            .map((r) => {
+              const rTee = tees.find((t) => Number(t.id) === Number(r.tee_id));
+              const rCourse = rTee ? courses.find((c) => Number(c.id) === Number(rTee.course_id)) : null;
+              const rClub = rCourse ? clubs.find((cl) => Number(cl.id) === Number(rCourse.club_id)) : null;
+              const rCards = holeCards.filter((h) => Number(h.round_id) === Number(r.id));
+              const rStats = calculateRoundStats(rCards);
+              const isFinished = Number(r.status) === 2;
+              const statusBadge = isFinished
+                ? `<span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">완료</span>`
+                : `<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">진행중</span>`;
+              const scoreSummary =
+                rStats.playedHoles > 0
+                  ? `${rStats.totalScore}타 (${rStats.toPar >= 0 ? '+' + rStats.toPar : rStats.toPar}) · ${rStats.playedHoles}/${rCards.length || 18}홀`
+                  : `기록 없음`;
+
+              return `
+                <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <button type="button" class="btn-open-round-detail" data-id="${r.id}"
+                    style="flex:1; min-width:0; text-align:left; background:none; border:none; padding:0; cursor:pointer;">
+                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
+                      <strong style="font-size:13px;">${escapeHtml(formatDateTimeDisplay(r.round_date, r.start_time))}</strong>
+                      ${statusBadge}
+                    </div>
+                    <div style="font-size:13px; font-weight:700; color:var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      ${escapeHtml(rClub?.name || '구장')} · ${escapeHtml(rCourse?.name || 'Main Course')}
+                    </div>
+                    <div style="font-size:12px; color:var(--text-sub); margin-top:2px;">
+                      ${escapeHtml(scoreSummary)} · ${escapeHtml(GAME_MODES[r.game_mode] || '')}
+                    </div>
+                  </button>
+                  <button type="button" class="btn-delete-round-list" data-id="${r.id}"
+                    style="border:1px solid #fecaca; background:#fef2f2; color:var(--danger); font-size:12px; font-weight:700; padding:6px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">
+                    삭제
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+      }
+    </div>
+  `;
+
+  document.getElementById('btn-go-home-from-list')?.addEventListener('click', () => switchTab('home'));
+
+  container.querySelectorAll('.btn-open-round-detail').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.activeRoundId = Number(btn.dataset.id);
+      state.selectedHoleNo = 1;
+      state.roundViewMode = 'detail';
+      resetShotDraft();
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-delete-round-list').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const rId = Number(btn.dataset.id);
+      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+      const targetRound = await getById('rounds', rId);
+      if (targetRound) {
+        recordRoundTombstone(ensureRoundUid(targetRound));
+      }
+      const cards = await getByIndex('hole_cards', 'round_id', rId);
+      for (const card of cards) {
+        const shots = await getByIndex('shots', 'hole_card_id', card.id);
+        for (const s of shots) await deleteRecord('shots', s.id);
+        await deleteRecord('hole_cards', card.id);
+      }
+      await deleteRecord('rounds', rId);
+      if (state.activeRoundId === rId) state.activeRoundId = null;
+      showToast('라운딩 기록이 삭제되었습니다.');
+      await renderCurrentTab();
+    });
+  });
+}
+
+async function renderRoundTab(container) {
+  if (state.roundViewMode !== 'detail' || !state.activeRoundId) {
+    await renderRoundListStep(container);
     return;
   }
 
@@ -1341,34 +1437,13 @@ async function renderRoundTab(container) {
     })
     .join('');
 
-  const allRoundsForList = (await getAll('rounds')).sort(compareRoundsDesc);
   const savedRoundsListHtml = `
-    <details class="card" style="padding:10px 14px; margin-bottom:10px;">
-      <summary style="font-size:13px; font-weight:700; cursor:pointer; list-style:none;">
-        📋 저장된 라운딩 목록 (${allRoundsForList.length}건 · 탭하여 전환)
-      </summary>
-      <div style="display:grid; gap:6px; margin-top:10px;">
-        ${allRoundsForList.map((r) => {
-          const rTee = tees.find((t) => Number(t.id) === Number(r.tee_id));
-          const rCourse = rTee ? courses.find((c) => Number(c.id) === Number(rTee.course_id)) : null;
-          const rClub = rCourse ? clubs.find((cl) => Number(cl.id) === Number(rCourse.club_id)) : null;
-          const rFinished = Number(r.status) === 2;
-          const rDiff = rFinished && r.total_score ? calcDifferential(r.total_score, rTee) : null;
-          const summaryRight = rFinished
-            ? `${r.total_score || '-'} / ${rDiff != null ? rDiff.toFixed(1) : '-'}`
-            : `진행중 / -`;
-          const isCurrent = Number(r.id) === Number(round.id);
-          return `
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border:1px solid ${isCurrent ? 'var(--primary)' : 'var(--border)'}; border-radius:8px; background:${isCurrent ? 'var(--primary-soft)' : '#fff'}; font-size:12px;">
-              <button type="button" class="btn-switch-round-item" data-id="${r.id}" style="flex:1; text-align:left; background:none; border:none; padding:0; cursor:pointer; font-size:12px;">
-                <strong>${escapeHtml(r.round_date || '')}</strong> · ${escapeHtml(rClub?.name || '구장')} <span style="color:var(--text-sub);">(${escapeHtml(summaryRight)})</span>
-              </button>
-              <button type="button" class="btn-del-round-item" data-id="${r.id}" style="border:none; background:none; color:var(--danger); font-weight:700; cursor:pointer;">삭제</button>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </details>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <button type="button" id="btn-back-to-round-list" class="btn btn-outline" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700;">
+        ◀ 기록 목록으로
+      </button>
+      <span style="font-size:12px; color:var(--text-sub); font-weight:600;">상세 내역</span>
+    </div>
   `;
 
   container.innerHTML = `
@@ -1931,34 +2006,10 @@ async function renderRoundTab(container) {
     </div>
   `;
 
-  container.querySelectorAll('.btn-switch-round-item').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      state.activeRoundId = Number(btn.dataset.id);
-      state.selectedHoleNo = 1;
-      resetShotDraft();
-      await renderCurrentTab();
-    });
-  });
-
-  container.querySelectorAll('.btn-del-round-item').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const rId = Number(btn.dataset.id);
-      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
-      const targetRound = await getById('rounds', rId);
-      if (targetRound) {
-        recordRoundTombstone(ensureRoundUid(targetRound));
-      }
-      const cards = await getByIndex('hole_cards', 'round_id', rId);
-      for (const card of cards) {
-        const shots = await getByIndex('shots', 'hole_card_id', card.id);
-        for (const s of shots) await deleteRecord('shots', s.id);
-        await deleteRecord('hole_cards', card.id);
-      }
-      await deleteRecord('rounds', rId);
-      if (state.activeRoundId === rId) state.activeRoundId = null;
-      showToast('라운딩 기록이 삭제되었습니다.');
-      await renderCurrentTab();
-    });
+  document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
+    state.roundViewMode = 'list';
+    resetShotDraft();
+    await renderCurrentTab();
   });
 
   container.querySelectorAll('.hole-pill-btn').forEach((btn) => {
@@ -2692,16 +2743,30 @@ async function renderCoursesAndPlayersTab(container) {
           </button>
         </h2>
         <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
-          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+          <div style="min-width:0;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
+            <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr); gap:6px; align-items:end;">
             <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
-              <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">코스 이름</label>
+              <input type="text" name="course_name" value="${escapeHtml(editingCourse?.name || '')}" required
                 style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
             </div>
             <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">코스 이름</label>
-              <input type="text" name="course_name" value="${escapeHtml(editingCourse?.name || '')}" required
-                style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">홀 수</label>
+              <select name="hole_count" id="edit-course-hole-count" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                <option value="18" ${Number(editingCourse?.hole_count || 18) !== 9 ? 'selected' : ''}>18홀</option>
+                <option value="9" ${Number(editingCourse?.hole_count || 18) === 9 ? 'selected' : ''}>9홀</option>
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub); white-space:nowrap;">
+                코스파<span id="edit-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
+              </label>
+              <input type="number" name="manual_par" id="edit-course-manual-par" value="${Number(editingCourse?.par || (Number(editingCourse?.hole_count || 18) === 9 ? 36 : 72))}" min="27" max="90" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
             </div>
           </div>
 
@@ -2763,7 +2828,8 @@ async function renderCoursesAndPlayersTab(container) {
         </div>
         <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr); gap:6px; align-items:end;">
           <div style="min-width:0;">
-            <input type="text" name="course_name" id="add-course-name-input" placeholder="코스 이름"
+            <label for="add-course-name-input" style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">코스 이름 (미입력 가능)</label>
+            <input type="text" name="course_name" id="add-course-name-input" placeholder="Main Course"
               style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           </div>
           <div style="min-width:0;">
@@ -3155,7 +3221,7 @@ async function renderCoursesAndPlayersTab(container) {
       savingCourse = true;
       try {
         const holeCount = Number(fd.get('hole_count') || 18) === 9 ? 9 : 18;
-        const courseNameFinal = courseName || 'Main Course';
+        const courseNameFinal = courseName.trim() || 'Main Course';
         let totalPar = 0;
         const holesPayload = [];
         for (let i = 1; i <= holeCount; i++) {
@@ -3225,6 +3291,48 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
+  const editHoleCountSel = document.getElementById('edit-course-hole-count');
+  const editManualParInp = document.getElementById('edit-course-manual-par');
+  const editParMismatchEl = document.getElementById('edit-course-par-mismatch');
+  const syncEditCourseParCheck = () => {
+    const hc = Number(editHoleCountSel?.value || 18);
+    let sum = 0;
+    for (let i = 1; i <= hc; i++) {
+      const sel = document.querySelector(`#edit-course-master-form select[name="par_${i}"]`);
+      sum += Number(sel?.value || 4);
+    }
+    const man = Number(editManualParInp?.value || 0);
+    if (editParMismatchEl) {
+      if (man > 0 && man !== sum) {
+        editParMismatchEl.style.display = 'inline';
+        editParMismatchEl.textContent = ` (합계 ${sum})`;
+      } else {
+        editParMismatchEl.style.display = 'none';
+        editParMismatchEl.textContent = '';
+      }
+    }
+  };
+  const syncEditCourseRowsVisibility = () => {
+    const hc = Number(editHoleCountSel?.value || 18);
+    document.querySelectorAll('#edit-course-master-form tbody tr').forEach((tr, idx) => {
+      tr.style.display = idx < hc ? '' : 'none';
+    });
+  };
+  if (editHoleCountSel) {
+    editHoleCountSel.addEventListener('change', () => {
+      const hc = Number(editHoleCountSel.value || 18);
+      if (editManualParInp) editManualParInp.value = hc === 9 ? '36' : '72';
+      syncEditCourseRowsVisibility();
+      syncEditCourseParCheck();
+    });
+    editManualParInp?.addEventListener('input', syncEditCourseParCheck);
+    document.querySelectorAll('#edit-course-master-form select[name^="par_"]').forEach((s) => {
+      s.addEventListener('change', syncEditCourseParCheck);
+    });
+    syncEditCourseRowsVisibility();
+    syncEditCourseParCheck();
+  }
+
   const editCourseForm = document.getElementById('edit-course-master-form');
   if (editCourseForm && editingTee) {
     let updatingCourse = false;
@@ -3260,9 +3368,10 @@ async function renderCoursesAndPlayersTab(container) {
 
       updatingCourse = true;
       try {
+        const holeCount = Number(fd.get('hole_count') || 18) === 9 ? 9 : 18;
         let totalPar = 0;
         const holesPayload = [];
-        for (let i = 1; i <= 18; i++) {
+        for (let i = 1; i <= holeCount; i++) {
           const parVal = Number(fd.get(`par_${i}`));
           totalPar += parVal;
           holesPayload.push({
@@ -3272,6 +3381,7 @@ async function renderCoursesAndPlayersTab(container) {
             distance: Number(fd.get(`dist_${i}`))
           });
         }
+        const manualPar = Number(fd.get('manual_par') || totalPar);
 
         if (editingClub) {
           await putRecord('club_info', {
@@ -3284,8 +3394,8 @@ async function renderCoursesAndPlayersTab(container) {
           await putRecord('course_info', {
             ...editingCourse,
             name: courseName,
-            hole_count: 18,
-            par: totalPar
+            hole_count: holeCount,
+            par: manualPar
           });
         }
 
