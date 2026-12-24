@@ -946,11 +946,10 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   })</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">Index / HC</div>
+          <div style="font-size:11px; color:var(--text-sub);">Index</div>
           <strong style="font-size:16px;">${(() => {
             const diffVal = calcDifferential(stats.totalScore, tee);
-            const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
-            return `${idxStr} / ${round.my_handi ?? '-'}`;
+            return diffVal != null ? diffVal.toFixed(1) : '-';
           })()}</strong>
         </div>
         <div>
@@ -964,6 +963,9 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
       </div>
     </div>
 
+    ${
+      playerScoreSummary.length > 1
+        ? `
     <div class="card">
       <h2 class="card-title"><span>👥 동반자 점수 요약</span></h2>
       <div style="display:grid; gap:6px;">
@@ -981,6 +983,9 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           .join('')}
       </div>
     </div>
+    `
+        : ''
+    }
 
     ${
       isJwachong && jwachongData
@@ -1041,7 +1046,8 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
             return `
               <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; min-width:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div class="report-hole-toggle" data-hole="${hc.hole_no}" role="button" tabindex="0"
+                  style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; user-select:none;">
                   <strong style="font-size:13px; color:var(--primary);">
                     ${hc.hole_no}H (Par ${hc.par}) · 내 점수 ${hc.my_score ?? '-'}타
                   </strong>
@@ -1050,22 +1056,24 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
                     이 홀 수정
                   </button>
                 </div>
-                ${
-                  hShots.length === 0
-                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
-                    : `<div style="display:grid; gap:4px;">
-                        ${hShots
-                          .map(
-                            (s) => `
-                              <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
-                                style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
-                                ${renderColoredShotLineHtml(s)}
-                              </div>
-                            `
-                          )
-                          .join('')}
-                      </div>`
-                }
+                <div class="report-hole-shots" data-hole="${hc.hole_no}" style="display:none; margin-top:8px;">
+                  ${
+                    hShots.length === 0
+                      ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
+                      : `<div style="display:grid; gap:4px;">
+                          ${hShots
+                            .map(
+                              (s) => `
+                                <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
+                                  style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
+                                  ${renderColoredShotLineHtml(s)}
+                                </div>
+                              `
+                            )
+                            .join('')}
+                        </div>`
+                  }
+                </div>
               </div>
             `;
           })
@@ -1088,8 +1096,19 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     await renderCurrentTab();
   });
 
+  container.querySelectorAll('.report-hole-toggle').forEach((header) => {
+    header.addEventListener('click', () => {
+      const holeNo = header.dataset.hole;
+      const body = container.querySelector(`.report-hole-shots[data-hole="${holeNo}"]`);
+      if (body) {
+        body.style.display = body.style.display === 'none' ? 'block' : 'none';
+      }
+    });
+  });
+
   container.querySelectorAll('.btn-goto-hole-edit').forEach((btn) => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
       round.status = 1;
       stampUpdatedAt(round);
       await putRecord('rounds', round);
