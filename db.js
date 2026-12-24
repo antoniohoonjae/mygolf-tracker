@@ -77,7 +77,7 @@ export function getLocalRestoreEpoch() {
 
 export function setLocalRestoreEpoch(epoch) {
   try {
-    if (epoch) {
+    if (epoch !== null && epoch !== undefined && String(epoch).trim() !== '') {
       localStorage.setItem(RESTORE_EPOCH_KEY, String(epoch));
     } else {
       localStorage.removeItem(RESTORE_EPOCH_KEY);
@@ -86,7 +86,7 @@ export function setLocalRestoreEpoch(epoch) {
 }
 
 export function parseRestoreEpochMs(epoch) {
-  if (!epoch) return 0;
+  if (epoch === null || epoch === undefined || epoch === '') return 0;
   const num = Number(epoch);
   if (Number.isFinite(num) && num > 0) return num;
   const parsed = new Date(epoch).getTime();
@@ -1478,7 +1478,7 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
         } else {
           localStorage.setItem(TOMBSTONES_KEY, JSON.stringify({}));
         }
-        if (nextEpoch) {
+        if (nextEpoch !== null && nextEpoch !== undefined && String(nextEpoch).trim() !== '') {
           setLocalRestoreEpoch(nextEpoch);
         }
         setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);

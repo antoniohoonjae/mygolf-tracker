@@ -4,7 +4,7 @@
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  * - 동시 동기화 방지 락(mutex) 추가
  * - listPendingFiles() 페이지네이션(nextPageToken) 지원
- * - 백업 복원 시 restore_epoch 스냅샷 업로드 및 타 기기 복원 덮어쓰기 반영
+ * - 백업 복원 시 단조 증가 숫자형 restore_epoch 스냅샷 업로드 및 mygolf_pending_restore_push 강제 푸시(Force Push) 적용
  */
 
 import {
@@ -38,11 +38,37 @@ const PENDING_PREFIX = 'pending_round_';
 const SYNC_META_KEY = 'mygolf_last_sync_meta';
 const DAILY_PULL_DATE_KEY = 'mygolf_daily_pull_date';
 const DIRTY_ROUNDS_KEY = 'mygolf_dirty_round_uids';
+const PENDING_RESTORE_PUSH_KEY = 'mygolf_pending_restore_push';
 
 let tokenClient = null;
 let accessToken = null;
 let tokenExpiresAt = 0;
 let activeSyncPromise = null;
+
+function getPendingRestorePushEpoch() {
+  try {
+    const raw = localStorage.getItem(PENDING_RESTORE_PUSH_KEY);
+    return raw ? String(raw) : '';
+  } catch {
+    return '';
+  }
+}
+
+function setPendingRestorePushEpoch(epoch) {
+  try {
+    if (epoch !== null && epoch !== undefined && String(epoch).trim() !== '') {
+      localStorage.setItem(PENDING_RESTORE_PUSH_KEY, String(epoch));
+    } else {
+      localStorage.removeItem(PENDING_RESTORE_PUSH_KEY);
+    }
+  } catch (_) {}
+}
+
+function clearPendingRestorePushEpoch() {
+  try {
+    localStorage.removeItem(PENDING_RESTORE_PUSH_KEY);
+  } catch (_) {}
+}
 
 function getLocalDateISO() {
   const d = new Date();
@@ -405,19 +431,35 @@ export async function uploadTempRoundPacket(roundId, promptMode = '') {
 }
 
 async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
+  // 0) 로컬 복원 직후 아직 클라우드에 강제 푸시되지 않은 플래그가 있으면 Pull/병합을 생략하고 즉시 덮어쓰기
+  const pendingPushEpoch = getPendingRestorePushEpoch();
+  if (pendingPushEpoch) {
+    const snapRes = await uploadRestoreSnapshotToDrive(pendingPushEpoch, promptMode);
+    return {
+      ok: true,
+      file: snapRes.file,
+      mergedPendingCount: 0,
+      flushedDirtyCount: 0,
+      pushedRestoreSnapshot: true,
+      version: APP_VERSION
+    };
+  }
+
   const folderId = await getOrCreateBackupFolderId(promptMode);
   const uploadedUids = [];
 
   const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
   const remoteJson = existingBackup ? await downloadJsonByFileId(existingBackup.id, promptMode) : null;
 
-  // 원격이 더 최신 restore_epoch(복원 스냅샷)를 가지고 있으면 병합 대신 로컬 전체 덮어쓰기 적용
   const localEpochMs = parseRestoreEpochMs(getLocalRestoreEpoch());
   const remoteEpochMs = parseRestoreEpochMs(remoteJson?.restore_epoch);
+
+  // 원격이 더 최신 restore_epoch(복원 스냅샷)를 가지고 있으면 병합 대신 로컬 전체 덮어쓰기 적용 (Pull-only)
   if (remoteJson && remoteEpochMs > localEpochMs) {
     await importFullDatabaseJSON(remoteJson, { restoreEpoch: remoteJson.restore_epoch });
     clearDirtyRoundUids();
     clearDeletedCoursesLog();
+    clearPendingRestorePushEpoch();
     saveLocalSyncMeta(existingBackup, { overwrittenByRestore: true, restoreEpoch: remoteJson.restore_epoch });
     return {
       ok: true,
@@ -425,6 +467,19 @@ async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '
       mergedPendingCount: 0,
       flushedDirtyCount: 0,
       overwrittenByRestore: true,
+      version: APP_VERSION
+    };
+  }
+
+  // 로컬이 더 최신 restore_epoch(복원 스냅샷)를 가지고 있으면 원격 병합을 건너뛰고 로컬로 덮어쓰기 (Push-only)
+  if (localEpochMs > remoteEpochMs) {
+    const snapRes = await uploadRestoreSnapshotToDrive(String(localEpochMs), promptMode);
+    return {
+      ok: true,
+      file: snapRes.file,
+      mergedPendingCount: 0,
+      flushedDirtyCount: 0,
+      pushedRestoreSnapshot: true,
       version: APP_VERSION
     };
   }
@@ -534,9 +589,10 @@ export async function uploadRestoreSnapshotToDrive(restoreEpoch, promptMode = ''
     }
   }
 
+  const normalizedEpoch = String(restoreEpoch || Date.now());
   const fullPayload = await exportFullDatabaseJSON();
   fullPayload.app_version = APP_VERSION;
-  fullPayload.restore_epoch = restoreEpoch;
+  fullPayload.restore_epoch = normalizedEpoch;
   fullPayload.restored_from_backup = true;
 
   const savedBackup = await uploadJsonFile(
@@ -547,10 +603,12 @@ export async function uploadRestoreSnapshotToDrive(restoreEpoch, promptMode = ''
     promptMode
   );
 
+  setLocalRestoreEpoch(normalizedEpoch);
+  clearPendingRestorePushEpoch();
   clearDirtyRoundUids();
   clearDeletedCoursesLog();
-  saveLocalSyncMeta(savedBackup, { restoreEpoch, restoredSnapshotUploaded: true });
-  return { ok: true, file: savedBackup, restoreEpoch };
+  saveLocalSyncMeta(savedBackup, { restoreEpoch: normalizedEpoch, restoredSnapshotUploaded: true });
+  return { ok: true, file: savedBackup, restoreEpoch: normalizedEpoch };
 }
 
 export async function runDailyInitialPullIfNeeded() {
@@ -558,16 +616,22 @@ export async function runDailyInitialPullIfNeeded() {
   if (!isGoogleDriveLoggedIn()) return { pulled: false, reason: 'not_logged_in' };
 
   const dirtyUids = getDirtyRoundUids();
+  const pendingPushEpoch = getPendingRestorePushEpoch();
   const today = getLocalDateISO();
   const lastPullDate = localStorage.getItem(DAILY_PULL_DATE_KEY);
 
-  if (dirtyUids.length > 0) {
+  if (pendingPushEpoch || dirtyUids.length > 0) {
     try {
       await mergePendingAndSyncBackup(null, 'none');
       localStorage.setItem(DAILY_PULL_DATE_KEY, today);
-      return { pulled: true, flushedDirty: true, version: APP_VERSION };
+      return {
+        pulled: true,
+        flushedDirty: dirtyUids.length > 0,
+        pushedRestoreSnapshot: Boolean(pendingPushEpoch),
+        version: APP_VERSION
+      };
     } catch (err) {
-      return { pulled: false, reason: 'dirty_retry_failed', error: err };
+      return { pulled: false, reason: 'dirty_or_restore_push_failed', error: err };
     }
   }
 
@@ -586,9 +650,16 @@ export async function runDailyInitialPullIfNeeded() {
       await importFullDatabaseJSON(remoteJson, { restoreEpoch: remoteJson.restore_epoch });
       clearDirtyRoundUids();
       clearDeletedCoursesLog();
+      clearPendingRestorePushEpoch();
       saveLocalSyncMeta(backupFile, { overwrittenByRestore: true, restoreEpoch: remoteJson.restore_epoch });
       localStorage.setItem(DAILY_PULL_DATE_KEY, today);
       return { pulled: true, overwrittenByRestore: true, version: APP_VERSION };
+    }
+
+    if (localEpochMs > remoteEpochMs) {
+      await uploadRestoreSnapshotToDrive(String(localEpochMs), 'none');
+      localStorage.setItem(DAILY_PULL_DATE_KEY, today);
+      return { pulled: true, pushedRestoreSnapshot: true, version: APP_VERSION };
     }
 
     const pendingFiles = await listPendingFiles(folderId, 'none');
@@ -658,7 +729,8 @@ export async function syncOnRoundFinished(roundId) {
 
 export async function flushDirtyRoundsIfOnline() {
   const dirty = getDirtyRoundUids();
-  if (dirty.length === 0) return { ok: true, flushed: 0 };
+  const pendingPushEpoch = getPendingRestorePushEpoch();
+  if (dirty.length === 0 && !pendingPushEpoch) return { ok: true, flushed: 0 };
   if (!navigator.onLine || !isGoogleDriveLoggedIn()) {
     return { ok: false, reason: 'offline_or_logged_out', pending: dirty.length };
   }
@@ -703,9 +775,13 @@ export async function restoreFromLocalFile(fileObj) {
     throw new Error('유효하지 않거나 손상된 JSON 백업 파일입니다.');
   }
 
-  const restoreEpoch = new Date().toISOString();
+  // 단조 증가 숫자형(ms) restore_epoch 생성 (기존 로컬 epoch보다 항상 크도록 보장)
+  const prevLocalMs = parseRestoreEpochMs(getLocalRestoreEpoch());
+  const restoreEpoch = String(Math.max(prevLocalMs + 1, Date.now()));
+
   await importFullDatabaseJSON(jsonPayload, { restoreEpoch });
   setLocalRestoreEpoch(restoreEpoch);
+  setPendingRestorePushEpoch(restoreEpoch);
   clearDirtyRoundUids();
 
   let cloudSynced = false;
