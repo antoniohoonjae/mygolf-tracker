@@ -695,7 +695,7 @@ async function renderHomeTab(container) {
   homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
   syncStartRoundBtnState();
 
-  const homeTeeSelect = document.getElementById('home-tee-id-select');
+  // const homeTeeSelect = document.getElementById('home-tee-id-select');
   homeTeeSelect?.addEventListener('change', (e) => {
     const dateInp = document.getElementById('round-date-input');
     const timeInp = document.getElementById('round-time-input');
