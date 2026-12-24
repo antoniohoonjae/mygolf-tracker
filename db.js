@@ -6,6 +6,7 @@
  * - hole_cards/shots 병합 시 updated_at 누락/폴백 개선 및 Tombstone(tombstones) 반영
  * - player_info 이름을 player_name 단독 필드로 통합 및 구버전 백업(player_name 키 누락) 병합 보완
  * - 백업 복원 시 누락 스토어 보존 가드 및 쓰기 트랜잭션 tx.oncomplete 대기 적용
+ * - rounds.start_time(HH:mm) 필드 지원 및 restore_epoch(복원 덮어쓰기 토큰) 관리
  */
 
 import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
@@ -18,6 +19,7 @@ const DB_VERSION = 4;
 const DEVICE_ID_KEY = 'mygolf_device_id';
 const DEVICE_SOURCES_KEY = 'mygolf_device_sources';
 const TOMBSTONES_KEY = 'mygolf_tombstones';
+const RESTORE_EPOCH_KEY = 'mygolf_restore_epoch';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -66,6 +68,29 @@ export function setLocalTeeCodeScheme(scheme = TEE_CODE_SCHEME_VERSION) {
   try {
     localStorage.setItem(TEE_SCHEME_STORAGE_KEY, String(Number(scheme)));
   } catch (_) {}
+}
+
+export function getLocalRestoreEpoch() {
+  const raw = localStorage.getItem(RESTORE_EPOCH_KEY);
+  return raw ? String(raw) : '';
+}
+
+export function setLocalRestoreEpoch(epoch) {
+  try {
+    if (epoch) {
+      localStorage.setItem(RESTORE_EPOCH_KEY, String(epoch));
+    } else {
+      localStorage.removeItem(RESTORE_EPOCH_KEY);
+    }
+  } catch (_) {}
+}
+
+export function parseRestoreEpochMs(epoch) {
+  if (!epoch) return 0;
+  const num = Number(epoch);
+  if (Number.isFinite(num) && num > 0) return num;
+  const parsed = new Date(epoch).getTime();
+  return Number.isNaN(parsed) ? 0 : parsed;
 }
 
 export function shouldMigrateLegacyTeeCodes(payload = null) {
@@ -521,10 +546,14 @@ export async function createNewRound(roundInput) {
     }));
   }
 
+  const startTimeRaw = String(roundInput.start_time || '').trim();
+  const normalizedStartTime = /^\d{2}:\d{2}$/.test(startTimeRaw) ? startTimeRaw : '08:00';
+
   const roundRecord = {
     tee_id: Number(roundInput.tee_id),
     course_id: courseId != null ? Number(courseId) : null,
     round_date: roundInput.round_date,
+    start_time: normalizedStartTime,
     game_mode: Number(roundInput.game_mode ?? 1),
     my_handi: Number(roundInput.my_handi ?? 0),
     my_tee: normalizeTeeCode(roundInput.my_tee),
@@ -635,6 +664,7 @@ export async function buildRoundPacket(roundId) {
     exported_at: nowIso,
     round_uid: round.round_uid,
     tee_code_scheme: TEE_CODE_SCHEME_VERSION,
+    restore_epoch: getLocalRestoreEpoch() || null,
     device_sources: deviceSources,
     tombstones: getTombstones(),
     tables: {
@@ -1374,6 +1404,7 @@ export async function exportFullDatabaseJSON() {
     device_id: devId,
     exported_at: new Date().toISOString(),
     tee_code_scheme: TEE_CODE_SCHEME_VERSION,
+    restore_epoch: getLocalRestoreEpoch() || null,
     device_sources: deviceSources,
     tombstones: getTombstones(),
     tables
@@ -1416,9 +1447,10 @@ function validateBackupPayload(jsonPayload) {
   }
 }
 
-export async function importFullDatabaseJSON(jsonPayload) {
+export async function importFullDatabaseJSON(jsonPayload, options = {}) {
   validateBackupPayload(jsonPayload);
   const migratedTables = migrateTeeCodesInTables({ ...jsonPayload.tables }, jsonPayload);
+  const nextEpoch = options.restoreEpoch ?? jsonPayload.restore_epoch ?? null;
 
   const db = await initDB();
   return new Promise((resolve, reject) => {
@@ -1441,6 +1473,9 @@ export async function importFullDatabaseJSON(jsonPayload) {
         }
         if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object' && !Array.isArray(jsonPayload.tombstones)) {
           localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(sanitizePlainObject(jsonPayload.tombstones)));
+        }
+        if (nextEpoch) {
+          setLocalRestoreEpoch(nextEpoch);
         }
         setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
         resolve(true);
