@@ -2,7 +2,6 @@
  * game_logic.js (v1.1.1.0-261224)
  * 라운딩 통계 계산, 좌충우돌 순위/이월/강등 로직,
  * 샷 기록 기반 홀 자동 집계 및 에이밍·컨택·공방향·구질 통계
- * - course_par(실제 18홀 Par 합계) 기반 오버타 검증 및 CR/SR 기반 Differential(Index) 계산 추가
  */
 
 import {
@@ -20,37 +19,10 @@ import {
   getShortResultSpotLabel
 } from './codes.js';
 
-/**
- * CR/SR 기반 WHS Score Differential (Index) 계산
- * 공식: ((adjustedGrossScore - courseRating) * 113) / slopeRating
- * 계산 불가(CR/SR 누락 또는 유효하지 않은 값, 총타 누락) 시 null 반환
- */
-export function calculateScoreDifferential(totalScore, courseRating, slopeRating) {
-  const score = Number(totalScore);
-  const cr = Number(courseRating);
-  const sr = Number(slopeRating);
-  if (
-    totalScore === null ||
-    totalScore === undefined ||
-    totalScore === '' ||
-    !Number.isFinite(score) ||
-    score <= 0 ||
-    !Number.isFinite(cr) ||
-    cr <= 0 ||
-    !Number.isFinite(sr) ||
-    sr <= 0
-  ) {
-    return null;
-  }
-  const diff = ((score - cr) * 113) / sr;
-  return Math.round(diff * 10) / 10;
-}
-
 export function calculateRoundStats(holeCards) {
   let playedHoles = 0;
   let totalScore = 0;
   let totalParPlayed = 0;
-  let coursePar = 0;
   let totalPutts = 0;
   let puttHoles = 0;
 
@@ -71,12 +43,10 @@ export function calculateRoundStats(holeCards) {
   };
 
   for (const h of holeCards) {
-    const par = Number(h.par || 4);
-    coursePar += par;
-
     if (h.my_score != null) {
       playedHoles += 1;
       const score = Number(h.my_score);
+      const par = Number(h.par || 4);
       totalScore += score;
       totalParPlayed += par;
 
@@ -114,16 +84,10 @@ export function calculateRoundStats(holeCards) {
     }
   }
 
-  const isFullCoursePlayed = holeCards.length > 0 && playedHoles === holeCards.length;
-  const toPar = isFullCoursePlayed ? totalScore - coursePar : totalScore - totalParPlayed;
-
   return {
     playedHoles,
-    totalHoles: holeCards.length,
     totalScore,
-    coursePar,
-    totalParPlayed,
-    toPar,
+    toPar: totalScore - totalParPlayed,
     totalPutts,
     puttHoles,
     avgPuttsPerHole: puttHoles > 0 ? Math.round((totalPutts / puttHoles) * 100) / 100 : null,
