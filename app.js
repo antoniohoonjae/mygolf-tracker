@@ -2757,26 +2757,28 @@ async function renderCoursesAndPlayersTab(container) {
     <div class="card">
       <h2 class="card-title"><span>⛳ 새 골프장 & 18홀 마스터 등록</span></h2>
       <form id="add-course-master-form" style="display:grid; gap:10px; min-width:0;">
-        <div style="display:grid; gap:8px;">
+        <div style="min-width:0;">
           <input type="text" name="club_name" id="add-club-name-input" placeholder="골프장 이름" required
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-          <input type="text" name="course_name" id="add-course-name-input" placeholder="코스 이름" value="Main Course"
-            style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         </div>
-        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+        <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr); gap:6px; align-items:end;">
           <div style="min-width:0;">
-            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">홀 수</label>
-            <select name="hole_count" id="add-course-hole-count" style="width:100%; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <input type="text" name="course_name" id="add-course-name-input" placeholder="코스 이름"
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">홀 수</label>
+            <select name="hole_count" id="add-course-hole-count" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
               <option value="18" selected>18홀</option>
               <option value="9">9홀</option>
             </select>
           </div>
           <div style="min-width:0;">
-            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
-              코스파 <span id="add-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
+            <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub); white-space:nowrap;">
+              코스파<span id="add-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
             </label>
             <input type="number" name="manual_par" id="add-course-manual-par" value="72" min="27" max="90" required
-              style="width:100%; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
         <div id="club-name-check-feedback" style="font-size:12px; padding:6px 10px; border-radius:8px; background:var(--bg); color:var(--text-sub); display:none;"></div>
