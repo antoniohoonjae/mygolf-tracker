@@ -310,6 +310,43 @@ function calcDifferential(totalScore, tee) {
   return Math.round(((score - cr) * 113) / sr * 10) / 10;
 }
 
+/**
+ * 공식 WHS (World Handicap System) 기준 핸디캡 인덱스 계산
+ * 최근 최대 20라운드 중 유효한 Score Differential 개수의 상위 기록 평균 + 규정 조정치 적용
+ */
+function calculateWHSHandicapIndex(differentials) {
+  const valid = differentials
+    .filter((d) => typeof d === 'number' && Number.isFinite(d))
+    .slice(0, 20);
+  const n = valid.length;
+  if (n < 3) {
+    return { index: null, usedCount: 0, totalCount: n, adjustment: 0, needed: 3 - n };
+  }
+
+  let pick = 1;
+  let adj = 0;
+  if (n === 3) { pick = 1; adj = -2.0; }
+  else if (n === 4) { pick = 1; adj = -1.0; }
+  else if (n === 5) { pick = 1; adj = 0.0; }
+  else if (n === 6) { pick = 2; adj = -1.0; }
+  else if (n >= 7 && n <= 8) { pick = 2; adj = 0.0; }
+  else if (n >= 9 && n <= 11) { pick = 3; adj = 0.0; }
+  else if (n >= 12 && n <= 14) { pick = 4; adj = 0.0; }
+  else if (n >= 15 && n <= 16) { pick = 5; adj = 0.0; }
+  else if (n >= 17 && n <= 18) { pick = 6; adj = 0.0; }
+  else if (n === 19) { pick = 7; adj = 0.0; }
+  else { pick = 8; adj = 0.0; }
+
+  const sorted = [...valid].sort((a, b) => a - b);
+  const selected = sorted.slice(0, pick);
+  const avg = selected.reduce((sum, v) => sum + v, 0) / pick;
+  const rawIdx = avg + adj;
+  // WHS: 소수점 첫째 자리 반올림(일반) / 최대 상한 54.0 제한
+  const index = Math.min(54.0, Math.round(rawIdx * 10) / 10);
+
+  return { index, usedCount: pick, totalCount: n, adjustment: adj, needed: 0 };
+}
+
 function formatDateTimeDisplay(roundDate, startTime) {
   const dStr = String(roundDate || getTodayISO()).replace(/-/g, '.');
   const tStr = String(startTime || '08:00').slice(0, 5);
@@ -3573,12 +3610,13 @@ async function renderCoursesAndPlayersTab(container) {
 }
 
 async function renderStatsTab(container) {
-  const [rawRounds, rawCards, rawShots, myBag, players] = await Promise.all([
+  const [rawRounds, rawCards, rawShots, myBag, players, tees] = await Promise.all([
     getAll('rounds'),
     getAll('hole_cards'),
     getAll('shots'),
     getAll('my_bag'),
-    getAll('player_info')
+    getAll('player_info'),
+    getAll('tee_info')
   ]);
 
   const me = players.find((p) => Number(p.id) === 1) || null;
@@ -3616,6 +3654,29 @@ async function renderStatsTab(container) {
     overall.playedHoles > 0
       ? Math.round((overall.totalScore / overall.playedHoles) * 180) / 10
       : null;
+
+  const sortedAllStatsRounds = [...rounds].sort(compareRoundsDesc);
+  const teeMap = new Map(tees.map((t) => [Number(t.id), t]));
+  const cardsByRound = new Map();
+  for (const hc of allCards) {
+    const rid = Number(hc.round_id);
+    if (!cardsByRound.has(rid)) cardsByRound.set(rid, []);
+    cardsByRound.get(rid).push(hc);
+  }
+
+  const whsDifferentials = [];
+  for (const r of sortedAllStatsRounds) {
+    const rCards = cardsByRound.get(Number(r.id)) || [];
+    const rStats = calculateRoundStats(rCards);
+    if (rStats.playedHoles === 18 && rStats.totalScore > 0) {
+      const rTee = teeMap.get(Number(r.tee_id));
+      const diff = calcDifferential(rStats.totalScore, rTee);
+      if (diff !== null) {
+        whsDifferentials.push(diff);
+      }
+    }
+  }
+  const whsResult = calculateWHSHandicapIndex(whsDifferentials);
 
   const distItems = [
     { label: '이글 이상', count: overall.distribution.eagleOrBetter, color: '#eab308' },
@@ -3732,6 +3793,17 @@ async function renderStatsTab(container) {
             ? ` <span style="font-size:11px; color:#991b1b; background:#fee2e2; padding:2px 6px; border-radius:999px;">제외 ${rawRounds.length - rounds.length}건</span>`
             : ''
         }) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+        <div style="background:var(--primary-soft); border:1px solid var(--primary-light); padding:12px; border-radius:10px; text-align:center; margin-bottom:10px;">
+          <div style="font-size:12px; font-weight:700; color:var(--primary);">공식 WHS 핸디캡 인덱스</div>
+          <strong style="font-size:24px; color:var(--primary);">${whsResult.index !== null ? whsResult.index.toFixed(1) : '-'}</strong>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:2px;">
+            ${
+              whsResult.totalCount < 3
+                ? `최소 3라운드 필요 (현재 유효 18홀 ${whsResult.totalCount}R)`
+                : `최근 ${whsResult.totalCount}R 중 상위 ${whsResult.usedCount}개 반영${whsResult.adjustment !== 0 ? ` (조정 ${whsResult.adjustment > 0 ? '+' : ''}${whsResult.adjustment.toFixed(1)})` : ''}`
+            }
+          </div>
+        </div>
         <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
