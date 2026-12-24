@@ -121,6 +121,7 @@ export function clearDriveSessionState() {
   settleToken(new Error('연결이 해제되었습니다.'));
   localStorage.removeItem(SYNC_META_KEY);
   localStorage.removeItem(DAILY_PULL_DATE_KEY);
+  clearPendingRestorePushEpoch();
 }
 
 let tokenWaiter = null;

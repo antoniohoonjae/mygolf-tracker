@@ -1150,7 +1150,7 @@ async function renderRoundListStep(container) {
               const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
               const scoreIdxDisplay = rStats.playedHoles > 0 ? `${rStats.totalScore}/${idxStr}` : `-/-`;
               const holeCountVal = rCards.length || Number(rCourse?.hole_count) || 18;
-              const parVal = rCourse?.par || (rCards.length > 0 ? rCards.reduce((sum, h) => sum + Number(h.par || 0), 0) : 72);
+              const parVal = rCards.length > 0 ? rStats.coursePar : (rCourse?.par || 72);
 
               return `
                 <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:8px;">
