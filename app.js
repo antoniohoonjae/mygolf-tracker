@@ -3917,11 +3917,18 @@ async function renderDriveSyncTab(container) {
       return;
     }
     try {
-      await restoreFromLocalFile(file);
+      const restoreRes = await restoreFromLocalFile(file);
       state.activeRoundId = null;
       state.selectedHoleNo = 1;
       resetShotDraft();
-      showToast('로컬 백업 파일 복원이 완료되었습니다.');
+      if (restoreRes.cloudSynced) {
+        showToast('로컬 및 클라우드 백업 복원이 완료되었습니다.');
+      } else if (restoreRes.cloudError) {
+        alert(`로컬 복원은 완료되었으나 클라우드 반영에 실패했습니다.\n오류: ${restoreRes.cloudError.message || restoreRes.cloudError}\n\n온라인 상태에서 수동 동기화를 실행해 주세요.`);
+        showToast('로컬 복원 완료 (클라우드 미반영)', 3500);
+      } else {
+        showToast('로컬 복원 완료 (오프라인/미로그인: 클라우드 미반영)', 3500);
+      }
       await renderCurrentTab();
     } catch (err) {
       alert(`파일 복원 오류: ${err.message}\n\n기존 데이터는 그대로 유지되었습니다.`);

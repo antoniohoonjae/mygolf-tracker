@@ -1470,9 +1470,13 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
       if (!failed) {
         if (jsonPayload.device_sources && typeof jsonPayload.device_sources === 'object' && !Array.isArray(jsonPayload.device_sources)) {
           saveDeviceSourcesMap(sanitizePlainObject(jsonPayload.device_sources));
+        } else {
+          saveDeviceSourcesMap({});
         }
         if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object' && !Array.isArray(jsonPayload.tombstones)) {
           localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(sanitizePlainObject(jsonPayload.tombstones)));
+        } else {
+          localStorage.setItem(TOMBSTONES_KEY, JSON.stringify({}));
         }
         if (nextEpoch) {
           setLocalRestoreEpoch(nextEpoch);
