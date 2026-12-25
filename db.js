@@ -33,6 +33,28 @@ function sanitizePlainObject(input) {
   return out;
 }
 
+
+export function normalizePlayerInfoRecord(rec) {
+  if (!rec || typeof rec !== 'object') return rec;
+  return {
+    ...rec,
+    auto_save_hc: typeof rec.auto_save_hc === 'boolean' ? rec.auto_save_hc : false
+  };
+}
+
+export function normalizeRoundRecord(rec) {
+  if (!rec || typeof rec !== 'object') return rec;
+  const isEdited = typeof rec.is_edited === 'boolean' ? rec.is_edited : false;
+  const editedAt = rec.edited_at ?? rec.last_edited_at ?? null;
+  return {
+    ...rec,
+    completed_at: rec.completed_at ?? null,
+    edited_at: editedAt,
+    last_edited_at: rec.last_edited_at ?? editedAt,
+    is_edited: isEdited
+  };
+}
+
 export function safeParseJSON(raw, fallback = null) {
   if (typeof raw !== 'string' || !raw.trim()) return fallback;
   try {
@@ -511,7 +533,8 @@ export async function seedInitialData() {
       player_name: '',
       handicap: 0,
       default_tee: null,
-      gender: ''
+      gender: '',
+      auto_save_hc: false
     });
   }
 
@@ -571,6 +594,10 @@ export async function createNewRound(roundInput) {
     weather: Number(roundInput.weather ?? 1),
     memo: roundInput.memo || '',
     status: 1,
+    completed_at: null,
+    edited_at: null,
+    last_edited_at: null,
+    is_edited: false,
     created_at: nowIso,
     updated_at: nowIso
   };
@@ -1002,7 +1029,11 @@ export async function mergePayloadIntoLocalDB(payload) {
   }
   saveDeviceSourcesMap(localSources);
 
-  const incTables = migrateTeeCodesInTables({ ...payload.tables }, payload);
+  const clonedTables = {};
+  for (const [k, v] of Object.entries(payload.tables)) {
+    clonedTables[k] = Array.isArray(v) ? v.map((row) => (row && typeof row === 'object' ? { ...row } : row)) : v;
+  }
+  const incTables = migrateTeeCodesInTables(clonedTables, payload);
   const masterStores = [
     'club_info',
     'course_info',
@@ -1047,6 +1078,9 @@ export async function mergePayloadIntoLocalDB(payload) {
         const extractedName = extractPlayerName(copy);
         if (!String(copy.player_name || '').trim() && extractedName) {
           copy.player_name = extractedName;
+        }
+        if (typeof copy.auto_save_hc !== 'boolean') {
+          copy.auto_save_hc = false;
         }
         if (Number(copy.id) !== 1 && !normalizeMasterName(extractedName)) {
           continue;
@@ -1131,7 +1165,10 @@ export async function mergePayloadIntoLocalDB(payload) {
   const localShotsByRoundId = new Map();
   for (const s of existingShots) {
     const linked = localCardIdToObj.get(Number(s.hole_card_id));
-    const rid = Number(s.round_id ?? linked?.round_id);
+    const rawRid = s.round_id ?? linked?.round_id;
+    if (rawRid === null || rawRid === undefined || rawRid === '') continue;
+    const rid = Number(rawRid);
+    if (!Number.isFinite(rid)) continue;
     if (!localShotsByRoundId.has(rid)) localShotsByRoundId.set(rid, []);
     localShotsByRoundId.get(rid).push(s);
   }
@@ -1145,7 +1182,7 @@ export async function mergePayloadIntoLocalDB(payload) {
       continue;
     }
 
-    const remapped = { ...incRound, round_uid: uid };
+    const remapped = normalizeRoundRecord({ ...incRound, round_uid: uid });
     if (remapped.tee_id && idMaps.tee_info?.has(Number(remapped.tee_id))) {
       remapped.tee_id = idMaps.tee_info.get(Number(remapped.tee_id));
     }
@@ -1509,6 +1546,12 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
             if (!String(clean.player_name || '').trim() && extractedName) {
               clean.player_name = extractedName;
             }
+            if (typeof clean.auto_save_hc !== 'boolean') {
+              clean.auto_save_hc = false;
+            }
+          } else if (store === 'rounds') {
+            const normRound = normalizeRoundRecord(clean);
+            Object.assign(clean, normRound);
           }
           const req = os.put(clean);
           req.onerror = (e) => {

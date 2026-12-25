@@ -346,6 +346,9 @@ async function uploadJsonFile(folderId, fileName, payloadObj, existingFile = nul
   const jsonString = JSON.stringify(payloadObj, null, 2);
   const boundary = 'mygolf_multipart_boundary_' + Date.now();
 
+  if (!existingFile && !folderId) {
+    throw new Error('백업 폴더 ID가 없어 파일을 업로드할 수 없습니다.');
+  }
   const metadata = existingFile
     ? { name: fileName, mimeType: 'application/json' }
     : { name: fileName, mimeType: 'application/json', parents: [folderId] };
