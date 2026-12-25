@@ -117,11 +117,9 @@ export function parseRestoreEpochMs(epoch) {
 
 export function shouldMigrateLegacyTeeCodes(payload = null) {
   if (payload && typeof payload === 'object') {
-    const scheme = Number(payload.tee_code_scheme ?? payload.teeCodeScheme ?? 0);
-    if (scheme >= TEE_CODE_SCHEME_VERSION) return false;
-    const ver = String(payload.app_version || '');
-    if (ver.startsWith('1.1.1.') || ver.startsWith('1.3.3.') || ver.startsWith('2.')) {
-      return false;
+    const rawScheme = payload.tee_code_scheme ?? payload.teeCodeScheme;
+    if (rawScheme !== undefined && rawScheme !== null && rawScheme !== '') {
+      return Number(rawScheme) < TEE_CODE_SCHEME_VERSION;
     }
     return true;
   }
@@ -396,7 +394,13 @@ export async function resetIndexedDBOnly() {
 }
 
 export function resetLocalStorageOnly() {
+  const savedDeviceId = localStorage.getItem(DEVICE_ID_KEY);
   localStorage.clear();
+  if (savedDeviceId) {
+    try {
+      localStorage.setItem(DEVICE_ID_KEY, savedDeviceId);
+    } catch (_) {}
+  }
   return { ok: true, mode: 'localstorage_only' };
 }
 
@@ -1307,7 +1311,10 @@ export async function mergePayloadIntoLocalDB(payload) {
       oldRoundIdToUid.get(Number(incShot.round_id)) ||
       (cKey ? cKey.split('__h')[0] : `round_${incShot.round_id}`);
     const matchedCard = cKey ? cardKeyToLocal.get(cKey) : null;
-    const holePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
+    const rawHolePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
+    const hasValidHole = rawHolePart !== '' && rawHolePart !== null && rawHolePart !== undefined;
+    if (!cKey && !hasValidHole) continue; // hole_no 누락으로 인한 ${rUid}__h 충돌 방지
+    const holePart = hasValidHole ? rawHolePart : '';
     const effectiveCardKey = cKey || `${rUid}__h${holePart}`;
     if (!incShotsByCardKey.has(effectiveCardKey)) incShotsByCardKey.set(effectiveCardKey, []);
     incShotsByCardKey.get(effectiveCardKey).push({ incShot, rUid, matchedCard, holePart });
@@ -1319,7 +1326,9 @@ export async function mergePayloadIntoLocalDB(payload) {
     const effectiveRoundId = s.round_id ?? linkedCard?.round_id;
     const parentRound = existingRounds.find((r) => Number(r.id) === Number(effectiveRoundId));
     const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${effectiveRoundId}`;
-    const holePart = s.hole_no ?? linkedCard?.hole_no ?? '';
+    const rawHolePart = s.hole_no ?? linkedCard?.hole_no ?? '';
+    if (rawHolePart === '' || rawHolePart === null || rawHolePart === undefined) continue; // hole_no 누락 샷 충돌 방지
+    const holePart = rawHolePart;
     const cKey = `${rUid}__h${holePart}`;
     if (!localShotsByCardKey.has(cKey)) localShotsByCardKey.set(cKey, []);
     localShotsByCardKey.get(cKey).push(s);
@@ -1385,10 +1394,16 @@ export async function mergePayloadIntoLocalDB(payload) {
         localByNo.set(Number(s.shot_no), s);
       }
     }
+    const shotTombstones = tombstones?.shots || {};
     for (const incShot of incList) {
       const hasShotNo =
         incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
       const shotNoKey = hasShotNo ? Number(incShot.shot_no) : null;
+      const shotTombKey = hasShotNo ? `${rUid}:${matchedCard.hole_no}:${shotNoKey}` : null;
+      const incShotMs = parseTimeMs(incShot.updated_at || incShot.created_at);
+      if (shotTombKey && shotTombstones[shotTombKey] && parseTimeMs(shotTombstones[shotTombKey]) >= incShotMs) {
+        continue;
+      }
       const copy = {
         ...incShot,
         round_id: targetRoundId,
@@ -1541,6 +1556,9 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
         const rows = migratedTables[store];
         for (const row of rows) {
           const clean = sanitizePlainObject(row);
+          if (clean.id !== undefined && clean.id !== null && Number.isFinite(Number(clean.id))) {
+            clean.id = Number(clean.id);
+          }
           if (store === 'player_info') {
             const extractedName = extractPlayerName(clean);
             if (!String(clean.player_name || '').trim() && extractedName) {

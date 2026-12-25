@@ -63,13 +63,15 @@ import {
   analyzeShotTendencies,
   calculateLossAndRecoveryStats,
   calculateAverageScoreHandicap,
-  calculateCompanionHandicapV1
+  calculateCompanionHandicapV1,
+  calculateScoreDifferential
 } from './game_logic.js';
 
 import {
   APP_VERSION,
   AUTHORIZED_JS_ORIGIN,
   isGoogleDriveLoggedIn,
+  hasValidAccessToken,
   loginGoogleDrive,
   disconnectGoogleDrive,
   mergePendingAndSyncBackup,
@@ -350,13 +352,7 @@ function compareRoundsDesc(a, b) {
 }
 
 function calcDifferential(totalScore, tee) {
-  const score = Number(totalScore);
-  const cr = Number(tee?.course_rating);
-  const sr = Number(tee?.slope_rating);
-  if (!Number.isFinite(score) || score <= 0 || !Number.isFinite(cr) || !Number.isFinite(sr) || sr <= 0) {
-    return null;
-  }
-  return Math.round(((score - cr) * 113) / sr * 10) / 10;
+  return calculateScoreDifferential(totalScore, tee?.course_rating, tee?.slope_rating);
 }
 
 /**
@@ -533,6 +529,7 @@ export async function switchTab(tabName) {
   }
   state.editingTeeId = null;
   state.editingPlayerId = null;
+  state.editingCompletedRound = false;
   resetShotDraft();
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -832,9 +829,16 @@ async function renderHomeTab(container) {
     dtPopover.style.display = dtPopover.style.display === 'none' ? 'block' : 'none';
   });
   dtConfirmBtn?.addEventListener('click', () => {
-    const y = document.getElementById('picker-year')?.value || defY;
-    const m = String(document.getElementById('picker-month')?.value || defM).padStart(2, '0');
-    const d = String(document.getElementById('picker-day')?.value || defD).padStart(2, '0');
+    const yNum = Number(document.getElementById('picker-year')?.value || defY);
+    const mNum = Math.min(12, Math.max(1, Number(document.getElementById('picker-month')?.value || defM)));
+    const maxDay = new Date(yNum, mNum, 0).getDate();
+    const rawD = Number(document.getElementById('picker-day')?.value || defD);
+    const clampedD = Math.min(maxDay, Math.max(1, rawD));
+    const pD = document.getElementById('picker-day');
+    if (pD && rawD !== clampedD) pD.value = String(clampedD);
+    const y = String(yNum);
+    const m = String(mNum).padStart(2, '0');
+    const d = String(clampedD).padStart(2, '0');
     const h = String(document.getElementById('picker-hour')?.value || 8).padStart(2, '0');
     const min = String(document.getElementById('picker-minute')?.value || 0).padStart(2, '0');
     const dateVal = `${y}-${m}-${d}`;
@@ -950,41 +954,6 @@ async function renderHomeTab(container) {
     });
   }
 
-  container.querySelectorAll('.btn-open-round').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      state.activeRoundId = Number(btn.dataset.id);
-      state.selectedHoleNo = 1;
-      resetShotDraft();
-      await switchTab('round');
-    });
-  });
-
-  container.querySelectorAll('.btn-delete-round').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const rId = Number(btn.dataset.id);
-      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
-
-      const targetRound = await getById('rounds', rId);
-      if (targetRound) {
-        const uid = ensureRoundUid(targetRound);
-        recordRoundTombstone(uid);
-      }
-
-      const cards = await getByIndex('hole_cards', 'round_id', rId);
-      for (const card of cards) {
-        const shots = await getByIndex('shots', 'hole_card_id', card.id);
-        for (const s of shots) {
-          await deleteRecord('shots', s.id);
-        }
-        await deleteRecord('hole_cards', card.id);
-      }
-      await deleteRecord('rounds', rId);
-
-      if (state.activeRoundId === rId) state.activeRoundId = null;
-      showToast('라운딩 기록이 삭제되었습니다.');
-      await renderCurrentTab();
-    });
-  });
 }
 
 async function renderCompletedRoundReport(container, round, holeCards, players, clubs, courses, tees) {
@@ -1024,27 +993,23 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   const playerScoreSummary = [
     {
       label: `${playerNames.me} (나)`,
-      handi: round.my_handi ?? '-',
       total: holeCards.reduce((sum, h) => sum + (h.my_score != null ? Number(h.my_score) : 0), 0)
     },
     round.comp1_id
       ? {
           label: playerNames.comp1,
-          handi: round.comp1_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp1_score != null ? Number(h.comp1_score) : 0), 0)
         }
       : null,
     round.comp2_id
       ? {
           label: playerNames.comp2,
-          handi: round.comp2_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp2_score != null ? Number(h.comp2_score) : 0), 0)
         }
       : null,
     round.comp3_id
       ? {
           label: playerNames.comp3,
-          handi: round.comp3_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp3_score != null ? Number(h.comp3_score) : 0), 0)
         }
       : null
@@ -1081,11 +1046,10 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   })</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">Index / HC</div>
+          <div style="font-size:11px; color:var(--text-sub);">Index</div>
           <strong style="font-size:16px;">${(() => {
             const diffVal = calcDifferential(stats.totalScore, tee);
-            const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
-            return `${idxStr} / ${round.my_handi ?? '-'}`;
+            return diffVal != null ? diffVal.toFixed(1) : '-';
           })()}</strong>
         </div>
         <div>
@@ -1106,9 +1070,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           .map(
             (ps) => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
-            <strong>${escapeHtml(ps.label)} <span style="color:var(--text-sub); font-weight:500;">(HC ${escapeHtml(
-              ps.handi
-            )})</span></strong>
+            <strong>${escapeHtml(ps.label)}</strong>
             <strong style="font-size:15px; color:var(--primary);">${ps.total}타</strong>
           </div>
         `
@@ -1211,6 +1173,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
   document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
     state.roundViewMode = 'list';
+    state.editingCompletedRound = false;
     resetShotDraft();
     await renderCurrentTab();
   });
@@ -1220,7 +1183,6 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     stampUpdatedAt(round);
     await putRecord('rounds', round);
     state.editingCompletedRound = false;
-    await getById('rounds', round.id);
     showToast('라운딩을 진행 중 상태로 전환했습니다.');
     await renderCurrentTab();
   });
@@ -2184,6 +2146,7 @@ async function renderRoundTab(container) {
 
   document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
     state.roundViewMode = 'list';
+    state.editingCompletedRound = false;
     resetShotDraft();
     await renderCurrentTab();
   });
@@ -2234,11 +2197,18 @@ async function renderRoundTab(container) {
       round.edited_at = nowIso;
       round.last_edited_at = nowIso;
       round.is_edited = true;
+      round.round_uid = ensureRoundUid(round);
       stampUpdatedAt(round, nowIso);
       await putRecord('rounds', round);
+      addDirtyRoundUid(round.round_uid);
+      if (isDriveSignedIn()) {
+        syncOnRoundFinished(round.id).catch((err) => {
+          console.warn('완료 라운드 수정 동기화 실패:', err);
+        });
+      }
       state.editingCompletedRound = false;
       resetShotDraft();
-      showToast('수정 완료 · 완료 시각이 보존되고 수정 이력이 저장되었습니다.');
+      showToast('수정 완료 · 수정 이력이 저장되고 동기화 대기열에 반영되었습니다.');
       await renderCurrentTab();
       return;
     }
@@ -2336,7 +2306,6 @@ async function renderRoundTab(container) {
       round.round_uid = ensureRoundUid(round);
       stampUpdatedAt(round, nowIso);
       await putRecord('rounds', round);
-      await getById('rounds', round.id);
       showToast('라운딩을 진행 중으로 전환했습니다.');
     }
 
@@ -2984,6 +2953,9 @@ async function renderCoursesAndPlayersTab(container) {
           </button>
         </h2>
         <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
+          <div style="font-size:11.5px; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:6px 9px; border-radius:8px;">
+            ※ 골프장명·코스명을 변경하면 같은 구장/코스를 공유하는 다른 티박스에도 함께 반영됩니다.
+          </div>
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
             <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
@@ -3327,7 +3299,7 @@ async function renderCoursesAndPlayersTab(container) {
   const courseNameInput = document.getElementById('add-course-name-input');
   const clubFeedbackEl = document.getElementById('club-name-check-feedback');
 
-  const updateClubNameCheckFeedback = () => {
+  const updateClubNameCheckFeedback = async () => {
     if (!clubFeedbackEl || !clubNameInput) return;
     const rawClub = clubNameInput.value.trim();
     const rawCourse = (courseNameInput?.value || '').trim();
@@ -3337,7 +3309,12 @@ async function renderCoursesAndPlayersTab(container) {
       return;
     }
 
-    const matchedClubs = clubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
+    const [latestClubs, latestCourses, latestTees] = await Promise.all([
+      getAll('club_info'),
+      getAll('course_info'),
+      getAll('tee_info')
+    ]);
+    const matchedClubs = latestClubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
     const deletedLogs = getDeletedCoursesLog().filter((log) =>
       isClubNameMatched(log.club_name, rawClub)
     );
@@ -3347,8 +3324,8 @@ async function renderCoursesAndPlayersTab(container) {
       const names = matchedClubs.map((cl) => escapeHtml(cl.name)).join(', ');
       msgs.push(`⚠️ 유사/동일 등록 구장 있음: <strong>${names}</strong>`);
       if (rawCourse) {
-        const matchedTees = tees.filter((t) => {
-          const c = courses.find((cr) => Number(cr.id) === Number(t.course_id));
+        const matchedTees = latestTees.filter((t) => {
+          const c = latestCourses.find((cr) => Number(cr.id) === Number(t.course_id));
           if (!c) return false;
           const cl = matchedClubs.find((m) => Number(m.id) === Number(c.club_id));
           return Boolean(cl) && normalizeText(c.name) === normalizeText(rawCourse);
@@ -3435,15 +3412,20 @@ async function renderCoursesAndPlayersTab(container) {
         return;
       }
 
+      const [latestClubs, latestCourses, latestTees] = await Promise.all([
+        getAll('club_info'),
+        getAll('course_info'),
+        getAll('tee_info')
+      ]);
       const duplicateTeeCodes = selectedTees.filter((teeCode) =>
         Boolean(
           findDuplicateCourseTee({
             clubName,
             courseName,
             teeCode,
-            clubs,
-            courses,
-            tees
+            clubs: latestClubs,
+            courses: latestCourses,
+            tees: latestTees
           })
         )
       );
@@ -3562,9 +3544,21 @@ async function renderCoursesAndPlayersTab(container) {
     });
   };
   if (editHoleCountSel) {
+    const prevCustomParByHc = {
+      [Number(editHoleCountSel.value || 18)]: editManualParInp?.value || ''
+    };
+    let lastHc = Number(editHoleCountSel.value || 18);
     editHoleCountSel.addEventListener('change', () => {
       const hc = Number(editHoleCountSel.value || 18);
-      if (editManualParInp) editManualParInp.value = hc === 9 ? '36' : '72';
+      if (editManualParInp) {
+        prevCustomParByHc[lastHc] = editManualParInp.value;
+        if (prevCustomParByHc[hc] !== undefined && prevCustomParByHc[hc] !== '') {
+          editManualParInp.value = prevCustomParByHc[hc];
+        } else {
+          editManualParInp.value = hc === 9 ? '36' : '72';
+        }
+      }
+      lastHc = hc;
       syncEditCourseRowsVisibility();
       syncEditCourseParCheck();
     });
@@ -3945,6 +3939,7 @@ async function renderStatsTab(container) {
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
             <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
+            <div style="font-size:10px; color:var(--text-sub); margin-top:2px;">(9홀은 ×2 환산 포함)</div>
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">홀당 평균 퍼팅</div>
@@ -4133,6 +4128,7 @@ async function renderStatsTab(container) {
 
 async function renderDriveSyncTab(container) {
   const isLoggedIn = isGoogleDriveLoggedIn();
+  const hasToken = hasValidAccessToken();
   const syncMeta = getLocalSyncMeta();
   const dirtyUids = getDirtyRoundUids();
 
@@ -4148,7 +4144,7 @@ async function renderDriveSyncTab(container) {
     ? new Date(syncMeta.remoteModifiedTime).getTime()
     : 0;
   const isTimeMismatch =
-    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 300000;
+    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 1800000;
 
   container.innerHTML = `
     <div class="card">
@@ -4163,6 +4159,15 @@ async function renderDriveSyncTab(container) {
       <p style="font-size:14px; color:var(--text-sub); margin-top:0;">
         하루 첫 시작 시 1회 불러오고, 라운딩 종료 시 라운딩 임시 파일을 <code>MyGolfTracker_Backup/golf_db_backup.json</code>에 병합한 뒤 임시 파일을 삭제합니다.
       </p>
+
+      ${
+        isLoggedIn && !hasToken
+          ? `<div style="background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>🔑 액세스 토큰 만료 또는 재인증 필요</strong><br/>
+              자동 동기화가 제한될 수 있습니다. 아래 <strong>지금 수동 동기화</strong>를 눌러 다시 인증해 주세요.
+            </div>`
+          : ''
+      }
 
       ${
         dirtyUids.length > 0

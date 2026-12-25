@@ -725,14 +725,14 @@ export function calculateAverageScoreHandicap(rounds = [], allHoleCards = []) {
   for (const r of rounds) {
     if (Number(r?.status) !== 2) continue;
     const rCards = cardsByRound.get(Number(r.id)) || [];
-    if (rCards.length !== 18) continue;
+    if (rCards.length !== 18 && rCards.length !== 9) continue;
     const allValid = rCards.every((h) => {
       const v = Number(h.my_score);
       return h.my_score !== null && h.my_score !== undefined && h.my_score !== '' && Number.isFinite(v) && v > 0;
     });
     if (!allValid) continue;
     const sum = rCards.reduce((acc, h) => acc + Number(h.my_score), 0);
-    totals.push(sum);
+    totals.push(rCards.length === 9 ? sum * 2 : sum);
   }
 
   if (totals.length === 0) return null;
