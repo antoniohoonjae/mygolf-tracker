@@ -1394,7 +1394,7 @@ export async function mergePayloadIntoLocalDB(payload) {
         localByNo.set(Number(s.shot_no), s);
       }
     }
-    const shotTombstones = tombstones?.shots || {};
+    const shotTombstones = localTombstones?.shots || {};
     for (const incShot of incList) {
       const hasShotNo =
         incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
