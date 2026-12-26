@@ -829,9 +829,16 @@ async function renderHomeTab(container) {
     dtPopover.style.display = dtPopover.style.display === 'none' ? 'block' : 'none';
   });
   dtConfirmBtn?.addEventListener('click', () => {
-    const y = document.getElementById('picker-year')?.value || defY;
-    const m = String(document.getElementById('picker-month')?.value || defM).padStart(2, '0');
-    const d = String(document.getElementById('picker-day')?.value || defD).padStart(2, '0');
+    const yNum = Number(document.getElementById('picker-year')?.value || defY);
+    const mNum = Math.min(12, Math.max(1, Number(document.getElementById('picker-month')?.value || defM)));
+    const maxDay = new Date(yNum, mNum, 0).getDate();
+    const rawD = Number(document.getElementById('picker-day')?.value || defD);
+    const clampedD = Math.min(maxDay, Math.max(1, rawD));
+    const pD = document.getElementById('picker-day');
+    if (pD && rawD !== clampedD) pD.value = String(clampedD);
+    const y = String(yNum);
+    const m = String(mNum).padStart(2, '0');
+    const d = String(clampedD).padStart(2, '0');
     const h = String(document.getElementById('picker-hour')?.value || 8).padStart(2, '0');
     const min = String(document.getElementById('picker-minute')?.value || 0).padStart(2, '0');
     const dateVal = `${y}-${m}-${d}`;
@@ -2190,11 +2197,18 @@ async function renderRoundTab(container) {
       round.edited_at = nowIso;
       round.last_edited_at = nowIso;
       round.is_edited = true;
+      round.round_uid = ensureRoundUid(round);
       stampUpdatedAt(round, nowIso);
       await putRecord('rounds', round);
+      addDirtyRoundUid(round.round_uid);
+      if (isDriveSignedIn()) {
+        syncOnRoundFinished(round.id).catch((err) => {
+          console.warn('완료 라운드 수정 동기화 실패:', err);
+        });
+      }
       state.editingCompletedRound = false;
       resetShotDraft();
-      showToast('수정 완료 · 완료 시각이 보존되고 수정 이력이 저장되었습니다.');
+      showToast('수정 완료 · 수정 이력이 저장되고 동기화 대기열에 반영되었습니다.');
       await renderCurrentTab();
       return;
     }
@@ -3285,7 +3299,7 @@ async function renderCoursesAndPlayersTab(container) {
   const courseNameInput = document.getElementById('add-course-name-input');
   const clubFeedbackEl = document.getElementById('club-name-check-feedback');
 
-  const updateClubNameCheckFeedback = () => {
+  const updateClubNameCheckFeedback = async () => {
     if (!clubFeedbackEl || !clubNameInput) return;
     const rawClub = clubNameInput.value.trim();
     const rawCourse = (courseNameInput?.value || '').trim();
@@ -3295,7 +3309,12 @@ async function renderCoursesAndPlayersTab(container) {
       return;
     }
 
-    const matchedClubs = clubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
+    const [latestClubs, latestCourses, latestTees] = await Promise.all([
+      getAll('club_info'),
+      getAll('course_info'),
+      getAll('tee_info')
+    ]);
+    const matchedClubs = latestClubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
     const deletedLogs = getDeletedCoursesLog().filter((log) =>
       isClubNameMatched(log.club_name, rawClub)
     );
@@ -3305,8 +3324,8 @@ async function renderCoursesAndPlayersTab(container) {
       const names = matchedClubs.map((cl) => escapeHtml(cl.name)).join(', ');
       msgs.push(`⚠️ 유사/동일 등록 구장 있음: <strong>${names}</strong>`);
       if (rawCourse) {
-        const matchedTees = tees.filter((t) => {
-          const c = courses.find((cr) => Number(cr.id) === Number(t.course_id));
+        const matchedTees = latestTees.filter((t) => {
+          const c = latestCourses.find((cr) => Number(cr.id) === Number(t.course_id));
           if (!c) return false;
           const cl = matchedClubs.find((m) => Number(m.id) === Number(c.club_id));
           return Boolean(cl) && normalizeText(c.name) === normalizeText(rawCourse);
@@ -3393,15 +3412,20 @@ async function renderCoursesAndPlayersTab(container) {
         return;
       }
 
+      const [latestClubs, latestCourses, latestTees] = await Promise.all([
+        getAll('club_info'),
+        getAll('course_info'),
+        getAll('tee_info')
+      ]);
       const duplicateTeeCodes = selectedTees.filter((teeCode) =>
         Boolean(
           findDuplicateCourseTee({
             clubName,
             courseName,
             teeCode,
-            clubs,
-            courses,
-            tees
+            clubs: latestClubs,
+            courses: latestCourses,
+            tees: latestTees
           })
         )
       );
@@ -3520,9 +3544,21 @@ async function renderCoursesAndPlayersTab(container) {
     });
   };
   if (editHoleCountSel) {
+    const prevCustomParByHc = {
+      [Number(editHoleCountSel.value || 18)]: editManualParInp?.value || ''
+    };
+    let lastHc = Number(editHoleCountSel.value || 18);
     editHoleCountSel.addEventListener('change', () => {
       const hc = Number(editHoleCountSel.value || 18);
-      if (editManualParInp) editManualParInp.value = hc === 9 ? '36' : '72';
+      if (editManualParInp) {
+        prevCustomParByHc[lastHc] = editManualParInp.value;
+        if (prevCustomParByHc[hc] !== undefined && prevCustomParByHc[hc] !== '') {
+          editManualParInp.value = prevCustomParByHc[hc];
+        } else {
+          editManualParInp.value = hc === 9 ? '36' : '72';
+        }
+      }
+      lastHc = hc;
       syncEditCourseRowsVisibility();
       syncEditCourseParCheck();
     });
@@ -3903,6 +3939,7 @@ async function renderStatsTab(container) {
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
             <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
+            <div style="font-size:10px; color:var(--text-sub); margin-top:2px;">(9홀은 ×2 환산 포함)</div>
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">홀당 평균 퍼팅</div>
@@ -4107,7 +4144,7 @@ async function renderDriveSyncTab(container) {
     ? new Date(syncMeta.remoteModifiedTime).getTime()
     : 0;
   const isTimeMismatch =
-    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 300000;
+    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 1800000;
 
   container.innerHTML = `
     <div class="card">
