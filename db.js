@@ -33,28 +33,6 @@ function sanitizePlainObject(input) {
   return out;
 }
 
-
-export function normalizePlayerInfoRecord(rec) {
-  if (!rec || typeof rec !== 'object') return rec;
-  return {
-    ...rec,
-    auto_save_hc: typeof rec.auto_save_hc === 'boolean' ? rec.auto_save_hc : false
-  };
-}
-
-export function normalizeRoundRecord(rec) {
-  if (!rec || typeof rec !== 'object') return rec;
-  const isEdited = typeof rec.is_edited === 'boolean' ? rec.is_edited : false;
-  const editedAt = rec.edited_at ?? rec.last_edited_at ?? null;
-  return {
-    ...rec,
-    completed_at: rec.completed_at ?? null,
-    edited_at: editedAt,
-    last_edited_at: rec.last_edited_at ?? editedAt,
-    is_edited: isEdited
-  };
-}
-
 export function safeParseJSON(raw, fallback = null) {
   if (typeof raw !== 'string' || !raw.trim()) return fallback;
   try {
@@ -117,9 +95,11 @@ export function parseRestoreEpochMs(epoch) {
 
 export function shouldMigrateLegacyTeeCodes(payload = null) {
   if (payload && typeof payload === 'object') {
-    const rawScheme = payload.tee_code_scheme ?? payload.teeCodeScheme;
-    if (rawScheme !== undefined && rawScheme !== null && rawScheme !== '') {
-      return Number(rawScheme) < TEE_CODE_SCHEME_VERSION;
+    const scheme = Number(payload.tee_code_scheme ?? payload.teeCodeScheme ?? 0);
+    if (scheme >= TEE_CODE_SCHEME_VERSION) return false;
+    const ver = String(payload.app_version || '');
+    if (ver.startsWith('1.1.1.') || ver.startsWith('1.3.3.') || ver.startsWith('2.')) {
+      return false;
     }
     return true;
   }
@@ -394,13 +374,7 @@ export async function resetIndexedDBOnly() {
 }
 
 export function resetLocalStorageOnly() {
-  const savedDeviceId = localStorage.getItem(DEVICE_ID_KEY);
   localStorage.clear();
-  if (savedDeviceId) {
-    try {
-      localStorage.setItem(DEVICE_ID_KEY, savedDeviceId);
-    } catch (_) {}
-  }
   return { ok: true, mode: 'localstorage_only' };
 }
 
@@ -537,8 +511,7 @@ export async function seedInitialData() {
       player_name: '',
       handicap: 0,
       default_tee: null,
-      gender: '',
-      auto_save_hc: false
+      gender: ''
     });
   }
 
@@ -598,10 +571,6 @@ export async function createNewRound(roundInput) {
     weather: Number(roundInput.weather ?? 1),
     memo: roundInput.memo || '',
     status: 1,
-    completed_at: null,
-    edited_at: null,
-    last_edited_at: null,
-    is_edited: false,
     created_at: nowIso,
     updated_at: nowIso
   };
@@ -1033,11 +1002,7 @@ export async function mergePayloadIntoLocalDB(payload) {
   }
   saveDeviceSourcesMap(localSources);
 
-  const clonedTables = {};
-  for (const [k, v] of Object.entries(payload.tables)) {
-    clonedTables[k] = Array.isArray(v) ? v.map((row) => (row && typeof row === 'object' ? { ...row } : row)) : v;
-  }
-  const incTables = migrateTeeCodesInTables(clonedTables, payload);
+  const incTables = migrateTeeCodesInTables({ ...payload.tables }, payload);
   const masterStores = [
     'club_info',
     'course_info',
@@ -1082,9 +1047,6 @@ export async function mergePayloadIntoLocalDB(payload) {
         const extractedName = extractPlayerName(copy);
         if (!String(copy.player_name || '').trim() && extractedName) {
           copy.player_name = extractedName;
-        }
-        if (typeof copy.auto_save_hc !== 'boolean') {
-          copy.auto_save_hc = false;
         }
         if (Number(copy.id) !== 1 && !normalizeMasterName(extractedName)) {
           continue;
@@ -1169,10 +1131,7 @@ export async function mergePayloadIntoLocalDB(payload) {
   const localShotsByRoundId = new Map();
   for (const s of existingShots) {
     const linked = localCardIdToObj.get(Number(s.hole_card_id));
-    const rawRid = s.round_id ?? linked?.round_id;
-    if (rawRid === null || rawRid === undefined || rawRid === '') continue;
-    const rid = Number(rawRid);
-    if (!Number.isFinite(rid)) continue;
+    const rid = Number(s.round_id ?? linked?.round_id);
     if (!localShotsByRoundId.has(rid)) localShotsByRoundId.set(rid, []);
     localShotsByRoundId.get(rid).push(s);
   }
@@ -1186,7 +1145,7 @@ export async function mergePayloadIntoLocalDB(payload) {
       continue;
     }
 
-    const remapped = normalizeRoundRecord({ ...incRound, round_uid: uid });
+    const remapped = { ...incRound, round_uid: uid };
     if (remapped.tee_id && idMaps.tee_info?.has(Number(remapped.tee_id))) {
       remapped.tee_id = idMaps.tee_info.get(Number(remapped.tee_id));
     }
@@ -1311,10 +1270,7 @@ export async function mergePayloadIntoLocalDB(payload) {
       oldRoundIdToUid.get(Number(incShot.round_id)) ||
       (cKey ? cKey.split('__h')[0] : `round_${incShot.round_id}`);
     const matchedCard = cKey ? cardKeyToLocal.get(cKey) : null;
-    const rawHolePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
-    const hasValidHole = rawHolePart !== '' && rawHolePart !== null && rawHolePart !== undefined;
-    if (!cKey && !hasValidHole) continue; // hole_no 누락으로 인한 ${rUid}__h 충돌 방지
-    const holePart = hasValidHole ? rawHolePart : '';
+    const holePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
     const effectiveCardKey = cKey || `${rUid}__h${holePart}`;
     if (!incShotsByCardKey.has(effectiveCardKey)) incShotsByCardKey.set(effectiveCardKey, []);
     incShotsByCardKey.get(effectiveCardKey).push({ incShot, rUid, matchedCard, holePart });
@@ -1326,9 +1282,7 @@ export async function mergePayloadIntoLocalDB(payload) {
     const effectiveRoundId = s.round_id ?? linkedCard?.round_id;
     const parentRound = existingRounds.find((r) => Number(r.id) === Number(effectiveRoundId));
     const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${effectiveRoundId}`;
-    const rawHolePart = s.hole_no ?? linkedCard?.hole_no ?? '';
-    if (rawHolePart === '' || rawHolePart === null || rawHolePart === undefined) continue; // hole_no 누락 샷 충돌 방지
-    const holePart = rawHolePart;
+    const holePart = s.hole_no ?? linkedCard?.hole_no ?? '';
     const cKey = `${rUid}__h${holePart}`;
     if (!localShotsByCardKey.has(cKey)) localShotsByCardKey.set(cKey, []);
     localShotsByCardKey.get(cKey).push(s);
@@ -1394,16 +1348,10 @@ export async function mergePayloadIntoLocalDB(payload) {
         localByNo.set(Number(s.shot_no), s);
       }
     }
-    const shotTombstones = localTombstones?.shots || {};
     for (const incShot of incList) {
       const hasShotNo =
         incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
       const shotNoKey = hasShotNo ? Number(incShot.shot_no) : null;
-      const shotTombKey = hasShotNo ? `${rUid}:${matchedCard.hole_no}:${shotNoKey}` : null;
-      const incShotMs = parseTimeMs(incShot.updated_at || incShot.created_at);
-      if (shotTombKey && shotTombstones[shotTombKey] && parseTimeMs(shotTombstones[shotTombKey]) >= incShotMs) {
-        continue;
-      }
       const copy = {
         ...incShot,
         round_id: targetRoundId,
@@ -1556,20 +1504,11 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
         const rows = migratedTables[store];
         for (const row of rows) {
           const clean = sanitizePlainObject(row);
-          if (clean.id !== undefined && clean.id !== null && Number.isFinite(Number(clean.id))) {
-            clean.id = Number(clean.id);
-          }
           if (store === 'player_info') {
             const extractedName = extractPlayerName(clean);
             if (!String(clean.player_name || '').trim() && extractedName) {
               clean.player_name = extractedName;
             }
-            if (typeof clean.auto_save_hc !== 'boolean') {
-              clean.auto_save_hc = false;
-            }
-          } else if (store === 'rounds') {
-            const normRound = normalizeRoundRecord(clean);
-            Object.assign(clean, normRound);
           }
           const req = os.put(clean);
           req.onerror = (e) => {

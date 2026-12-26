@@ -42,7 +42,7 @@ export function migrateLegacyTeeCode(code) {
 
 export const GAME_MODES = {
   1: '일반 스트로크',
-  2: '좌충우돌'
+  2: '좌충우돌 (6홀 로테이션)'
 };
 
 export const GENDER_CODES = {
