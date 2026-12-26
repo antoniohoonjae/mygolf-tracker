@@ -1,8 +1,11 @@
 /**
  * codes.js (v1.1.1.0-261224)
  * 골프 스코어카드 앱 공통 코드 정의 및 한 줄 요약 단축 맵
+ * - [중요] game_logic.js와 연동되는 getContactLabel, getDirectionLabel, getCurveLabel 헬퍼 함수 export 포함
+ * - [중요] 프랑스 골프 표준 티박스 코드(화이트=2, 옐로우=3, 블루=4) 및 구버전 마이그레이션 맵 관리
  */
 
+// 티박스 코드 맵 (프랑스 표준 기준)
 export const TEE_CODES = {
   1: { label: '블랙', color: '#1f2937' },
   2: { label: '화이트', color: '#f3f4f6' },
@@ -13,9 +16,10 @@ export const TEE_CODES = {
 
 export const TEE_ORDER = [1, 2, 3, 4, 5];
 
+// DB 마이그레이션 기준 스키마 버전 (2 이상이면 프랑스 표준 적용 완료)
 export const TEE_CODE_SCHEME_VERSION = 2;
 
-// 구 티박스 코드(블루=2, 옐로우=4) -> 프랑스 표준(화이트=2, 옐로우=3, 블루=4)
+// [마이그레이션] 구 티박스 코드(블루=2, 화이트=3, 옐로우=4) -> 프랑스 표준(화이트=2, 옐로우=3, 블루=4)
 export const LEGACY_TEE_CODE_MAP = {
   1: 1,
   2: 4,
@@ -24,6 +28,10 @@ export const LEGACY_TEE_CODE_MAP = {
   5: 5
 };
 
+/**
+ * 티박스 코드 유효성 검증 및 숫자 정규화
+ * - 빈 값/0 이하/정의되지 않은 코드는 null 반환
+ */
 export function normalizeTeeCode(code) {
   if (code === null || code === undefined || code === '') return null;
   const num = Number(code);
@@ -31,6 +39,9 @@ export function normalizeTeeCode(code) {
   return Object.prototype.hasOwnProperty.call(TEE_CODES, num) ? num : null;
 }
 
+/**
+ * 구버전 티박스 코드를 신버전(프랑스 표준) 코드로 변환
+ */
 export function migrateLegacyTeeCode(code) {
   if (code === null || code === undefined || code === '') return null;
   const num = Number(code);
@@ -57,6 +68,7 @@ export const WEATHER_CODES = {
   4: '비/소나기 🌧️'
 };
 
+// 클럽 코드 (10: DR, 2x: Wood, 3x: Utility, 4x: Iron, 5x~60: Wedge, 90: Putter)
 export const CLUB_CODES = {
   10: { short: 'DR', name: '드라이버' },
   21: { short: '3W', name: '3번 우드' },
@@ -191,6 +203,36 @@ export const SHORT_CURVE_CODES = {
   4: '악훅'
 };
 
+/**
+ * [수정 완료] 컨택 코드 -> 라벨 반환 헬퍼 함수
+ * - game_logic.js 임포트 오류 해결용으로 추가
+ */
+export function getContactLabel(code) {
+  if (code === null || code === undefined || code === '') return '-';
+  const num = Number(code);
+  return CONTACT_CODES[num] || `컨택 #${num}`;
+}
+
+/**
+ * [수정 완료] 출발 방향 코드 -> 라벨 반환 헬퍼 함수
+ * - game_logic.js 임포트 오류 해결용으로 추가
+ */
+export function getDirectionLabel(code) {
+  if (code === null || code === undefined || code === '') return '-';
+  const num = Number(code);
+  return DIRECTION_CODES[num] || `방향 #${num}`;
+}
+
+/**
+ * [수정 완료] 구질(커브) 코드 -> 라벨 반환 헬퍼 함수
+ * - game_logic.js 임포트 오류 해결용으로 추가
+ */
+export function getCurveLabel(code) {
+  if (code === null || code === undefined || code === '') return '-';
+  const num = Number(code);
+  return CURVE_CODES[num] || `구질 #${num}`;
+}
+
 export const PENALTY_CODES = {
   0: '없음 (0타)',
   1: '+1 벌타 (해저드/언플레이어블)',
@@ -223,7 +265,8 @@ export const SHORT_RESULT_SPOT_BASE = {
   99: '홀인'
 };
 
-// GS 러프(90) + 우앞(9) = 99로 홀인(99)과 충돌하던 버그 수정: 홀인은 99 유지, GS 러프 존 코드를 100으로 분리
+// [중요] GS 러프(90) + 우앞(9) = 99로 홀인(99)과 충돌하던 버그 수정:
+// 홀인은 99 유지, GS 러프 존 코드를 100으로 분리 (101~109 사용)
 export const RESULT_SPOT_ZONES = {
   60: 'GS 벙커 (30m내)',
   70: 'On Green (핀중심)',
@@ -262,6 +305,10 @@ export const SHORT_GRID_3X3_LABELS = {
   9: '우앞'
 };
 
+/**
+ * 낙하지점 코드(result_spot)를 전체 라벨로 변환
+ * - 기존 저장 데이터(90~98: 구 GS 러프 코드) 하위호환 처리 포함
+ */
 export function getResultSpotLabel(code) {
   if (code === null || code === undefined || code === '') return '-';
   const num = Number(code);
@@ -290,6 +337,9 @@ export function getResultSpotLabel(code) {
   return `위치 코드 #${num}`;
 }
 
+/**
+ * 낙하지점 코드(result_spot)를 한 줄 요약용 단축 라벨로 변환
+ */
 export function getShortResultSpotLabel(code) {
   if (code === null || code === undefined || code === '') return '-';
   const num = Number(code);
@@ -313,6 +363,9 @@ export function getShortResultSpotLabel(code) {
   return SHORT_RESULT_SPOT_ZONES[num] || `#${num}`;
 }
 
+/**
+ * 이전 샷의 낙하지점(result_spot)을 다음 샷의 시작 라이(lie_code)로 자동 매핑
+ */
 export function spotToLieCode(spotCode) {
   if (spotCode === null || spotCode === undefined || spotCode === '') return null;
   const num = Number(spotCode);
@@ -328,6 +381,9 @@ export function spotToLieCode(spotCode) {
   return null;
 }
 
+/**
+ * 라이 코드(lie_code)를 기본 낙하지점(result_spot) 코드로 역매핑
+ */
 export function lieToSpotCode(lieCode) {
   if (lieCode === null || lieCode === undefined || lieCode === '') return null;
   const num = Number(lieCode);
