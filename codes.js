@@ -225,10 +225,10 @@ export const SHORT_RESULT_SPOT_BASE = {
 
 // GS 러프(90) + 우앞(9) = 99로 홀인(99)과 충돌하던 버그 수정: 홀인은 99 유지, GS 러프 존 코드를 100으로 분리
 export const RESULT_SPOT_ZONES = {
-  60: 'GS 벙커 (30m내)',
-  70: 'On Green (핀중심)',
+  70: 'On Green (핀 위치 중심)',
   80: '프린지 (Fringe)',
-  100: 'GS 러프 (30m내)'
+  100: 'GS 러프 (30m내)',
+  60: 'GS 벙커 (30m내)'
 };
 
 export const SHORT_RESULT_SPOT_ZONES = {

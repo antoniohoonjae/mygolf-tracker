@@ -800,6 +800,33 @@ async function renderHomeTab(container) {
     if (dtPopover) dtPopover.style.display = 'none';
   });
 
+  const syncCompanionDuplicateOptions = () => {
+    const selects = Array.from(container.querySelectorAll('.comp-select'));
+    const chosenByIdx = new Map();
+    selects.forEach((sel) => {
+      const idx = String(sel.dataset.idx || '');
+      const val = String(sel.value || '').trim();
+      if (val) chosenByIdx.set(idx, val);
+    });
+
+    selects.forEach((sel) => {
+      const myIdx = String(sel.dataset.idx || '');
+      const myVal = String(sel.value || '').trim();
+      const takenByOthers = new Set(
+        Array.from(chosenByIdx.entries())
+          .filter(([idx]) => idx !== myIdx)
+          .map(([, val]) => val)
+      );
+      Array.from(sel.options).forEach((opt) => {
+        if (!opt.value) {
+          opt.disabled = false;
+          return;
+        }
+        opt.disabled = opt.value !== myVal && takenByOthers.has(opt.value);
+      });
+    });
+  };
+
   container.querySelectorAll('.comp-select').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       const idx = e.target.dataset.idx;
@@ -812,8 +839,10 @@ async function renderHomeTab(container) {
       if (teeSel) {
         teeSel.value = selectedOpt?.dataset?.tee || '';
       }
+      syncCompanionDuplicateOptions();
     });
   });
+  syncCompanionDuplicateOptions();
 
   const newRoundForm = document.getElementById('new-round-form');
   if (newRoundForm) {
@@ -852,6 +881,12 @@ async function renderHomeTab(container) {
           showToast(`${formatPlayerName(p)}님의 티박스가 설정되지 않았습니다.`);
           return;
         }
+      }
+
+      const nonEmptyCompIds = [c1, c2, c3].map((v) => String(v || '').trim()).filter(Boolean);
+      if (new Set(nonEmptyCompIds).size !== nonEmptyCompIds.length) {
+        showToast('동반자는 중복으로 선택할 수 없습니다.');
+        return;
       }
 
       if (gameMode === 2 && (!c1 || !c2 || !c3)) {
@@ -1155,6 +1190,44 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
             `;
           })
           .join('')}
+      </div>
+    </div>
+
+    <div id="hole-info-edit-modal" style="display:none; position:fixed; inset:0; z-index:300; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:16px;">
+      <div style="width:100%; max-width:420px; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">
+            Hole ${currentCard.hole_no} 정보 수정 (이 라운드만)
+          </h3>
+          <button type="button" id="btn-close-hole-edit-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+        </div>
+        <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px 0;">
+          마스터 구장 정보는 유지되며, 현재 라운드의 홀 정보만 변경됩니다. (기존 샷 기록 유지)
+        </p>
+        <form id="hole-info-edit-form" style="display:grid; gap:10px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Par</label>
+            <select name="par" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="3" ${Number(currentCard.par) === 3 ? 'selected' : ''}>3</option>
+              <option value="4" ${Number(currentCard.par) === 4 ? 'selected' : ''}>4</option>
+              <option value="5" ${Number(currentCard.par) === 5 ? 'selected' : ''}>5</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">핸디캡 (HCP 1~18)</label>
+            <input type="number" name="handicap" min="1" max="18" value="${Number(currentCard.handicap || currentCard.hole_no)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">거리 (m)</label>
+            <input type="number" name="distance" min="30" max="800" value="${Number(currentCard.distance || 350)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <button type="button" id="btn-cancel-hole-edit-modal" class="btn btn-outline" style="flex:1; min-height:40px;">취소</button>
+            <button type="submit" class="btn btn-primary" style="flex:1; min-height:40px;">저장</button>
+          </div>
+        </form>
       </div>
     </div>
   `;
@@ -1605,20 +1678,21 @@ async function renderRoundTab(container) {
     </div>
 
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-        <button type="button" class="btn btn-outline" id="btn-prev-hole" style="min-height:40px; padding:6px 12px;">
-          ◀ 이전
-        </button>
-        <div style="text-align:center; min-width:0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+        <div style="min-width:0;">
           <div style="font-size:20px; font-weight:800; color:var(--primary);">
-            Hole ${currentCard.hole_no} · Par ${currentCard.par}
+            Hole ${currentCard.hole_no} · Par ${currentCard.par}${
+              currentCard.is_custom_override
+                ? ` <span style="font-size:11px; background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:999px; vertical-align:middle;">수동수정</span>`
+                : ''
+            }
           </div>
           <div style="font-size:12px; color:var(--text-sub); font-weight:600;">
             ${currentCard.distance}m · HCP ${currentCard.handicap}
           </div>
         </div>
-        <button type="button" class="btn btn-outline" id="btn-next-hole" style="min-height:40px; padding:6px 12px;">
-          다음 ▶
+        <button type="button" class="btn btn-outline" id="btn-open-hole-edit-modal" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700; color:var(--primary); border-color:var(--primary-light);">
+          ✎ 홀 정보 수정
         </button>
       </div>
 
@@ -2061,7 +2135,7 @@ async function renderRoundTab(container) {
                       }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
                     isZoneActive ? '#fff' : 'var(--text-main)'
                   }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
-                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀중심)', '\n(핀중심)')).replace('\n', '<br>')}
+                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀 위치 중심)', '\n(핀 위치 중심)')).replace('\n', '<br>')}
                     </button>
                   `;
                 })
@@ -2126,17 +2200,47 @@ async function renderRoundTab(container) {
     });
   });
 
-  document.getElementById('btn-prev-hole')?.addEventListener('click', async () => {
-    state.selectedHoleNo =
-      state.selectedHoleNo > 1 ? state.selectedHoleNo - 1 : holeCards.length;
-    resetShotDraft();
-    await renderCurrentTab();
+  const holeEditModal = document.getElementById('hole-info-edit-modal');
+  const closeHoleEditModal = () => {
+    if (holeEditModal) holeEditModal.style.display = 'none';
+  };
+  document.getElementById('btn-open-hole-edit-modal')?.addEventListener('click', () => {
+    if (holeEditModal) holeEditModal.style.display = 'flex';
+  });
+  document.getElementById('btn-close-hole-edit-modal')?.addEventListener('click', closeHoleEditModal);
+  document.getElementById('btn-cancel-hole-edit-modal')?.addEventListener('click', closeHoleEditModal);
+  holeEditModal?.addEventListener('click', (e) => {
+    if (e.target === holeEditModal) closeHoleEditModal();
   });
 
-  document.getElementById('btn-next-hole')?.addEventListener('click', async () => {
-    state.selectedHoleNo =
-      state.selectedHoleNo < holeCards.length ? state.selectedHoleNo + 1 : 1;
-    resetShotDraft();
+  document.getElementById('hole-info-edit-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const nextPar = Number(fd.get('par'));
+    const nextHcp = Number(fd.get('handicap'));
+    const nextDist = Number(fd.get('distance'));
+    if (![3, 4, 5].includes(nextPar)) {
+      showToast('Par는 3, 4, 5 중 선택해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(nextHcp) || nextHcp < 1 || nextHcp > 18) {
+      showToast('핸디캡(HCP)은 1~18 사이로 입력해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(nextDist) || nextDist < 30 || nextDist > 800) {
+      showToast('거리(m)는 30~800 사이로 입력해 주세요.');
+      return;
+    }
+
+    currentCard.par = nextPar;
+    currentCard.handicap = nextHcp;
+    currentCard.distance = nextDist;
+    currentCard.is_custom_override = true;
+    currentCard.manual_edited = true;
+    await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
+    closeHoleEditModal();
+    showToast(`Hole ${currentCard.hole_no} 정보가 이 라운드에만 반영되었습니다.`);
     await renderCurrentTab();
   });
 
@@ -3604,6 +3708,42 @@ async function renderCoursesAndPlayersTab(container) {
             course_id: targetCourseId,
             ...h
           });
+        }
+
+        const nextCr = Number(fd.get('course_rating'));
+        const nextSr = Number(fd.get('slope_rating'));
+        const activeRounds = rounds.filter(
+          (r) =>
+            Number(r.status) === 1 &&
+            (Number(r.tee_id) === Number(editingTee.id) ||
+              (targetCourseId != null && Number(r.course_id) === Number(targetCourseId) && Number(r.tee_id) === Number(editingTee.id)))
+        );
+
+        if (activeRounds.length > 0) {
+          const applyToActive = confirm(
+            `진행 중인 라운드 ${activeRounds.length}건이 있습니다.\n변경된 구장 정보(CR ${nextCr} / SR ${nextSr}, 홀 정보)를 진행 중 라운드에도 반영하시겠습니까?\n(수동 수정한 홀은 보호되며, 기존 샷 기록은 유지됩니다.)`
+          );
+          if (applyToActive) {
+            const holeMap = new Map(holesPayload.map((h) => [Number(h.hole_no), h]));
+            const allCards = await getAll('hole_cards');
+            for (const r of activeRounds) {
+              r.course_rating = nextCr;
+              r.slope_rating = nextSr;
+              r.course_id = targetCourseId;
+              await touchRoundUpdatedAt(r);
+
+              const rCards = allCards.filter((hc) => Number(hc.round_id) === Number(r.id));
+              for (const hc of rCards) {
+                if (hc.is_custom_override || hc.manual_edited) continue;
+                const mh = holeMap.get(Number(hc.hole_no));
+                if (!mh) continue;
+                hc.par = Number(mh.par);
+                hc.handicap = Number(mh.handicap);
+                hc.distance = Number(mh.distance);
+                await putRecord('hole_cards', hc);
+              }
+            }
+          }
         }
 
         state.editingTeeId = null;
