@@ -3489,28 +3489,109 @@ async function renderCoursesAndPlayersTab(container) {
         }
         const manualPar = Number(fd.get('manual_par') || totalPar);
 
+        const nowEditIso = new Date().toISOString();
+        const oldClubKey = editingClub ? getMasterKey('club_info', editingClub) : null;
+        const oldCourseKey = editingCourse ? getMasterKey('course_info', editingCourse) : null;
+        const oldTeeKey = getMasterKey('tee_info', editingTee);
+
+        let targetClubId = editingClub ? editingClub.id : null;
         if (editingClub) {
-          await putRecord('club_info', {
-            ...editingClub,
-            name: clubName
-          });
+          const isClubNameChanged = normalizeText(editingClub.name) !== normalizeText(clubName);
+          const otherCoursesInClub = courses.filter(
+            (c) => Number(c.club_id) === Number(editingClub.id) && (!editingCourse || Number(c.id) !== Number(editingCourse.id))
+          );
+          const otherTeesInEditingCourse = editingCourse
+            ? tees.filter((t) => Number(t.course_id) === Number(editingCourse.id) && Number(t.id) !== Number(editingTee.id))
+            : [];
+          const isClubShared = otherCoursesInClub.length > 0 || otherTeesInEditingCourse.length > 0;
+
+          if (isClubNameChanged) {
+            const matchedExistingClub = clubs.find(
+              (cl) => Number(cl.id) !== Number(editingClub.id) && normalizeText(cl.name) === normalizeText(clubName)
+            );
+            if (isClubShared) {
+              if (matchedExistingClub) {
+                targetClubId = matchedExistingClub.id;
+              } else {
+                targetClubId = await addRecord('club_info', {
+                  name: clubName,
+                  address: editingClub.address || '',
+                  tel: editingClub.tel || '',
+                  email: editingClub.email || ''
+                });
+              }
+            } else {
+              const updatedClub = { ...editingClub, name: clubName };
+              const newClubKey = getMasterKey('club_info', updatedClub);
+              if (oldClubKey && newClubKey && oldClubKey !== newClubKey) {
+                recordMasterTombstone('club_info', oldClubKey, nowEditIso);
+              }
+              await putRecord('club_info', updatedClub);
+            }
+          }
         }
 
+        let targetCourseId = editingCourse ? editingCourse.id : editingTee.course_id;
         if (editingCourse) {
-          await putRecord('course_info', {
-            ...editingCourse,
-            name: courseName,
-            hole_count: holeCount,
-            par: manualPar
-          });
+          const otherTeesInCourse = tees.filter(
+            (t) => Number(t.course_id) === Number(editingCourse.id) && Number(t.id) !== Number(editingTee.id)
+          );
+          const isCourseChanged =
+            Number(targetClubId) !== Number(editingCourse.club_id) ||
+            normalizeText(editingCourse.name) !== normalizeText(courseName) ||
+            Number(editingCourse.hole_count || 18) !== holeCount ||
+            Number(editingCourse.par || 0) !== manualPar;
+
+          if (otherTeesInCourse.length > 0 && isCourseChanged) {
+            const matchedExistingCourse = courses.find(
+              (c) =>
+                Number(c.id) !== Number(editingCourse.id) &&
+                Number(c.club_id) === Number(targetClubId) &&
+                normalizeText(c.name) === normalizeText(courseName) &&
+                Number(c.hole_count || 18) === holeCount
+            );
+            if (matchedExistingCourse) {
+              targetCourseId = matchedExistingCourse.id;
+              await putRecord('course_info', {
+                ...matchedExistingCourse,
+                par: manualPar
+              });
+            } else {
+              targetCourseId = await addRecord('course_info', {
+                club_id: targetClubId,
+                name: courseName,
+                hole_count: holeCount,
+                par: manualPar
+              });
+            }
+          } else {
+            const updatedCourse = {
+              ...editingCourse,
+              club_id: targetClubId,
+              name: courseName,
+              hole_count: holeCount,
+              par: manualPar
+            };
+            const newCourseKey = getMasterKey('course_info', updatedCourse);
+            if (oldCourseKey && newCourseKey && oldCourseKey !== newCourseKey) {
+              recordMasterTombstone('course_info', oldCourseKey, nowEditIso);
+            }
+            await putRecord('course_info', updatedCourse);
+          }
         }
 
-        await putRecord('tee_info', {
+        const updatedTee = {
           ...editingTee,
+          course_id: targetCourseId,
           tee_code: teeCode,
           course_rating: Number(fd.get('course_rating')),
           slope_rating: Number(fd.get('slope_rating'))
-        });
+        };
+        const newTeeKey = getMasterKey('tee_info', updatedTee);
+        if (oldTeeKey && newTeeKey && oldTeeKey !== newTeeKey) {
+          recordMasterTombstone('tee_info', oldTeeKey, nowEditIso);
+        }
+        await putRecord('tee_info', updatedTee);
 
         const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
         for (const h of targetHoles) {
@@ -3520,7 +3601,7 @@ async function renderCoursesAndPlayersTab(container) {
         for (const h of holesPayload) {
           await addRecord('hole_info', {
             tee_id: editingTee.id,
-            course_id: editingCourse ? editingCourse.id : editingTee.course_id,
+            course_id: targetCourseId,
             ...h
           });
         }
