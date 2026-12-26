@@ -1,335 +1,559 @@
 /**
  * app.js (v1.1.1.0-261224)
- * MyGolf Tracker 메인 컨트롤러
- * - initApp() 완료 후 초기 홈 화면 렌더링 및 하단 5개 탭(.nav-btn) 전환 핸들러 연결
- * - 완료 라운드 수정 동기화, 동반자/내 HC 자동 계산, 홀 정보 편집, 손실/리커버리 통계 로직 포함
+ * - 구장 입력 시 실시간 이름 확인/중복 알림 배지 및 구장·티박스 삭제 확인/Tombstone(삭제 이력) 기록 추가
+ * 메인 화면 라우팅, 구장/동반자 관리, 모바일 원터치 스코어카드, 드라이브 연결 해제 및 로컬 초기화
+ * - player_info 이름 필드 player_name 우선 + second_name/first_name 폴백 정리
+ * - 온라인 복귀 시 대기 큐(mygolf_dirty_round_uids) 자동 재전송
+ * - 라운드 삭제 시 Tombstone 기록(recordRoundTombstone)
+ * - 드라이브 동기화 탭에서 원격 modifiedTime vs 로컬 syncedAt 비교 및 대기 큐 경고 UI 표시
+ * - 새 구장 등록 시 중복 구장·코스·티박스 확인 및 폼 중복 제출 방지
  */
+
+import {
+  TEE_CODES,
+  TEE_ORDER,
+  GENDER_CODES,
+  GAME_MODES,
+  WEATHER_CODES,
+  CLUB_CODES,
+  LIE_CODES,
+  AIMING_CODES,
+  CONTACT_CODES,
+  CONTACT_ORDER,
+  DIRECTION_CODES,
+  DIRECTION_ORDER,
+  CURVE_CODES,
+  CURVE_ORDER,
+  RESULT_SPOT_BASE,
+  RESULT_SPOT_ZONES,
+  GRID_3X3_LABELS,
+  PENALTY_CODES,
+  getResultSpotLabel,
+  spotToLieCode,
+  lieToSpotCode,
+  normalizeTeeCode
+} from './codes.js';
 
 import {
   getAll,
   getById,
+  getByIndex,
+  addRecord,
   putRecord,
-  updateHoleCardInfo,
+  deleteRecord,
+  createNewRound,
   ensureRoundUid,
-  initDB,
-  seedInitialData,
-  migrateLocalTeeCodesIfNeeded
+  stampUpdatedAt,
+  recordRoundTombstone,
+  recordMasterTombstone,
+  getMasterKey,
+  resetIndexedDBOnly,
+  resetLocalStorageOnly,
+  resetAllLocalData,
+  migrateLocalTeeCodesIfNeeded,
+  safeParseJSON
 } from './db.js';
+
 import {
+  calculateRoundStats,
+  calculateJwachongudol,
+  resolvePartnerIndex,
   deriveHoleMetricsFromShots,
-  calculateCompanionHandicapV1,
+  getShotFormattedParts,
+  analyzeShotTendencies,
+  calculateLossAndRecoveryStats,
   calculateAverageScoreHandicap,
-  calculateLossAndRecoveryStats
+  calculateCompanionHandicapV1,
+  calculateScoreDifferential
 } from './game_logic.js';
-import { syncOnRoundFinished, markRoundDirty, getDirtyRoundUids } from './drive.js';
 
-let currentAccessToken = null;
-let currentTab = 'home';
+import {
+  APP_VERSION,
+  AUTHORIZED_JS_ORIGIN,
+  isGoogleDriveLoggedIn,
+  hasValidAccessToken,
+  loginGoogleDrive,
+  disconnectGoogleDrive,
+  mergePendingAndSyncBackup,
+  runDailyInitialPullIfNeeded,
+  syncOnRoundFinished,
+  flushDirtyRoundsIfOnline,
+  getDirtyRoundUids,
+  getLocalSyncMeta,
+  downloadLocalBackupFile,
+  restoreFromLocalFile
+} from './drive.js';
 
-export function setDriveAccessToken(token) {
-  currentAccessToken = token || null;
+const state = {
+  currentTab: 'home',
+  roundViewMode: 'list', // 'list' | 'detail' (스코어카드 2단계 흐름)
+  statsView: 'stats', // 'stats' | 'bag' 분리
+  activeRoundId: null,
+  selectedHoleNo: 1,
+  editingShotId: null,
+  lastSyncedEditingShotId: null,
+  editingTeeId: null,
+  editingPlayerId: null,
+  editingCompletedRound: false,
+  shotDraftZone: null,
+  shotDraftGridPos: null,
+  draftLie: null,
+  draftSpot: null
+};
+
+const TROUBLE_TEXT_COLOR = '#8b3a2b';
+const SHOT_FORMAT_GUIDE = '클럽 | 라이 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
+let onlineListenerBound = false;
+
+export function showToast(message, duration = 2400) {
+  const toastEl = document.getElementById('app-toast');
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  clearTimeout(toastEl._timer);
+  toastEl._timer = setTimeout(() => {
+    toastEl.classList.remove('show');
+  }, duration);
 }
 
-/**
- * 간단한 토스트 메시지 표시
- */
-export function showToast(message, durationMs = 2400) {
-  const toast = document.getElementById('app-toast');
-  if (!toast) return;
-  toast.textContent = message;
-  toast.classList.add('show');
-  window.clearTimeout(toast._timer);
-  toast._timer = window.setTimeout(() => {
-    toast.classList.remove('show');
-  }, durationMs);
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-/**
- * 완료 라운드 수정 후 안전하게 동기화 await 처리
- */
-export async function handleCompletedRoundEdited(roundId) {
-  const round = await getById('rounds', Number(roundId));
-  if (!round) return { ok: false, reason: 'round_not_found' };
+function normalizeText(str) {
+  return String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
 
+function isClubNameMatched(existingClubName, inputClubName) {
+  const a = normalizeText(existingClubName);
+  const b = normalizeText(inputClubName);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const shorter = Math.min(a.length, b.length);
+  const longer = Math.max(a.length, b.length);
+  if (shorter >= 4 && shorter / longer >= 0.6) {
+    return a.includes(b) || b.includes(a);
+  }
+  return false;
+}
+
+
+function recordDeletedCourseInfo({ clubName, courseName, teeCode, teeId, courseId, clubId, usedRoundCount = 0 }) {
+  try {
+    const key = 'mygolf_deleted_courses_log';
+    const raw = localStorage.getItem(key);
+    const list = raw ? JSON.parse(raw) : [];
+    const entry = {
+      deleted_at: new Date().toISOString(),
+      club_name: clubName || '',
+      course_name: courseName || '',
+      tee_code: teeCode != null ? Number(teeCode) : null,
+      tee_id: teeId != null ? Number(teeId) : null,
+      course_id: courseId != null ? Number(courseId) : null,
+      club_id: clubId != null ? Number(clubId) : null,
+      used_round_count: Number(usedRoundCount || 0)
+    };
+    list.unshift(entry);
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 100)));
+  } catch (_) {}
+}
+
+function getDeletedCoursesLog() {
+  const list = safeParseJSON(localStorage.getItem('mygolf_deleted_courses_log'), []);
+  return Array.isArray(list) ? list : [];
+}
+
+function findDuplicateCourseTee({
+  clubName,
+  courseName,
+  teeCode,
+  clubs,
+  courses,
+  tees,
+  excludeTeeId = null
+}) {
+  const normCourse = normalizeText(courseName);
+  const targetTeeCode = Number(teeCode);
+
+  for (const t of tees) {
+    if (excludeTeeId != null && Number(t.id) === Number(excludeTeeId)) continue;
+    if (Number(t.tee_code) !== targetTeeCode) continue;
+
+    const course = courses.find((c) => Number(c.id) === Number(t.course_id));
+    if (!course) continue;
+    if (normalizeText(course.name) !== normCourse) continue;
+
+    const club = clubs.find((cl) => Number(cl.id) === Number(course.club_id));
+    if (!club) continue;
+
+    if (isClubNameMatched(club.name, clubName)) {
+      return {
+        tee: t,
+        course,
+        club
+      };
+    }
+  }
+  return null;
+}
+
+function renderColoredShotLineHtml(shot) {
+  const p = getShotFormattedParts(shot);
+  const isAnyTrouble =
+    p.isTroubleLie || p.isTroubleContact || p.isTroubleCurve || p.isTroubleSpot || p.isTroublePenalty;
+  const red = (text, active) =>
+    active
+      ? `<span style="color:${TROUBLE_TEXT_COLOR}; font-weight:800;">${escapeHtml(text)}</span>`
+      : escapeHtml(text);
+
+  const wrapWeight = isAnyTrouble ? '700' : '400';
+  return `<span style="font-weight:${wrapWeight};"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
+    p.lie,
+    p.isTroubleLie
+  )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
+    p.contact,
+    p.isTroubleContact
+  )} | ${escapeHtml(p.dir)} | ${red(p.curve, p.isTroubleCurve)} | ${red(
+    p.spot,
+    p.isTroubleSpot
+  )} | ${red(p.penalty, p.isTroublePenalty)}</span>`;
+}
+
+function getTodayISO() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offset).toISOString().slice(0, 10);
+}
+
+async function touchRoundUpdatedAt(round, options = {}) {
+  if (!round || typeof round !== 'object') return;
   const nowIso = new Date().toISOString();
   round.round_uid = ensureRoundUid(round);
-  round.is_edited = true;
-  round.edited_at = nowIso;
-  round.last_edited_at = nowIso;
-  round.updated_at = nowIso;
-
+  if (Number(round.status) === 2 && (options.isEdit || state.editingCompletedRound)) {
+    // 완료 라운드 수정 시 completed_at 보존, edited_at / last_edited_at / is_edited 갱신
+    round.edited_at = nowIso;
+    round.last_edited_at = nowIso;
+    round.is_edited = true;
+  }
+  stampUpdatedAt(round, nowIso);
   await putRecord('rounds', round);
-  markRoundDirty(round.round_uid);
-
-  if (currentAccessToken) {
-    return await syncOnRoundFinished(currentAccessToken, round.id);
-  }
-  return { ok: true, localOnly: true };
 }
 
-/**
- * 동반자 HC 업데이트 (round_uid 기준 중복 반영 방지)
- */
-export async function recalculateAndSaveCompanionHandicaps() {
-  const [players, rounds, holeCards] = await Promise.all([
-    getAll('player_info'),
-    getAll('rounds'),
-    getAll('hole_cards')
-  ]);
+function showHcConfirmModal({ curHc, nextHc, avgScore, roundCount }) {
+  return new Promise((resolve) => {
+    const existing = document.getElementById('hc-confirm-modal');
+    if (existing) existing.remove();
 
-  const cardsByRound = new Map();
-  for (const hc of holeCards) {
-    const rid = Number(hc.round_id);
-    if (!cardsByRound.has(rid)) cardsByRound.set(rid, []);
-    cardsByRound.get(rid).push(hc);
-  }
+    const overlay = document.createElement('div');
+    overlay.id = 'hc-confirm-modal';
+    overlay.style.cssText =
+      'position:fixed; inset:0; z-index:300; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; padding:16px;';
+    overlay.innerHTML = `
+      <div style="background:#fff; border-radius:14px; padding:18px; width:100%; max-width:340px; box-shadow:0 12px 32px rgba(0,0,0,0.2);">
+        <h3 style="margin:0 0 8px 0; font-size:16px; color:var(--primary);">내 정보 HC 업데이트 확인</h3>
+        <p style="margin:0 0 12px 0; font-size:13px; color:var(--text-main); line-height:1.5;">
+          완료된 ${roundCount}라운드 평균 총타(${avgScore}) 기준 계산 HC가 현재 저장된 값과 다릅니다.<br/>
+          <strong>현재 HC: ${curHc} → 계산 HC: ${nextHc}</strong> (평균 총타 - 72, 소수점 버림)
+        </p>
+        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-sub); margin-bottom:14px; cursor:pointer;">
+          <input type="checkbox" id="hc-auto-save-chk" style="width:16px; height:16px;" />
+          <span>앞으로 자동 저장 (모달 없이 반영)</span>
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button type="button" id="btn-hc-modal-cancel" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;">유지</button>
+          <button type="button" id="btn-hc-modal-save" class="btn btn-primary" style="flex:1; min-height:40px; font-size:13px;">저장</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
 
-  for (const p of players) {
-    if (Number(p.id) === 1 || !p.auto_save_hc) continue;
-    const { nextHandicap, appliedRoundUids } = calculateCompanionHandicapV1(
-      p,
-      rounds,
-      cardsByRound
-    );
-    await putRecord('player_info', {
-      ...p,
-      handicap: nextHandicap,
-      hc_applied_round_uids: appliedRoundUids
-    });
-  }
-}
+    const finish = (apply) => {
+      const autoSave = Boolean(document.getElementById('hc-auto-save-chk')?.checked);
+      overlay.remove();
+      resolve({ apply, autoSave });
+    };
 
-/**
- * 내 HC 자동 계산 (include_in_stats !== false & 실제 코스 Par 합계 기준)
- */
-export async function recalculateMyHandicap() {
-  const [players, rounds, holeCards] = await Promise.all([
-    getAll('player_info'),
-    getAll('rounds'),
-    getAll('hole_cards')
-  ]);
-  const me = players.find((p) => Number(p.id) === 1);
-  if (!me || !me.auto_save_hc) return null;
-
-  const avgHc = calculateAverageScoreHandicap(rounds, holeCards);
-  if (avgHc !== null) {
-    await putRecord('player_info', { ...me, handicap: avgHc });
-  }
-  return avgHc;
-}
-
-/**
- * 홀 정보 편집 저장 (Par 3~5 검증 + 샷 기반 FIR/GIR 자동 재계산)
- */
-export async function saveHoleEditModal(holeCardId, { par, handicap, distance }) {
-  const nextPar = Number(par);
-  if (![3, 4, 5].includes(nextPar)) {
-    throw new Error('Par 값은 3, 4, 5만 입력할 수 있습니다.');
-  }
-
-  const card = await getById('hole_cards', Number(holeCardId));
-  if (!card) return null;
-
-  const allShots = await getAll('shots');
-  const holeShots = allShots.filter((s) => Number(s.hole_card_id) === Number(card.id));
-
-  let nextFir = nextPar === 3 ? null : card.fir;
-  let nextGir = card.gir;
-
-  if (holeShots.length > 0) {
-    const derived = deriveHoleMetricsFromShots(nextPar, holeShots);
-    nextFir = nextPar === 3 ? null : derived.fir;
-    nextGir = derived.gir;
-  }
-
-  return await updateHoleCardInfo(holeCardId, {
-    par: nextPar,
-    handicap: Number(handicap),
-    distance: Number(distance),
-    fir: nextFir,
-    gir: nextGir
+    document.getElementById('btn-hc-modal-cancel')?.addEventListener('click', () => finish(false));
+    document.getElementById('btn-hc-modal-save')?.addEventListener('click', () => finish(true));
   });
 }
 
-/**
- * 통계 탭용 손실/리커버리 지표 카드 렌더링
- */
-export async function renderLossAndRecoveryStatsCard(containerEl) {
-  if (!containerEl) return;
-  const [rounds, holeCards, shots] = await Promise.all([
-    getAll('rounds'),
-    getAll('hole_cards'),
-    getAll('shots')
-  ]);
+function getPlayerRawName(player) {
+  if (!player) return '';
+  const unified = String(player.player_name || '').trim();
+  if (unified) return unified;
+  const legacy = `${player.second_name || ''}${player.first_name || ''}`.trim();
+  if (legacy) return legacy;
+  const fallbackName = String(player.name || '').trim();
+  return fallbackName;
+}
 
-  const stats = calculateLossAndRecoveryStats(rounds, holeCards, shots);
+function compareAlpha(a, b) {
+  return String(a || '').localeCompare(String(b || ''), ['ko', 'en'], {
+    sensitivity: 'base',
+    numeric: true
+  });
+}
 
-  const fmtPct = (v) => (v !== null ? `${v}%` : '-');
-  const fmtOver = (v) => (v !== null ? (v > 0 ? `+${v}` : `${v}`) : '-');
+function sortTeesAlphabetically(tees, courses, clubs) {
+  return [...tees].sort((a, b) => {
+    const cA = courses.find((c) => Number(c.id) === Number(a.course_id));
+    const clA = cA ? clubs.find((cl) => Number(cl.id) === Number(cA.club_id)) : null;
+    const cB = courses.find((c) => Number(c.id) === Number(b.course_id));
+    const clB = cB ? clubs.find((cl) => Number(cl.id) === Number(cB.club_id)) : null;
+    const byClub = compareAlpha(clA?.name || '', clB?.name || '');
+    if (byClub !== 0) return byClub;
+    const byCourse = compareAlpha(cA?.name || '', cB?.name || '');
+    if (byCourse !== 0) return byCourse;
+    return TEE_ORDER.indexOf(Number(a.tee_code)) - TEE_ORDER.indexOf(Number(b.tee_code));
+  });
+}
 
-  const lossHtml = stats.topLossReasons.length
-    ? stats.topLossReasons
-        .map((item, idx) => `<li>${idx + 1}. ${item.reason} (${item.count}회)</li>`)
-        .join('')
-    : '<li>기록된 손실 원인이 없습니다.</li>';
+function sortPlayersAlphabetically(players) {
+  return [...players].sort((a, b) => compareAlpha(formatPlayerName(a), formatPlayerName(b)));
+}
 
-  const comboHtml = stats.directionCurveSummary.length
-    ? stats.directionCurveSummary
-        .map((item) => `<li>${item.combo} (${item.count}회)</li>`)
-        .join('')
-    : '<li>방향+구질 조합 데이터가 없습니다.</li>';
+function formatPlayerName(player) {
+  if (!player) return '미지정';
+  const raw = getPlayerRawName(player);
+  if (raw) return raw;
+  return Number(player.id) === 1 ? '미입력' : `선수 #${player.id}`;
+}
 
-  containerEl.innerHTML = `
-    <div class="card">
-      <h3 class="card-title">타수 손실 및 리커버리 지표</h3>
-      <div class="grid-2" style="margin-bottom: 12px;">
-        <div><strong>GIR+1</strong>: ${fmtPct(stats.girPlusOneRate)}</div>
-        <div><strong>스크램블링</strong>: ${fmtPct(stats.scramblingRate)}</div>
-        <div><strong>샌드 세이브</strong>: ${fmtPct(stats.sandSaveRate)}</div>
-        <div><strong>벌타 리커버리</strong>: ${fmtPct(stats.penaltyRecoveryRate)}</div>
-      </div>
-      <h4 style="margin: 10px 0 6px;">Par별 평균 오버파</h4>
-      <div class="grid-3" style="margin-bottom: 12px;">
-        <div>Par 3: ${fmtOver(stats.parOverAvg.par3)}</div>
-        <div>Par 4: ${fmtOver(stats.parOverAvg.par4)}</div>
-        <div>Par 5: ${fmtOver(stats.parOverAvg.par5)}</div>
-      </div>
-      <h4 style="margin: 10px 0 6px;">타수 손실 원인 TOP 3</h4>
-      <ul style="margin: 0 0 12px 18px; padding: 0;">${lossHtml}</ul>
-      <h4 style="margin: 10px 0 6px;">방향 + 구질 조합 요약</h4>
-      <ul style="margin: 0 0 0 18px; padding: 0;">${comboHtml}</ul>
-    </div>
-  `;
+function buildTeeSelectOptionsHtml(selectedTee = null, includeUnset = true) {
+  const norm = normalizeTeeCode(selectedTee);
+  const unsetOpt = includeUnset
+    ? `<option value="" ${norm === null ? 'selected' : ''}>티박스</option>`
+    : '';
+  const opts = TEE_ORDER.filter((k) => TEE_CODES[k])
+    .map(
+      (k) =>
+        `<option value="${k}" ${norm === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+    )
+    .join('');
+  return unsetOpt + opts;
+}
+
+function compareRoundsDesc(a, b) {
+  const dateCmp = String(b?.round_date || '').localeCompare(String(a?.round_date || ''));
+  if (dateCmp !== 0) return dateCmp;
+  const timeCmp = String(b?.start_time || '00:00').localeCompare(String(a?.start_time || '00:00'));
+  if (timeCmp !== 0) return timeCmp;
+  return Number(b?.id || 0) - Number(a?.id || 0);
+}
+
+function calcDifferential(totalScore, tee) {
+  return calculateScoreDifferential(totalScore, tee?.course_rating, tee?.slope_rating);
 }
 
 /**
- * 홈 탭 렌더링
+ * 공식 WHS (World Handicap System) 기준 핸디캡 인덱스 계산
+ * 최근 최대 20라운드 중 유효한 Score Differential 개수의 상위 기록 평균 + 규정 조정치 적용
  */
-async function renderHomeTab(container) {
-  const [players, courses, rounds] = await Promise.all([
-    getAll('player_info'),
-    getAll('course_info'),
-    getAll('rounds')
-  ]);
-  const me = players.find((p) => Number(p.id) === 1);
-  const completedRounds = rounds.filter((r) => Number(r.status) === 2);
-  const activeRounds = rounds.filter((r) => Number(r.status) === 1);
-  const dirtyCount = getDirtyRoundUids().size;
+function calculateWHSHandicapIndex(differentials) {
+  const valid = differentials
+    .filter((d) => typeof d === 'number' && Number.isFinite(d))
+    .slice(0, 20);
+  const n = valid.length;
+  if (n < 3) {
+    return { index: null, usedCount: 0, totalCount: n, adjustment: 0, needed: 3 - n };
+  }
 
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title">MyGolf Tracker 준비 완료</h2>
-      <p style="color: var(--text-sub); margin: 0 0 12px 0;">
-        데이터베이스가 정상적으로 초기화되었습니다.
-      </p>
-      <div class="grid-2" style="margin-bottom: 12px;">
-        <div><strong>플레이어</strong>: ${me && me.player_name ? me.player_name : '미설정'}</div>
-        <div><strong>핸디캡(HC)</strong>: ${me ? Number(me.handicap ?? 0) : 0}</div>
-        <div><strong>등록 구장 수</strong>: ${courses.length}개</div>
-        <div><strong>완료 라운드</strong>: ${completedRounds.length}회</div>
-        <div><strong>진행 중 라운드</strong>: ${activeRounds.length}회</div>
-        <div><strong>미동기화 변경</strong>: ${dirtyCount}건</div>
-      </div>
-      <button type="button" class="btn btn-primary btn-block" id="btn-go-stats">
-        통계 화면 보기
-      </button>
-    </div>
-  `;
+  let pick = 1;
+  let adj = 0;
+  if (n === 3) { pick = 1; adj = -2.0; }
+  else if (n === 4) { pick = 1; adj = -1.0; }
+  else if (n === 5) { pick = 1; adj = 0.0; }
+  else if (n === 6) { pick = 2; adj = -1.0; }
+  else if (n >= 7 && n <= 8) { pick = 2; adj = 0.0; }
+  else if (n >= 9 && n <= 11) { pick = 3; adj = 0.0; }
+  else if (n >= 12 && n <= 14) { pick = 4; adj = 0.0; }
+  else if (n >= 15 && n <= 16) { pick = 5; adj = 0.0; }
+  else if (n >= 17 && n <= 18) { pick = 6; adj = 0.0; }
+  else if (n === 19) { pick = 7; adj = 0.0; }
+  else { pick = 8; adj = 0.0; }
 
-  const btnStats = container.querySelector('#btn-go-stats');
-  if (btnStats) {
-    btnStats.addEventListener('click', () => switchTab('stats'));
+  const sorted = [...valid].sort((a, b) => a - b);
+  const selected = sorted.slice(0, pick);
+  const avg = selected.reduce((sum, v) => sum + v, 0) / pick;
+  const rawIdx = avg + adj;
+  // WHS: 소수점 첫째 자리 반올림(일반) / 최대 상한 54.0 제한
+  const index = Math.min(54.0, Math.round(rawIdx * 10) / 10);
+
+  return { index, usedCount: pick, totalCount: n, adjustment: adj, needed: 0 };
+}
+
+function formatDateTimeDisplay(roundDate, startTime) {
+  const dStr = String(roundDate || getTodayISO()).replace(/-/g, '.');
+  const tStr = String(startTime || '08:00').slice(0, 5);
+  return `${dStr} ${tStr}`;
+}
+
+function isRoundIncludedInStats(round, myPlayer) {
+  if (!round) return false;
+  if (typeof round.include_in_stats === 'boolean') {
+    return round.include_in_stats;
+  }
+  const myTee = normalizeTeeCode(round.my_tee);
+  const defaultTee = normalizeTeeCode(myPlayer?.default_tee);
+  if (myTee !== null && defaultTee !== null) {
+    return myTee === defaultTee;
+  }
+  return true;
+}
+
+async function finalizeRoundTeeSettings(round, players) {
+  const byId = new Map(players.map((p) => [Number(p.id), p]));
+  const slots = [
+    { id: 1, teeField: 'my_tee' },
+    { id: round.comp1_id ? Number(round.comp1_id) : null, teeField: 'comp1_tee' },
+    { id: round.comp2_id ? Number(round.comp2_id) : null, teeField: 'comp2_tee' },
+    { id: round.comp3_id ? Number(round.comp3_id) : null, teeField: 'comp3_tee' }
+  ];
+
+  let myConfirmedDefaultTee = normalizeTeeCode(byId.get(1)?.default_tee);
+  for (const slot of slots) {
+    if (!slot.id) continue;
+    const player = byId.get(slot.id);
+    if (!player) continue;
+    const finalTee = normalizeTeeCode(round[slot.teeField]);
+    const masterTee = normalizeTeeCode(player.default_tee);
+    if (masterTee === null && finalTee !== null) {
+      player.default_tee = finalTee;
+      await putRecord('player_info', player);
+      if (slot.id === 1) {
+        myConfirmedDefaultTee = finalTee;
+      }
+    }
+  }
+
+  const finalMyTee = normalizeTeeCode(round.my_tee);
+  if (finalMyTee !== null && myConfirmedDefaultTee !== null) {
+    round.include_in_stats = finalMyTee === myConfirmedDefaultTee;
+  } else {
+    round.include_in_stats = true;
   }
 }
 
-/**
- * 스코어카드 탭 렌더링
- */
-async function renderRoundTab(container) {
-  const rounds = await getAll('rounds');
-  rounds.sort((a, b) => String(b.round_date || '').localeCompare(String(a.round_date || '')));
-
-  const rowsHtml = rounds.length
-    ? rounds
-        .map((r) => {
-          const statusLabel = Number(r.status) === 2 ? '완료' : '진행 중';
-          return `<li>${r.round_date || '날짜 미지정'} (${statusLabel})</li>`;
-        })
-        .join('')
-    : '<li>저장된 라운드 기록이 없습니다.</li>';
-
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title">스코어카드</h2>
-      <p style="color: var(--text-sub); margin: 0 0 10px 0;">저장된 라운드 목록입니다.</p>
-      <ul style="margin: 0; padding-left: 18px;">${rowsHtml}</ul>
-    </div>
-  `;
+function resetShotDraft() {
+  state.editingShotId = null;
+  state.lastSyncedEditingShotId = null;
+  state.shotDraftZone = null;
+  state.shotDraftGridPos = null;
+  state.draftLie = null;
+  state.draftSpot = null;
 }
 
-/**
- * 구장/동반자 탭 렌더링
- */
-async function renderCoursesTab(container) {
-  const [courses, players] = await Promise.all([
-    getAll('course_info'),
-    getAll('player_info')
-  ]);
-  const companions = players.filter((p) => Number(p.id) !== 1);
-
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title">구장 / 동반자 현황</h2>
-      <div class="grid-2">
-        <div><strong>등록 구장</strong>: ${courses.length}개</div>
-        <div><strong>등록 동반자</strong>: ${companions.length}명</div>
-      </div>
-    </div>
-  `;
+function syncSpotDraftStateFromCode(spotCode) {
+  if (spotCode === null || spotCode === undefined || spotCode === '') {
+    state.draftSpot = null;
+    state.shotDraftZone = null;
+    state.shotDraftGridPos = null;
+    return;
+  }
+  const num = Number(spotCode);
+  state.draftSpot = num;
+  if (num >= 61 && num <= 89) {
+    state.shotDraftZone = Math.floor(num / 10) * 10;
+    state.shotDraftGridPos = num % 10;
+  } else if (num >= 91 && num <= 98) {
+    state.shotDraftZone = 100;
+    state.shotDraftGridPos = num % 10;
+  } else if (num >= 101 && num <= 109) {
+    state.shotDraftZone = 100;
+    state.shotDraftGridPos = num % 10;
+  } else {
+    state.shotDraftZone = null;
+    state.shotDraftGridPos = null;
+  }
 }
 
-/**
- * 드라이브 동기화 탭 렌더링
- */
-async function renderSyncTab(container) {
-  const dirtyCount = getDirtyRoundUids().size;
-  const tokenStatus = currentAccessToken ? '연결됨' : '미연결';
+export async function initApp() {
+  const navButtons = document.querySelectorAll('.nav-btn');
+  navButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.dataset.tab);
+    });
+  });
 
-  container.innerHTML = `
-    <div class="card">
-      <h2 class="card-title">Google Drive 동기화</h2>
-      <p style="color: var(--text-sub); margin: 0 0 10px 0;">
-        액세스 토큰 상태: <strong>${tokenStatus}</strong><br />
-        미동기화 라운드 변경: <strong>${dirtyCount}건</strong>
-      </p>
-      <button type="button" class="btn btn-secondary btn-block" id="btn-sync-refresh">
-        상태 새로고침
-      </button>
-    </div>
-  `;
-
-  const btnRefresh = container.querySelector('#btn-sync-refresh');
-  if (btnRefresh) {
-    btnRefresh.addEventListener('click', () => {
-      renderSyncTab(container);
-      showToast('동기화 상태를 갱신했습니다.');
+  if (!onlineListenerBound) {
+    onlineListenerBound = true;
+    window.addEventListener('online', async () => {
+      const flushRes = await flushDirtyRoundsIfOnline();
+      if (flushRes?.ok && flushRes.flushed > 0) {
+        showToast(`온라인 복귀: 미전송 라운드 ${flushRes.flushed}건을 드라이브에 동기화했습니다.`);
+        if (state.currentTab === 'sync') {
+          await renderCurrentTab();
+        }
+      }
     });
   }
+
+  await migrateLocalTeeCodesIfNeeded();
+  const dailyPull = await runDailyInitialPullIfNeeded();
+  if (dailyPull.pulled) {
+    showToast(
+      dailyPull.flushedDirty
+        ? '미전송 라운드를 우선 반영하고 드라이브 데이터를 동기화했습니다.'
+        : '오늘 첫 시작 드라이브 데이터를 불러왔습니다.'
+    );
+  }
+
+  const rounds = await getAll('rounds');
+  const inProgress = rounds
+    .filter((r) => Number(r.status) === 1)
+    .sort((a, b) => b.id - a.id);
+
+  if (inProgress.length > 0) {
+    state.activeRoundId = inProgress[0].id;
+  } else if (rounds.length > 0) {
+    state.activeRoundId = rounds.sort((a, b) => b.id - a.id)[0].id;
+  }
+
+  await renderCurrentTab();
 }
 
-/**
- * 하단 네비게이션 탭 전환 처리
- */
-export async function switchTab(tabName = 'home') {
-  currentTab = tabName;
-  const container = document.getElementById('app-content');
-  if (!container) return;
+export async function switchTab(tabName) {
+  state.currentTab = tabName;
+  if (tabName === 'round') {
+    state.roundViewMode = 'list';
+  }
+  state.editingTeeId = null;
+  state.editingPlayerId = null;
+  state.editingCompletedRound = false;
+  resetShotDraft();
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
 
-  switch (tabName) {
+  const titles = {
+    home: `⛳ MyGolf Tracker v${APP_VERSION}`,
+    round: `🏌️ 스코어카드 v${APP_VERSION}`,
+    courses: `⛳ 구장 & 동반자 v${APP_VERSION}`,
+    stats: `📊 통계 & 골프백 v${APP_VERSION}`,
+    sync: `☁️ 드라이브 백업 v${APP_VERSION}`
+  };
+  const headerEl = document.getElementById('header-title');
+  if (headerEl) headerEl.textContent = titles[tabName] || `⛳ MyGolf Tracker v${APP_VERSION}`;
+
+  await renderCurrentTab();
+}
+
+async function renderCurrentTab() {
+  const container = document.getElementById('app-content');
+  if (!container) return;
+
+  switch (state.currentTab) {
     case 'home':
       await renderHomeTab(container);
       break;
@@ -337,38 +561,3831 @@ export async function switchTab(tabName = 'home') {
       await renderRoundTab(container);
       break;
     case 'courses':
-      await renderCoursesTab(container);
+      await renderCoursesAndPlayersTab(container);
       break;
     case 'stats':
-      await renderLossAndRecoveryStatsCard(container);
+      await renderStatsTab(container);
       break;
     case 'sync':
-      await renderSyncTab(container);
+      await renderDriveSyncTab(container);
       break;
     default:
       await renderHomeTab(container);
-      break;
   }
 }
 
-function bindBottomNavigation() {
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    if (btn.dataset.bound === 'true') return;
-    btn.dataset.bound = 'true';
-    btn.addEventListener('click', () => {
-      const targetTab = btn.dataset.tab || 'home';
-      switchTab(targetTab).catch((err) => {
-        console.error('[App] 탭 전환 오류:', err);
-        showToast('화면을 불러오는 중 오류가 발생했습니다.');
-      });
+async function renderHomeTab(container) {
+  const [clubs, courses, tees, players, rounds] = await Promise.all([
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('player_info'),
+    getAll('rounds')
+  ]);
+
+  const me = players.find((p) => Number(p.id) === 1) || {
+    id: 1,
+    player_name: '',
+    handicap: 0,
+    default_tee: null,
+    gender: ''
+  };
+  const myRawName = getPlayerRawName(me);
+  const isMyInfoMissing = !myRawName;
+  const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
+
+  const teeOptions = sortTeesAlphabetically(tees, courses, clubs).map((t) => {
+    const course = courses.find((c) => Number(c.id) === Number(t.course_id));
+    const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
+    const teeLabel = TEE_CODES[t.tee_code]?.label || `Tee ${t.tee_code}`;
+    return {
+      id: t.id,
+      label: `${club ? club.name : '구장'} - ${course ? course.name : '코스'} (${teeLabel})`
+    };
+  });
+
+  const companionSelectOptions = companions
+    .map((p) => {
+      const gMark = p.gender === 'M' ? ' ♂' : p.gender === 'F' ? ' ♀' : '';
+      return `<option value="${p.id}" data-handi="${p.handicap ?? 18}" data-tee="${normalizeTeeCode(p.default_tee) ?? ''}">${escapeHtml(
+        formatPlayerName(p)
+      )}${gMark}</option>`;
+    })
+    .join('');
+
+  const todayISO = getTodayISO();
+  const [defY, defM, defD] = todayISO.split('-').map(Number);
+  const defaultDate = '';
+  const defaultTime = '';
+
+  container.innerHTML = `
+    <div class="card">
+      <h2 class="card-title"><span>🆕 새 라운딩 시작 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+
+      ${
+        teeOptions.length === 0
+          ? `
+        <p style="color: var(--text-sub); margin: 0 0 12px 0; font-size: 14px;">
+          등록된 골프장 티박스가 없습니다. 먼저 구장과 18홀 정보를 등록해 주세요.
+        </p>
+        <button type="button" class="btn btn-primary btn-block" id="btn-go-add-course">
+          + 골프장 · 18홀 정보 등록하러 가기
+        </button>
+      `
+          : `
+        <form id="new-round-form" style="display: grid; gap: 12px; min-width: 0;">
+          <div style="min-width: 0;">
+            <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">구장 / 티박스 선택</label>
+            <select name="tee_id" id="home-tee-id-select" required style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="" selected>구장을 선택하세요</option>
+              ${teeOptions.map((o) => `<option value="${o.id}">${escapeHtml(o.label)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div style="display:grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap:10px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">라운딩 시작 일시</label>
+              <button type="button" id="btn-round-datetime-picker"
+                style="width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:8px; background:#fff; text-align:left; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                <span id="round-datetime-display">--.--.-- --:--</span>
+              </button>
+              <input type="hidden" name="round_date" id="round-date-input" value="${defaultDate}" />
+              <input type="hidden" name="start_time" id="round-time-input" value="${defaultTime}" />
+              <div id="round-datetime-popover" style="display:none; margin-top:6px; padding:10px; border:1.5px solid var(--primary); border-radius:10px; background:#fff; box-shadow:0 6px 18px rgba(0,0,0,0.12);">
+                <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+                  <div>
+                    <div style="font-size:11px; font-weight:700; color:var(--text-sub); margin-bottom:4px;">날짜 (년/월/일)</div>
+                    <div style="display:grid; grid-template-columns: 1.3fr 1fr 1fr; gap:4px;">
+                      <select id="picker-year" style="padding:6px 2px; font-size:12px;">
+                        ${[defY - 1, defY, defY + 1].map((y) => `<option value="${y}" ${y === defY ? 'selected' : ''}>${y}</option>`).join('')}
+                      </select>
+                      <select id="picker-month" style="padding:6px 2px; font-size:12px;">
+                        ${Array.from({ length: 12 }, (_, i) => i + 1).map((m) => `<option value="${m}" ${m === defM ? 'selected' : ''}>${String(m).padStart(2, '0')}</option>`).join('')}
+                      </select>
+                      <select id="picker-day" style="padding:6px 2px; font-size:12px;">
+                        ${Array.from({ length: 31 }, (_, i) => i + 1).map((d) => `<option value="${d}" ${d === defD ? 'selected' : ''}>${String(d).padStart(2, '0')}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-size:11px; font-weight:700; color:var(--text-sub); margin-bottom:4px;">시간 (시/분)</div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px;">
+                      <select id="picker-hour" style="padding:6px 2px; font-size:12px;">
+                        ${Array.from({ length: 24 }, (_, i) => i).map((h) => `<option value="${h}" ${h === 8 ? 'selected' : ''}>${String(h).padStart(2, '0')}시</option>`).join('')}
+                      </select>
+                      <select id="picker-minute" style="padding:6px 2px; font-size:12px;">
+                        ${[0, 10, 15, 20, 30, 40, 45, 50].map((min) => `<option value="${min}">${String(min).padStart(2, '0')}분</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:8px;">
+                  <button type="button" id="btn-picker-confirm" class="btn btn-primary" style="min-height:32px; padding:4px 12px; font-size:12px;">적용</button>
+                </div>
+              </div>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">게임 방식</label>
+              <select name="game_mode" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${Object.entries(GAME_MODES)
+                  .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
+                  .join('')}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 핸디 ${
+                isMyInfoMissing
+                  ? `<span style="color:var(--danger); font-weight:700;">(정보입력)</span>`
+                  : `(${escapeHtml(myRawName)})`
+              }</label>
+              <input type="number" step="1" name="my_handi" value="${me.handicap ?? 0}" required
+                style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">내 티박스</label>
+              <select name="my_tee" id="my-tee-select" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${buildTeeSelectOptionsHtml(me.default_tee, true)}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">날씨</label>
+              <select name="weather" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${Object.entries(WEATHER_CODES)
+                  .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
+                  .join('')}
+              </select>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+            <div style="font-size:13px; font-weight:700; margin-bottom:8px; color:var(--text-sub);">
+              동반자 선택 (좌충우돌 시 3명 모두 선택)
+            </div>
+            ${[1, 2, 3]
+              .map(
+                (idx) => `
+              <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr); gap:6px; margin-bottom:8px;">
+                <select name="comp${idx}_id" class="comp-select" data-idx="${idx}"
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                  <option value="">동반자${idx} 없음</option>
+                  ${companionSelectOptions}
+                </select>
+                <input type="number" step="1" name="comp${idx}_handi" id="comp${idx}_handi" placeholder="핸디"
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+                <select name="comp${idx}_tee" id="comp${idx}_tee"
+                  style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                  ${buildTeeSelectOptionsHtml(null, true)}
+                </select>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+
+          <div style="min-width:0;">
+            <input type="text" name="memo" placeholder="라운딩 메모 (선택)"
+              style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="btn-start-round" disabled style="opacity:0.5; cursor:not-allowed;">
+            🏌️ 18홀 스코어카드 생성 및 시작
+          </button>
+        </form>
+      `
+      }
+    </div>
+
+
+  `;
+
+  document.getElementById('btn-go-add-course')?.addEventListener('click', () => {
+    switchTab('courses');
+  });
+
+  const homeTeeSelect = document.getElementById('home-tee-id-select');
+  const startRoundBtn = document.getElementById('btn-start-round');
+  const syncStartRoundBtnState = () => {
+    if (!startRoundBtn) return;
+    const noCourse = !homeTeeSelect || !homeTeeSelect.value;
+    const disabled = isMyInfoMissing || noCourse;
+    startRoundBtn.disabled = disabled;
+    startRoundBtn.style.opacity = disabled ? '0.5' : '1';
+    startRoundBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+  };
+  homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
+  syncStartRoundBtnState();
+
+  homeTeeSelect?.addEventListener('change', (e) => {
+    const dateInp = document.getElementById('round-date-input');
+    const timeInp = document.getElementById('round-time-input');
+    const disp = document.getElementById('round-datetime-display');
+    if (!e.target.value) {
+      if (dateInp) dateInp.value = '';
+      if (timeInp) timeInp.value = '';
+      if (disp) disp.textContent = '--.--.-- --:--';
+      return;
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    const h = now.getHours();
+    const min = now.getMinutes();
+    const dateVal = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const timeVal = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    if (dateInp) dateInp.value = dateVal;
+    if (timeInp) timeInp.value = timeVal;
+    if (disp) disp.textContent = formatDateTimeDisplay(dateVal, timeVal);
+
+    const pY = document.getElementById('picker-year');
+    const pM = document.getElementById('picker-month');
+    const pD = document.getElementById('picker-day');
+    const pH = document.getElementById('picker-hour');
+    const pMin = document.getElementById('picker-minute');
+    if (pY) pY.value = String(y);
+    if (pM) pM.value = String(m);
+    if (pD) pD.value = String(d);
+    if (pH) pH.value = String(h);
+    if (pMin) {
+      const minValStr = String(min);
+      if (!Array.from(pMin.options).some((opt) => opt.value === minValStr)) {
+        const opt = document.createElement('option');
+        opt.value = minValStr;
+        opt.textContent = `${String(min).padStart(2, '0')}분`;
+        pMin.appendChild(opt);
+      }
+      pMin.value = minValStr;
+    }
+  });
+
+  const dtPickerBtn = document.getElementById('btn-round-datetime-picker');
+  const dtPopover = document.getElementById('round-datetime-popover');
+  const dtConfirmBtn = document.getElementById('btn-picker-confirm');
+  dtPickerBtn?.addEventListener('click', () => {
+    if (!dtPopover) return;
+    dtPopover.style.display = dtPopover.style.display === 'none' ? 'block' : 'none';
+  });
+  dtConfirmBtn?.addEventListener('click', () => {
+    const yNum = Number(document.getElementById('picker-year')?.value || defY);
+    const mNum = Math.min(12, Math.max(1, Number(document.getElementById('picker-month')?.value || defM)));
+    const maxDay = new Date(yNum, mNum, 0).getDate();
+    const rawD = Number(document.getElementById('picker-day')?.value || defD);
+    const clampedD = Math.min(maxDay, Math.max(1, rawD));
+    const pD = document.getElementById('picker-day');
+    if (pD && rawD !== clampedD) pD.value = String(clampedD);
+    const y = String(yNum);
+    const m = String(mNum).padStart(2, '0');
+    const d = String(clampedD).padStart(2, '0');
+    const h = String(document.getElementById('picker-hour')?.value || 8).padStart(2, '0');
+    const min = String(document.getElementById('picker-minute')?.value || 0).padStart(2, '0');
+    const dateVal = `${y}-${m}-${d}`;
+    const timeVal = `${h}:${min}`;
+    const dateInp = document.getElementById('round-date-input');
+    const timeInp = document.getElementById('round-time-input');
+    const disp = document.getElementById('round-datetime-display');
+    if (dateInp) dateInp.value = dateVal;
+    if (timeInp) timeInp.value = timeVal;
+    if (disp) disp.textContent = formatDateTimeDisplay(dateVal, timeVal);
+    if (dtPopover) dtPopover.style.display = 'none';
+  });
+
+  container.querySelectorAll('.comp-select').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      const idx = e.target.dataset.idx;
+      const selectedOpt = e.target.selectedOptions[0];
+      const handiInput = document.getElementById(`comp${idx}_handi`);
+      if (handiInput) {
+        handiInput.value = selectedOpt?.dataset?.handi || '';
+      }
+      const teeSel = document.getElementById(`comp${idx}_tee`);
+      if (teeSel) {
+        teeSel.value = selectedOpt?.dataset?.tee || '';
+      }
+    });
+  });
+
+  const newRoundForm = document.getElementById('new-round-form');
+  if (newRoundForm) {
+    let submitting = false;
+    newRoundForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitting) return;
+      if (isMyInfoMissing) {
+        showToast('구장 & 동반자 탭에서 내 정보를 먼저 입력해 주세요.');
+        return;
+      }
+      const fd = new FormData(e.target);
+
+      const selectedTeeId = fd.get('tee_id');
+      if (!selectedTeeId) {
+        showToast('구장을 선택하세요.');
+        return;
+      }
+
+      const gameMode = Number(fd.get('game_mode'));
+      const myTee = normalizeTeeCode(fd.get('my_tee'));
+      const c1 = fd.get('comp1_id');
+      const c2 = fd.get('comp2_id');
+      const c3 = fd.get('comp3_id');
+      const c1Tee = c1 ? normalizeTeeCode(fd.get('comp1_tee')) : null;
+      const c2Tee = c2 ? normalizeTeeCode(fd.get('comp2_tee')) : null;
+      const c3Tee = c3 ? normalizeTeeCode(fd.get('comp3_tee')) : null;
+
+      if (myTee === null) {
+        showToast(`${formatPlayerName(me)}님의 티박스가 설정되지 않았습니다.`);
+        return;
+      }
+      for (const [cid, ctee] of [[c1, c1Tee], [c2, c2Tee], [c3, c3Tee]]) {
+        if (cid && ctee === null) {
+          const p = players.find((pl) => Number(pl.id) === Number(cid));
+          showToast(`${formatPlayerName(p)}님의 티박스가 설정되지 않았습니다.`);
+          return;
+        }
+      }
+
+      if (gameMode === 2 && (!c1 || !c2 || !c3)) {
+        showToast('좌충우돌 모드는 동반자 3명을 모두 선택해야 합니다.');
+        return;
+      }
+
+      const myDefaultTee = normalizeTeeCode(me.default_tee);
+      const includeInStats = myDefaultTee === null ? true : myTee === myDefaultTee;
+
+      submitting = true;
+      try {
+        const nowSubmit = new Date();
+        const fallbackDate = `${nowSubmit.getFullYear()}-${String(nowSubmit.getMonth() + 1).padStart(2, '0')}-${String(nowSubmit.getDate()).padStart(2, '0')}`;
+        const fallbackTime = `${String(nowSubmit.getHours()).padStart(2, '0')}:${String(nowSubmit.getMinutes()).padStart(2, '0')}`;
+        const newId = await createNewRound({
+          tee_id: Number(selectedTeeId),
+          round_date: fd.get('round_date') || fallbackDate,
+          start_time: fd.get('start_time') || fallbackTime,
+          game_mode: gameMode,
+          my_handi: Number(fd.get('my_handi')),
+          my_tee: myTee,
+          comp1_id: c1 ? Number(c1) : null,
+          comp1_handi: c1 ? Number(fd.get('comp1_handi') || 0) : null,
+          comp1_tee: c1 ? c1Tee : null,
+          comp2_id: c2 ? Number(c2) : null,
+          comp2_handi: c2 ? Number(fd.get('comp2_handi') || 0) : null,
+          comp2_tee: c2 ? c2Tee : null,
+          comp3_id: c3 ? Number(c3) : null,
+          comp3_handi: c3 ? Number(fd.get('comp3_handi') || 0) : null,
+          comp3_tee: c3 ? c3Tee : null,
+          include_in_stats: includeInStats,
+          weather: Number(fd.get('weather')),
+          memo: fd.get('memo')
+        });
+
+        state.activeRoundId = newId;
+        state.selectedHoleNo = 1;
+        state.roundViewMode = 'detail';
+        resetShotDraft();
+        showToast('새 라운딩 18홀 카드가 생성되었습니다!');
+        await switchTab('round');
+      } catch (err) {
+        showToast(`라운딩 생성 오류: ${err.message}`);
+      } finally {
+        submitting = false;
+      }
+    });
+  }
+
+}
+
+async function renderCompletedRoundReport(container, round, holeCards, players, clubs, courses, tees) {
+  holeCards.sort((a, b) => a.hole_no - b.hole_no);
+
+  const tee = tees.find((t) => Number(t.id) === Number(round.tee_id));
+  const course = tee ? courses.find((c) => Number(c.id) === Number(tee.course_id)) : null;
+  const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
+
+  const playerNames = {
+    me: formatPlayerName(players.find((p) => Number(p.id) === 1)),
+    comp1: round.comp1_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp1_id)))
+      : '동반자1',
+    comp2: round.comp2_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp2_id)))
+      : '동반자2',
+    comp3: round.comp3_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp3_id)))
+      : '동반자3'
+  };
+
+  const stats = calculateRoundStats(holeCards);
+  const isJwachong = Number(round.game_mode) === 2;
+  const jwachongData = isJwachong ? calculateJwachongudol(holeCards, playerNames) : null;
+
+  const allShots = await getAll('shots');
+  const cardIdSet = new Set(holeCards.map((h) => Number(h.id)));
+  const uniqueShotsById = new Map();
+  for (const s of allShots) {
+    if (cardIdSet.has(Number(s.hole_card_id)) && !uniqueShotsById.has(Number(s.id))) {
+      uniqueShotsById.set(Number(s.id), s);
+    }
+  }
+  const roundShots = Array.from(uniqueShotsById.values());
+
+  const playerScoreSummary = [
+    {
+      label: `${playerNames.me} (나)`,
+      total: holeCards.reduce((sum, h) => sum + (h.my_score != null ? Number(h.my_score) : 0), 0)
+    },
+    round.comp1_id
+      ? {
+          label: playerNames.comp1,
+          total: holeCards.reduce((sum, h) => sum + (h.comp1_score != null ? Number(h.comp1_score) : 0), 0)
+        }
+      : null,
+    round.comp2_id
+      ? {
+          label: playerNames.comp2,
+          total: holeCards.reduce((sum, h) => sum + (h.comp2_score != null ? Number(h.comp2_score) : 0), 0)
+        }
+      : null,
+    round.comp3_id
+      ? {
+          label: playerNames.comp3,
+          total: holeCards.reduce((sum, h) => sum + (h.comp3_score != null ? Number(h.comp3_score) : 0), 0)
+        }
+      : null
+  ].filter(Boolean);
+
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <button type="button" id="btn-back-to-round-list" class="btn btn-outline" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700;">
+        ◀ 기록 목록으로
+      </button>
+      <span style="font-size:12px; color:var(--text-sub); font-weight:600;">완료된 라운드 상세</span>
+    </div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <div style="min-width:0;">
+          <span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;">완료된 스코어카드</span>
+          ${round.is_edited ? `<span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; margin-left:4px;">수정됨</span>` : ''}
+          ${round.completed_at ? `<span style="font-size:11px; color:var(--text-sub); margin-left:4px;">완료: ${escapeHtml(new Date(round.completed_at).toLocaleString('ko-KR'))}</span>` : ''}
+          <h2 style="margin:6px 0 2px 0; font-size:17px;">${escapeHtml(round.round_date)} · ${escapeHtml(club?.name || '구장')}</h2>
+          <div style="font-size:12px; color:var(--text-sub);">${escapeHtml(course?.name || '')} · ${escapeHtml(
+    GAME_MODES[round.game_mode] || ''
+  )}</div>
+        </div>
+        <button type="button" id="btn-reopen-round" class="btn btn-outline" style="min-height:36px; padding:6px 10px; font-size:12px; flex-shrink:0;">
+          진행 중으로 전환
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; background:var(--bg); padding:10px; border-radius:10px;">
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">총 타수</div>
+          <strong style="font-size:16px; color:var(--primary);">${stats.totalScore} (${
+    stats.toPar >= 0 ? '+' + stats.toPar : stats.toPar
+  })</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">Index</div>
+          <strong style="font-size:16px;">${(() => {
+            const diffVal = calcDifferential(stats.totalScore, tee);
+            return diffVal != null ? diffVal.toFixed(1) : '-';
+          })()}</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">FIR</div>
+          <strong style="font-size:15px;">${stats.fir.rate ?? '-'}%</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">GIR</div>
+          <strong style="font-size:15px;">${stats.gir.rate ?? '-'}%</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><span>👥 동반자 점수 요약</span></h2>
+      <div style="display:grid; gap:6px;">
+        ${playerScoreSummary
+          .map(
+            (ps) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
+            <strong>${escapeHtml(ps.label)}</strong>
+            <strong style="font-size:15px; color:var(--primary);">${ps.total}타</strong>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    </div>
+
+    ${
+      isJwachong && jwachongData
+        ? `
+      <div class="card">
+        <h2 class="card-title">
+          <span>🎲 좌충우돌 게임 결과</span>
+          <span style="font-size:12px; color:var(--primary);">${escapeHtml(jwachongData.ranking.result_label)}</span>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:center;">
+            <thead>
+              <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+                <th style="padding:6px 4px; text-align:left;">플레이어</th>
+                <th style="padding:6px 4px;">1-6H</th>
+                <th style="padding:6px 4px;">7-12H</th>
+                <th style="padding:6px 4px;">13-18H</th>
+                <th style="padding:6px 4px;">합계</th>
+                <th style="padding:6px 4px;">순위</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${jwachongData.ranking.standings
+                .map(
+                  (st) => `
+                <tr style="border-bottom:1px solid var(--border);">
+                  <td style="padding:6px 4px; text-align:left; font-weight:700;">${escapeHtml(st.name)}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[1][st.key]}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[2][st.key]}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[3][st.key]}</td>
+                  <td style="padding:6px 4px; font-weight:800; color:var(--primary);">${st.points}</td>
+                  <td style="padding:6px 4px; font-weight:700; color:${
+                    st.is_demoted ? 'var(--danger)' : 'inherit'
+                  };">${st.rank}위${st.is_demoted ? '(강등)' : ''}</td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `
+        : ''
+    }
+
+    <div class="card">
+      <h2 class="card-title"><span>🎯 전 홀 샷 기록 (탭하여 수정)</span></h2>
+      <div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">
+        형식: ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+      </div>
+      <div style="display:grid; gap:10px;">
+        ${holeCards
+          .map((hc) => {
+            const hShots = roundShots
+              .filter((s) => Number(s.hole_card_id) === Number(hc.id))
+              .sort((a, b) => a.shot_no - b.shot_no);
+
+            return `
+              <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; min-width:0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <strong style="font-size:13px; color:var(--primary);">
+                    ${hc.hole_no}H (Par ${hc.par}) · 내 점수 ${hc.my_score ?? '-'}타
+                  </strong>
+                  <button type="button" class="btn-goto-hole-edit" data-hole="${hc.hole_no}"
+                    style="border:1px solid var(--primary); background:var(--primary-soft); color:var(--primary); font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; cursor:pointer;">
+                    이 홀 수정
+                  </button>
+                </div>
+                ${
+                  hShots.length === 0
+                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
+                    : `<div style="display:grid; gap:4px;">
+                        ${hShots
+                          .map(
+                            (s) => `
+                              <div class="report-shot-line shot-line-wrap" data-hole="${hc.hole_no}" data-shot-id="${s.id}"
+                                style="font-size:12px; background:var(--bg); padding:6px 8px; border-radius:6px; cursor:pointer;">
+                                ${renderColoredShotLineHtml(s)}
+                              </div>
+                            `
+                          )
+                          .join('')}
+                      </div>`
+                }
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
+    state.roundViewMode = 'list';
+    state.editingCompletedRound = false;
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-reopen-round')?.addEventListener('click', async () => {
+    round.status = 1;
+    stampUpdatedAt(round);
+    await putRecord('rounds', round);
+    state.editingCompletedRound = false;
+    showToast('라운딩을 진행 중 상태로 전환했습니다.');
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-goto-hole-edit').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      // 완료 상태(status=2) 유지, 수정 모드로 진입
+      state.editingCompletedRound = true;
+      state.selectedHoleNo = Number(btn.dataset.hole);
+      resetShotDraft();
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.report-shot-line').forEach((el) => {
+    el.addEventListener('click', async () => {
+      // 완료 상태(status=2) 유지, 수정 모드로 진입
+      state.editingCompletedRound = true;
+      state.selectedHoleNo = Number(el.dataset.hole);
+      state.editingShotId = Number(el.dataset.shotId);
+      await renderCurrentTab();
     });
   });
 }
 
-export async function initApp() {
-  await initDB();
-  await seedInitialData();
-  await migrateLocalTeeCodesIfNeeded();
-  bindBottomNavigation();
-  await switchTab(currentTab);
+async function renderRoundListStep(container) {
+  const [rounds, clubs, courses, tees, holeCards] = await Promise.all([
+    getAll('rounds'),
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('hole_cards')
+  ]);
+
+  const sortedRounds = [...rounds].sort(compareRoundsDesc);
+
+  container.innerHTML = `
+    <div class="card">
+      <h2 class="card-title"><span>📋 라운드 기록 목록 (${sortedRounds.length}건) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      ${
+        sortedRounds.length === 0
+          ? `
+        <p style="font-size:14px; color:var(--text-sub); margin:0 0 12px 0;">
+          저장된 라운드 기록이 없습니다. 홈 탭에서 새 라운딩을 시작해 주세요.
+        </p>
+        <button type="button" class="btn btn-primary btn-block" id="btn-go-home-from-list">홈으로 이동</button>
+      `
+          : `
+        <div style="display:grid; gap:8px;">
+          ${sortedRounds
+            .map((r) => {
+              const rTee = tees.find((t) => Number(t.id) === Number(r.tee_id));
+              const rCourse = rTee ? courses.find((c) => Number(c.id) === Number(rTee.course_id)) : null;
+              const rClub = rCourse ? clubs.find((cl) => Number(cl.id) === Number(rCourse.club_id)) : null;
+              const rCards = holeCards.filter((h) => Number(h.round_id) === Number(r.id));
+              const rStats = calculateRoundStats(rCards);
+              const isFinished = Number(r.status) === 2;
+              const statusBadge = isFinished
+                ? `<span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">완료</span>`
+                : `<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">진행중</span>`;
+              const diffVal = rStats.playedHoles > 0 ? calcDifferential(rStats.totalScore, rTee) : null;
+              const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
+              const scoreIdxDisplay = rStats.playedHoles > 0 ? `${rStats.totalScore}/${idxStr}` : `-/-`;
+              const holeCountVal = rCards.length || Number(rCourse?.hole_count) || 18;
+              const parVal = rCards.length > 0 ? rStats.coursePar : (rCourse?.par || 72);
+
+              return `
+                <div style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:#fff; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <button type="button" class="btn-open-round-detail" data-id="${r.id}"
+                    style="flex:1; min-width:0; text-align:left; background:none; border:none; padding:0; cursor:pointer;">
+                    <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+                      <strong style="font-size:13px;">${escapeHtml(formatDateTimeDisplay(r.round_date, r.start_time))}</strong>
+                      ${statusBadge}
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                      <div style="font-size:16px; font-weight:800; color:var(--primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        ${escapeHtml(rClub?.name || '구장')}
+                      </div>
+                      <div style="font-size:15px; font-weight:800; color:var(--text-main); flex-shrink:0;">
+                        ${escapeHtml(scoreIdxDisplay)}
+                      </div>
+                    </div>
+                    <div style="font-size:12px; color:var(--text-sub); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                      ${escapeHtml(rCourse?.name || 'Main Course')} / ${holeCountVal}홀 / Par ${parVal} / ${escapeHtml(GAME_MODES[r.game_mode] || '')}
+                    </div>
+                  </button>
+                  <button type="button" class="btn-delete-round-list" data-id="${r.id}"
+                    style="border:1px solid #fecaca; background:#fef2f2; color:var(--danger); font-size:12px; font-weight:700; padding:6px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">
+                    삭제
+                  </button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+      }
+    </div>
+  `;
+
+  document.getElementById('btn-go-home-from-list')?.addEventListener('click', () => switchTab('home'));
+
+  container.querySelectorAll('.btn-open-round-detail').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.activeRoundId = Number(btn.dataset.id);
+      state.selectedHoleNo = 1;
+      state.roundViewMode = 'detail';
+      resetShotDraft();
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-delete-round-list').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const rId = Number(btn.dataset.id);
+      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+      const targetRound = await getById('rounds', rId);
+      if (targetRound) {
+        recordRoundTombstone(ensureRoundUid(targetRound));
+      }
+      const cards = await getByIndex('hole_cards', 'round_id', rId);
+      for (const card of cards) {
+        const shots = await getByIndex('shots', 'hole_card_id', card.id);
+        for (const s of shots) await deleteRecord('shots', s.id);
+        await deleteRecord('hole_cards', card.id);
+      }
+      await deleteRecord('rounds', rId);
+      if (state.activeRoundId === rId) state.activeRoundId = null;
+      showToast('라운딩 기록이 삭제되었습니다.');
+      await renderCurrentTab();
+    });
+  });
+}
+
+async function renderRoundTab(container) {
+  if (state.roundViewMode !== 'detail' || !state.activeRoundId) {
+    await renderRoundListStep(container);
+    return;
+  }
+
+  const [round, holeCards, players, clubs, courses, tees, myBag] = await Promise.all([
+    getById('rounds', state.activeRoundId),
+    getByIndex('hole_cards', 'round_id', state.activeRoundId),
+    getAll('player_info'),
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('my_bag')
+  ]);
+
+  if (!round || holeCards.length === 0) {
+    state.activeRoundId = null;
+    await renderRoundTab(container);
+    return;
+  }
+
+  if (Number(round.status) === 2 && !state.editingCompletedRound && state.editingShotId == null) {
+    await renderCompletedRoundReport(container, round, holeCards, players, clubs, courses, tees);
+    return;
+  }
+
+  holeCards.sort((a, b) => a.hole_no - b.hole_no);
+  const currentCard =
+    holeCards.find((h) => Number(h.hole_no) === Number(state.selectedHoleNo)) || holeCards[0];
+  state.selectedHoleNo = currentCard.hole_no;
+
+  const holeShots = await getByIndex('shots', 'hole_card_id', currentCard.id);
+  holeShots.sort((a, b) => a.shot_no - b.shot_no);
+
+  const editingShot =
+    state.editingShotId != null
+      ? holeShots.find((s) => Number(s.id) === Number(state.editingShotId)) || null
+      : null;
+
+  if (state.editingShotId != null && !editingShot) {
+    resetShotDraft();
+  }
+
+  const isFirstNewShot = !editingShot && holeShots.length === 0;
+
+  const prevShot = editingShot
+    ? holeShots.find((s) => Number(s.shot_no) === Number(editingShot.shot_no) - 1) || null
+    : holeShots.length > 0
+    ? holeShots[holeShots.length - 1]
+    : null;
+
+  const currentEditingShotId = editingShot ? Number(editingShot.id) : null;
+  if (state.lastSyncedEditingShotId !== currentEditingShotId) {
+    state.lastSyncedEditingShotId = currentEditingShotId;
+    if (editingShot) {
+      syncSpotDraftStateFromCode(editingShot.result_spot);
+      state.draftLie = editingShot.lie != null && editingShot.lie !== '' ? Number(editingShot.lie) : null;
+    } else {
+      state.draftSpot = null;
+      state.shotDraftZone = null;
+      state.shotDraftGridPos = null;
+      state.draftLie = null;
+    }
+  }
+
+  if (state.draftSpot == null && state.shotDraftZone == null && state.shotDraftGridPos == null) {
+    if (editingShot && editingShot.result_spot != null && editingShot.result_spot !== '') {
+      syncSpotDraftStateFromCode(editingShot.result_spot);
+    }
+  }
+
+  if (state.draftLie == null) {
+    if (editingShot && editingShot.lie != null && editingShot.lie !== '') {
+      state.draftLie = Number(editingShot.lie);
+    } else if (isFirstNewShot) {
+      state.draftLie = 1;
+    } else if (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '') {
+      state.draftLie = spotToLieCode(prevShot.result_spot);
+    }
+  }
+
+  const isHoledOut = holeShots.some((s) => Number(s.result_spot) === 99);
+  const showShotForm = Boolean(editingShot) || !isHoledOut;
+
+  const initialSpot = state.draftSpot != null ? String(state.draftSpot) : '';
+
+  const playerNames = {
+    me: formatPlayerName(players.find((p) => Number(p.id) === 1)),
+    comp1: round.comp1_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp1_id)))
+      : '동반자1',
+    comp2: round.comp2_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp2_id)))
+      : '동반자2',
+    comp3: round.comp3_id
+      ? formatPlayerName(players.find((p) => Number(p.id) === Number(round.comp3_id)))
+      : '동반자3'
+  };
+
+  const stats = calculateRoundStats(holeCards);
+  const isJwachong = Number(round.game_mode) === 2;
+  const jwachongData = isJwachong ? calculateJwachongudol(holeCards, playerNames) : null;
+  const currentHoleJwachong = jwachongData
+    ? jwachongData.holeResults.find((hr) => hr.hole_no === currentCard.hole_no)
+    : null;
+
+  const activePartnerIdx =
+    currentCard.my_partner != null
+      ? Number(currentCard.my_partner)
+      : isJwachong
+      ? resolvePartnerIndex(currentCard)
+      : null;
+
+  const activeClubs = myBag
+    .filter((c) => Number(c.is_active) === 1)
+    .sort((a, b) => a.club_code - b.club_code);
+
+  const selectedClubCode = editingShot ? Number(editingShot.club) : null;
+  const isPutterSelected = selectedClubCode === 90;
+  const editingRemainVal = editingShot?.remain_distance ?? editingShot?.distance ?? '';
+
+  const clubSelectHtml =
+    activeClubs.length > 0
+      ? activeClubs
+          .map((c) => {
+            const info = CLUB_CODES[c.club_code];
+            const sel = selectedClubCode === Number(c.club_code) ? 'selected' : '';
+            return `<option value="${c.club_code}" ${sel}>${info ? info.short : c.club_code} - ${escapeHtml(
+              c.brand_model || info?.name || ''
+            )}</option>`;
+          })
+          .join('')
+      : Object.entries(CLUB_CODES)
+          .map(([k, v]) => {
+            const sel = selectedClubCode === Number(k) ? 'selected' : '';
+            return `<option value="${k}" ${sel}>${v.short} (${v.name})</option>`;
+          })
+          .join('');
+
+  const activePlayerRows = [
+    {
+      key: 'my',
+      compIdx: null,
+      name: `${playerNames.me} (나)`,
+      score: currentCard.my_score,
+      handi: Number(currentCard.my_game_handi || 0),
+      tee: normalizeTeeCode(round.my_tee),
+      isPartner: false
+    },
+    round.comp1_id
+      ? {
+          key: 'comp1',
+          compIdx: 1,
+          name: playerNames.comp1,
+          score: currentCard.comp1_score,
+          handi: Number(currentCard.comp1_game_handi || 0),
+          tee: normalizeTeeCode(round.comp1_tee),
+          isPartner: activePartnerIdx === 1
+        }
+      : null,
+    round.comp2_id
+      ? {
+          key: 'comp2',
+          compIdx: 2,
+          name: playerNames.comp2,
+          score: currentCard.comp2_score,
+          handi: Number(currentCard.comp2_game_handi || 0),
+          tee: normalizeTeeCode(round.comp2_tee),
+          isPartner: activePartnerIdx === 2
+        }
+      : null,
+    round.comp3_id
+      ? {
+          key: 'comp3',
+          compIdx: 3,
+          name: playerNames.comp3,
+          score: currentCard.comp3_score,
+          handi: Number(currentCard.comp3_game_handi || 0),
+          tee: normalizeTeeCode(round.comp3_tee),
+          isPartner: activePartnerIdx === 3
+        }
+      : null
+  ].filter(Boolean);
+
+  const renderHolePill = (h) => {
+    const isSelected = Number(h.hole_no) === Number(currentCard.hole_no);
+    const isDone = h.my_score != null;
+    let bg = '#ffffff';
+    let border = 'var(--border)';
+    let color = 'var(--text-main)';
+    if (isSelected) {
+      bg = 'var(--primary)';
+      border = 'var(--primary)';
+      color = '#ffffff';
+    } else if (isDone) {
+      bg = 'var(--primary-soft)';
+      border = 'var(--primary-light)';
+    }
+    return `
+      <button type="button" class="hole-pill-btn" data-hole="${h.hole_no}"
+        style="width:100%; min-width:0; height:38px; border-radius:8px; border:1.5px solid ${border}; background:${bg}; color:${color}; display:flex; align-items:center; justify-content:center; cursor:pointer; padding:2px; font-size:12px; font-weight:800;">
+        ${h.hole_no}H
+      </button>
+    `;
+  };
+
+  const frontNineHoles = holeCards.filter((h) => h.hole_no >= 1 && h.hole_no <= 9);
+  const backNineHoles = holeCards.filter((h) => h.hole_no >= 10 && h.hole_no <= 18);
+
+  const lieHintHtml = isFirstNewShot
+    ? '<span style="font-size:11px; color:var(--primary);">(첫 샷 자동 티박스)</span>'
+    : prevShot
+    ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>'
+    : '';
+
+  const orderedContactOptions = CONTACT_ORDER.filter((k) => CONTACT_CODES[k])
+    .map((k) => {
+      const sel = editingShot && Number(editingShot.contact) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(CONTACT_CODES[k])}</option>`;
+    })
+    .join('');
+
+  const orderedDirectionOptions = DIRECTION_ORDER.filter((k) => DIRECTION_CODES[k])
+    .map((k) => {
+      const sel = editingShot && Number(editingShot.target_dir) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(DIRECTION_CODES[k])}</option>`;
+    })
+    .join('');
+
+  const orderedCurveOptions = CURVE_ORDER.filter((k) => CURVE_CODES[k])
+    .map((k) => {
+      const curVal = editingShot ? editingShot.curve || editingShot.miss_shape : null;
+      const sel = Number(curVal) === Number(k) ? 'selected' : '';
+      return `<option value="${k}" ${sel}>${escapeHtml(CURVE_CODES[k])}</option>`;
+    })
+    .join('');
+
+  const savedRoundsListHtml = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <button type="button" id="btn-back-to-round-list" class="btn btn-outline" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700;">
+        ◀ 기록 목록으로
+      </button>
+      <span style="font-size:12px; color:var(--text-sub); font-weight:600;">상세 내역</span>
+    </div>
+  `;
+
+  container.innerHTML = `
+    ${savedRoundsListHtml}
+    <div class="card" style="padding:12px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <span style="font-size:13px; font-weight:700; color:var(--text-sub);">
+          ${escapeHtml(round.round_date)} · ${stats.playedHoles}/${holeCards.length}홀 · v${escapeHtml(APP_VERSION)}
+        </span>
+        <button type="button" id="btn-toggle-round-status"
+          style="border:1px solid var(--border); background:${
+            state.editingCompletedRound
+              ? '#dbeafe'
+              : Number(round.status) === 1
+              ? '#fef3c7'
+              : '#e8f5ee'
+          }; color:${
+            state.editingCompletedRound
+              ? '#1d4ed8'
+              : Number(round.status) === 1
+              ? '#b45309'
+              : '#0f5132'
+          }; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; flex-shrink:0;">
+          ${
+            state.editingCompletedRound
+              ? '수정 중 (수정 완료)'
+              : Number(round.status) === 1
+              ? '완료 처리'
+              : '진행 중으로 전환'
+          }
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; background:var(--bg); padding:8px; border-radius:10px;">
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">스코어</div>
+          <strong style="font-size:16px;">${stats.totalScore} (${
+            stats.toPar >= 0 ? '+' + stats.toPar : stats.toPar
+          })</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">퍼팅</div>
+          <strong style="font-size:16px;">${stats.totalPutts}</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">FIR</div>
+          <strong style="font-size:15px;">${stats.fir.rate ?? '-'}%</strong>
+        </div>
+        <div>
+          <div style="font-size:11px; color:var(--text-sub);">GIR</div>
+          <strong style="font-size:15px;">${stats.gir.rate ?? '-'}%</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:8px; margin-bottom:10px;">
+      <div style="display:grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap:4px; margin-bottom:${backNineHoles.length > 0 ? '4px' : '0'};">
+        ${frontNineHoles.map(renderHolePill).join('')}
+      </div>
+      ${
+        backNineHoles.length > 0
+          ? `<div style="display:grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap:4px;">
+              ${backNineHoles.map(renderHolePill).join('')}
+            </div>`
+          : ''
+      }
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+        <button type="button" class="btn btn-outline" id="btn-prev-hole" style="min-height:40px; padding:6px 12px;">
+          ◀ 이전
+        </button>
+        <div style="text-align:center; min-width:0;">
+          <div style="font-size:20px; font-weight:800; color:var(--primary);">
+            Hole ${currentCard.hole_no} · Par ${currentCard.par}
+          </div>
+          <div style="font-size:12px; color:var(--text-sub); font-weight:600;">
+            ${currentCard.distance}m · HCP ${currentCard.handicap}
+          </div>
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-next-hole" style="min-height:40px; padding:6px 12px;">
+          다음 ▶
+        </button>
+      </div>
+
+      <div style="display:grid; gap:8px; margin-bottom:14px;">
+        ${activePlayerRows
+          .map((p) => {
+            const displayScore = p.score != null ? p.score : '-';
+            // 동반자 이전 홀(1 ~ currentHole - 1) 누적 점수 숫자만 표시 (1번 홀은 0)
+            const prevHoleSum =
+              p.compIdx !== null
+                ? holeCards
+                    .filter((h) => Number(h.hole_no) < Number(currentCard.hole_no))
+                    .reduce((sum, h) => sum + (h[`${p.key}_score`] != null ? Number(h[`${p.key}_score`]) : 0), 0)
+                : null;
+
+            return `
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1.5px solid ${
+                isJwachong && p.isPartner ? 'var(--primary)' : 'var(--border)'
+              }; background:${isJwachong && p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
+                <div style="min-width:0;">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:${isJwachong ? '4px' : '0'};">
+                    <span style="font-size:14px; font-weight:700;">${escapeHtml(p.name)}</span>
+                    ${
+                      isJwachong && p.compIdx !== null
+                        ? `<button type="button" class="btn-toggle-partner" data-comp="${p.compIdx}"
+                            style="font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid ${
+                              p.isPartner ? 'var(--primary)' : 'var(--border)'
+                            }; background:${p.isPartner ? 'var(--primary)' : '#f3f4f6'}; color:${
+                            p.isPartner ? '#fff' : 'var(--text-sub)'
+                          }; font-weight:700; cursor:pointer;">
+                            ${p.isPartner ? '★ 내 파트너' : '파트너 선택'}
+                          </button>`
+                        : ''
+                    }
+                  </div>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:${isJwachong ? '0' : '4px'};">
+                    ${
+                      isJwachong
+                        ? `<button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
+                            style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
+                              p.handi > 0 ? '#f59e0b' : 'var(--border)'
+                            }; background:${p.handi > 0 ? '#fef3c7' : 'var(--bg)'}; color:${
+                              p.handi > 0 ? '#b45309' : 'var(--text-sub)'
+                            }; font-weight:700; cursor:pointer;">
+                            홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
+                          </button>`
+                        : ''
+                    }
+                    <select class="round-player-tee-select" data-field="${p.key}_tee" data-name="${escapeHtml(p.name)}"
+                      style="font-size:11px; padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:#fff; width:auto; min-width:68px;">
+                      ${buildTeeSelectOptionsHtml(p.tee, p.tee === null)}
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                  ${
+                    prevHoleSum !== null
+                      ? `<span style="min-width:22px; text-align:right; font-size:13px; font-weight:700; color:var(--text-sub);">${prevHoleSum}</span>`
+                      : ''
+                  }
+                  <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="-1"
+                    style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
+                  <span style="min-width:26px; text-align:center; font-size:19px; font-weight:800;">${displayScore}</span>
+                  <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="1"
+                    style="width:40px; height:40px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-size:20px; font-weight:700; cursor:pointer;">+</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
+          <span style="font-size:13px; font-weight:700;">퍼팅</span>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <button type="button" class="btn-putt-step" data-delta="-1"
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
+            <strong style="min-width:18px; text-align:center; font-size:16px;">${
+              currentCard.putts ?? '-'
+            }</strong>
+            <button type="button" class="btn-putt-step" data-delta="1"
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
+          </div>
+        </div>
+
+        <div style="background:var(--bg); padding:8px 10px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
+          <span style="font-size:13px; font-weight:700;">벌타</span>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <button type="button" class="btn-pen-step" data-delta="-1"
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">−</button>
+            <strong style="min-width:18px; text-align:center; font-size:16px; color:${
+              currentCard.penalty_strokes > 0 ? TROUBLE_TEXT_COLOR : 'inherit'
+            };">${currentCard.penalty_strokes || 0}</strong>
+            <button type="button" class="btn-pen-step" data-delta="1"
+              style="width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:700;">+</button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-toggle-fir" ${Number(currentCard.par) < 4 ? 'disabled' : ''}
+          style="width:100%; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid ${
+            Number(currentCard.fir) === 1 ? 'var(--primary)' : 'var(--border)'
+          }; background:${
+            Number(currentCard.fir) === 1
+              ? 'var(--primary-soft)'
+              : Number(currentCard.fir) === 0
+              ? '#fee2e2'
+              : '#fff'
+          }; font-size:13px; font-weight:700; cursor:pointer; opacity:${
+            Number(currentCard.par) < 4 ? '0.45' : '1'
+          };">
+          FIR: ${
+            Number(currentCard.par) < 4
+              ? '해당없음(Par3)'
+              : Number(currentCard.fir) === 1
+              ? '✅ 안착'
+              : Number(currentCard.fir) === 0
+              ? '❌ 미스'
+              : '미입력'
+          }
+        </button>
+
+        <button type="button" id="btn-toggle-gir"
+          style="width:100%; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid ${
+            Number(currentCard.gir) === 1 ? 'var(--primary)' : 'var(--border)'
+          }; background:${
+            Number(currentCard.gir) === 1
+              ? 'var(--primary-soft)'
+              : Number(currentCard.gir) === 0
+              ? '#fee2e2'
+              : '#fff'
+          }; font-size:13px; font-weight:700; cursor:pointer;">
+          GIR: ${
+            Number(currentCard.gir) === 1
+              ? '✅ 온그린'
+              : Number(currentCard.gir) === 0
+              ? '❌ 실패'
+              : '미입력'
+          }
+        </button>
+      </div>
+    </div>
+
+    ${
+      isJwachong && jwachongData
+        ? `
+      <div class="card">
+        <h2 class="card-title">
+          <span>🎲 좌충우돌 (${
+            currentCard.hole_no <= 6 ? '1~6H' : currentCard.hole_no <= 12 ? '7~12H' : '13~18H'
+          } 구간)</span>
+          <span style="font-size:13px; color:var(--primary);">${escapeHtml(
+            jwachongData.ranking.result_label
+          )}</span>
+        </h2>
+
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:10px;">
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:600; color:var(--text-sub); margin-bottom:3px;">
+              현재 홀 내 파트너
+            </label>
+            <select id="select-hole-partner" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+              <option value="1" ${activePartnerIdx === 1 ? 'selected' : ''}>1: ${escapeHtml(
+            playerNames.comp1
+          )}</option>
+              <option value="2" ${activePartnerIdx === 2 ? 'selected' : ''}>2: ${escapeHtml(
+            playerNames.comp2
+          )}</option>
+              <option value="3" ${activePartnerIdx === 3 ? 'selected' : ''}>3: ${escapeHtml(
+            playerNames.comp3
+          )}</option>
+            </select>
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:600; color:var(--text-sub); margin-bottom:3px;">
+              수동 보정 (내 점수)
+            </label>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="btn-adj-step" data-delta="-1"
+                style="width:36px; height:36px; border-radius:8px; border:1px solid var(--border); background:var(--bg); font-weight:700;">−</button>
+              <strong style="flex:1; text-align:center; font-size:15px;">${
+                currentCard.manual_adj || 0
+              }</strong>
+              <button type="button" class="btn-adj-step" data-delta="1"
+                style="width:36px; height:36px; border-radius:8px; border:1px solid var(--border); background:var(--bg); font-weight:700;">+</button>
+            </div>
+          </div>
+        </div>
+
+        ${
+          currentHoleJwachong?.played
+            ? `<div style="font-size:12px; background:var(--primary-soft); color:var(--primary); padding:6px 10px; border-radius:8px; margin-bottom:10px; font-weight:600;">
+                이번 홀 결과: ${
+                  currentHoleJwachong.winner_team === 'MY_TEAM'
+                    ? '우리 팀 승리!'
+                    : currentHoleJwachong.winner_team === 'OPP_TEAM'
+                    ? '상대 팀 승리'
+                    : `무승부 (다음 홀 이월 누적: ${currentHoleJwachong.carry_over_next}점)`
+                }
+              </div>`
+            : ''
+        }
+
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:center;">
+            <thead>
+              <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+                <th style="padding:6px 4px; text-align:left;">플레이어</th>
+                <th style="padding:6px 4px;">1-6H</th>
+                <th style="padding:6px 4px;">7-12H</th>
+                <th style="padding:6px 4px;">13-18H</th>
+                <th style="padding:6px 4px;">합계</th>
+                <th style="padding:6px 4px;">순위</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${jwachongData.ranking.standings
+                .map(
+                  (st) => `
+                <tr style="border-bottom:1px solid var(--border);">
+                  <td style="padding:6px 4px; text-align:left; font-weight:700;">${escapeHtml(st.name)}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[1][st.key]}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[2][st.key]}</td>
+                  <td style="padding:6px 4px;">${jwachongData.segments[3][st.key]}</td>
+                  <td style="padding:6px 4px; font-weight:800; color:var(--primary);">${st.points}</td>
+                  <td style="padding:6px 4px; font-weight:700; color:${
+                    st.is_demoted ? 'var(--danger)' : 'inherit'
+                  };">${st.rank}위${st.is_demoted ? '(강등)' : ''}</td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `
+        : ''
+    }
+
+    <div class="card" id="shot-recorder-card">
+      <h2 class="card-title">
+        <span>🎯 Hole ${currentCard.hole_no} 상세 샷 기록 (${holeShots.length}타)</span>
+        ${
+          holeShots.length > 0
+            ? `<button type="button" id="btn-sync-shots-to-card"
+                style="border:none; background:var(--primary-soft); color:var(--primary); font-size:12px; font-weight:700; padding:5px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">
+                타수·FIR·GIR 자동반영
+              </button>`
+            : ''
+        }
+      </h2>
+
+      ${
+        holeShots.length > 0
+          ? `
+        <div style="font-size:11px; color:var(--text-sub); margin-bottom:6px;">
+          ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+        </div>
+        <div style="display:grid; gap:6px; margin-bottom:${showShotForm ? '14px' : '8px'};">
+          ${holeShots
+            .map((s) => {
+              const isEditingThis = editingShot && Number(editingShot.id) === Number(s.id);
+              const rowBg = isEditingThis
+                ? '#fef3c7'
+                : Number(s.result_spot) === 99
+                ? 'var(--primary-soft)'
+                : 'var(--bg)';
+              const rowBorder = isEditingThis
+                ? '#f59e0b'
+                : Number(s.result_spot) === 99
+                ? 'var(--primary-light)'
+                : 'transparent';
+
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:${rowBg}; border:1px solid ${rowBorder}; padding:8px 10px; border-radius:8px; font-size:12px; min-width:0;">
+                  <div class="shot-line-wrap" style="flex:1; min-width:0;">
+                    ${renderColoredShotLineHtml(s)}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <button type="button" class="btn-edit-shot" data-id="${s.id}"
+                      style="border:1px solid var(--border); background:#fff; color:var(--primary); font-weight:700; font-size:11px; padding:4px 7px; border-radius:6px; cursor:pointer;">
+                      수정
+                    </button>
+                    <button type="button" class="btn-del-shot" data-id="${s.id}"
+                      style="border:none; background:none; color:${TROUBLE_TEXT_COLOR}; font-weight:700; font-size:16px; padding:2px 4px; cursor:pointer;">×</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        !showShotForm
+          ? `
+        <div style="background:var(--primary-soft); color:var(--primary); border:1px solid var(--primary-light); padding:10px 12px; border-radius:10px; text-align:center; font-size:13px; font-weight:700;">
+          ⛳ 홀인 완료! 내용을 바꾸려면 위 샷 목록의 '수정' 버튼을 누르세요.
+        </div>
+      `
+          : `
+        ${
+          editingShot
+            ? `<div style="display:flex; justify-content:space-between; align-items:center; background:#fef3c7; color:#92400e; padding:8px 10px; border-radius:8px; font-size:12px; font-weight:700; margin-bottom:10px;">
+                <span>✎ #${editingShot.shot_no}번 샷 수정 중</span>
+                <button type="button" id="btn-cancel-edit-shot"
+                  style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+                  수정 취소
+                </button>
+              </div>`
+            : ''
+        }
+
+        <form id="add-shot-form" style="display:grid; gap:10px; border-top:1px solid var(--border); padding-top:12px; min-width:0;">
+          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">
+                #${editingShot ? editingShot.shot_no : holeShots.length + 1}샷 사용 클럽 <span style="color:var(--danger);">*필수</span>
+              </label>
+              <select name="club" id="shot-club-select" style="width:100%; min-width:0; padding:9px; border:1.5px solid var(--primary-light); border-radius:8px; background:#fff;">
+                <option value="" ${!editingShot ? 'selected' : ''}>선택 안 함 (필수선택)</option>
+                ${clubSelectHtml}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
+                현재 라이 (Lie) ${lieHintHtml}
+              </label>
+              <select name="lie" id="shot-lie-select" style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                <option value="">선택 안 함</option>
+                ${Object.entries(LIE_CODES)
+                  .map(([k, v]) => {
+                    const sel = state.draftLie != null && Number(state.draftLie) === Number(k) ? 'selected' : '';
+                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+                  })
+                  .join('')}
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">에이밍 방향</label>
+              <select name="aiming" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+                <option value="">선택 안 함</option>
+                ${Object.entries(AIMING_CODES)
+                  .map(([k, v]) => {
+                    const sel = editingShot && Number(editingShot.aiming) === Number(k) ? 'selected' : '';
+                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+                  })
+                  .join('')}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label id="shot-distance-label" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
+                ${isPutterSelected ? '남은거리(걸음)' : '남은거리(m)'}
+              </label>
+              <input type="number" name="remain_distance" id="shot-distance-input" value="${escapeHtml(editingRemainVal)}"
+                placeholder="${isPutterSelected ? '걸음수' : '남은 m'}"
+                style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; font-size:12px;" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">컨택 (Contact)</label>
+              <select name="contact" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+                <option value="">선택 안 함</option>
+                ${orderedContactOptions}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">공방향 (출발)</label>
+              <select name="target_dir" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+                <option value="">선택 안 함</option>
+                ${orderedDirectionOptions}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">구질 (휘어짐)</label>
+              <select name="curve" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+                <option value="">선택 안 함</option>
+                ${orderedCurveOptions}
+              </select>
+            </div>
+          </div>
+
+          <div style="background:var(--bg); padding:10px; border-radius:10px; min-width:0;">
+            <div style="font-size:12px; font-weight:700; margin-bottom:8px;">
+              1) 일반 구역 낙하 위치 (선택)
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+              ${Object.entries(RESULT_SPOT_BASE)
+                .map(([code, label]) => {
+                  const isBaseActive = initialSpot !== '' && Number(initialSpot) === Number(code);
+                  const isMinusSpot = [40, 50, 55].includes(Number(code));
+                  return `
+                    <button type="button" class="btn-spot-base" data-code="${code}"
+                      style="padding:6px 10px; border-radius:8px; border:1.5px solid ${
+                        isBaseActive
+                          ? isMinusSpot
+                            ? TROUBLE_TEXT_COLOR
+                            : 'var(--primary)'
+                          : 'var(--border)'
+                      }; background:${
+                    isBaseActive ? 'var(--primary-soft)' : '#fff'
+                  }; color:${
+                    isMinusSpot ? TROUBLE_TEXT_COLOR : isBaseActive ? 'var(--primary)' : 'var(--text-main)'
+                  }; font-size:12px; font-weight:${isMinusSpot || isBaseActive ? '700' : '600'}; cursor:pointer;">
+                      ${escapeHtml(label)}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div style="margin-bottom:12px; min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:var(--text-sub);">벌타 (선택 · 해저드/OB 아래)</label>
+              <select name="penalty" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+                ${Object.entries(PENALTY_CODES)
+                  .map(([k, v]) => {
+                    const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
+                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+                  })
+                  .join('')}
+              </select>
+            </div>
+
+            <div style="font-size:12px; font-weight:700; margin-bottom:6px; border-top:1px solid var(--border); padding-top:8px;">
+              2) 그린 및 그린 주변 30m 이내 위치 (GS 벙커·GS 러프는 그린 주변 30m 내 위치)
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:4px; margin-bottom:8px;">
+              ${Object.entries(RESULT_SPOT_ZONES)
+                .map(([zCode, zLabel]) => {
+                  const isZoneActive = state.shotDraftZone != null && Number(state.shotDraftZone) === Number(zCode);
+                  return `
+                    <button type="button" class="btn-zone-tab" data-zone="${zCode}"
+                      style="width:100%; min-width:0; padding:6px 2px; border-radius:6px; border:1.5px solid ${
+                        isZoneActive ? 'var(--primary)' : 'var(--border)'
+                      }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
+                    isZoneActive ? '#fff' : 'var(--text-main)'
+                  }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
+                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀중심)', '\n(핀중심)')).replace('\n', '<br>')}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:5px; max-width:280px; margin:0 auto 8px auto;">
+              ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+                .map((pos) => {
+                  const isActive = state.shotDraftGridPos != null && Number(state.shotDraftGridPos) === pos;
+                  const posName = GRID_3X3_LABELS[pos].split(' ')[0];
+                  return `
+                    <button type="button" class="btn-grid-cell" data-pos="${pos}"
+                      style="width:100%; min-width:0; height:42px; border-radius:8px; border:1.5px solid ${
+                        isActive ? 'var(--primary)' : 'var(--border)'
+                      }; background:${isActive ? 'var(--primary-soft)' : '#fff'}; color:${
+                        isActive ? 'var(--primary)' : 'var(--text-main)'
+                      }; font-size:12px; font-weight:700; cursor:pointer;">
+                      ${pos === 5 ? '🎯 ' + posName : posName}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            <input type="hidden" name="result_spot" id="shot-result-spot-input" value="${initialSpot}" />
+            <div id="shot-result-spot-preview" style="text-align:center; font-size:12px; font-weight:700; color:${
+              initialSpot ? 'var(--primary)' : 'var(--text-sub)'
+            };">
+              ${
+                initialSpot
+                  ? `선택됨: ${escapeHtml(getResultSpotLabel(initialSpot))}`
+                  : '낙하 위치를 선택해 주세요 (선택 사항)'
+              }
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            ${
+              editingShot
+                ? `💾 #${editingShot.shot_no}번 샷 수정 저장`
+                : `+ #${holeShots.length + 1}번 샷 저장`
+            }
+          </button>
+        </form>
+      `
+      }
+    </div>
+  `;
+
+  document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
+    state.roundViewMode = 'list';
+    state.editingCompletedRound = false;
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.hole-pill-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.selectedHoleNo = Number(btn.dataset.hole);
+      resetShotDraft();
+      await renderCurrentTab();
+    });
+  });
+
+  document.getElementById('btn-prev-hole')?.addEventListener('click', async () => {
+    state.selectedHoleNo =
+      state.selectedHoleNo > 1 ? state.selectedHoleNo - 1 : holeCards.length;
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-next-hole')?.addEventListener('click', async () => {
+    state.selectedHoleNo =
+      state.selectedHoleNo < holeCards.length ? state.selectedHoleNo + 1 : 1;
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.round-player-tee-select').forEach((sel) => {
+    sel.addEventListener('change', async (e) => {
+      const field = e.target.dataset.field;
+      const pName = e.target.dataset.name || '선수';
+      const nextTee = normalizeTeeCode(e.target.value);
+      if (nextTee === null) {
+        showToast(`${pName}님의 티박스는 미설정(X)으로 변경할 수 없습니다.`);
+        e.target.value = round[field] != null ? String(round[field]) : '';
+        return;
+      }
+      round[field] = nextTee;
+      await touchRoundUpdatedAt(round);
+      showToast(`${pName}님의 출발 티박스가 ${TEE_CODES[nextTee]?.label || nextTee}로 변경되었습니다.`);
+    });
+  });
+
+  document.getElementById('btn-toggle-round-status')?.addEventListener('click', async () => {
+    const nowIso = new Date().toISOString();
+
+    // 완료 라운드 수정 완료 흐름: completed_at 보존, edited_at / last_edited_at / is_edited 갱신
+    if (state.editingCompletedRound && Number(round.status) === 2) {
+      round.edited_at = nowIso;
+      round.last_edited_at = nowIso;
+      round.is_edited = true;
+      round.round_uid = ensureRoundUid(round);
+      stampUpdatedAt(round, nowIso);
+      await putRecord('rounds', round);
+      addDirtyRoundUid(round.round_uid);
+      if (isDriveSignedIn()) {
+        syncOnRoundFinished(round.id).catch((err) => {
+          console.warn('완료 라운드 수정 동기화 실패:', err);
+        });
+      }
+      state.editingCompletedRound = false;
+      resetShotDraft();
+      showToast('수정 완료 · 수정 이력이 저장되고 동기화 대기열에 반영되었습니다.');
+      await renderCurrentTab();
+      return;
+    }
+
+    const nextStatus = Number(round.status) === 1 ? 2 : 1;
+    if (nextStatus === 2) {
+      if (normalizeTeeCode(round.my_tee) === null) {
+        showToast(`${playerNames.me}님의 티박스가 설정되지 않았습니다.`);
+        return;
+      }
+      for (const idx of [1, 2, 3]) {
+        if (round[`comp${idx}_id`] && normalizeTeeCode(round[`comp${idx}_tee`]) === null) {
+          showToast(`${playerNames[`comp${idx}`]}님의 티박스가 설정되지 않았습니다.`);
+          return;
+        }
+      }
+      await finalizeRoundTeeSettings(round, players);
+      round.completed_at = nowIso;
+      round.status = 2;
+      round.round_uid = ensureRoundUid(round);
+      stampUpdatedAt(round, nowIso);
+      await putRecord('rounds', round);
+
+      // 동반자 HC 자동 계산 (v1 간이안) 및 반영
+      const courseParForHc = stats.coursePar > 0 ? stats.coursePar : 72;
+      for (const idx of [1, 2, 3]) {
+        const cid = round[`comp${idx}_id`];
+        if (!cid) continue;
+        const compPlayer = players.find((p) => Number(p.id) === Number(cid));
+        if (!compPlayer) continue;
+        const appliedIds = Array.isArray(compPlayer.hc_applied_round_ids)
+          ? compPlayer.hc_applied_round_ids
+          : [];
+        const nextCompHc = calculateCompanionHandicapV1(
+          holeCards,
+          `comp${idx}_score`,
+          courseParForHc,
+          compPlayer.handicap,
+          round.id,
+          appliedIds
+        );
+        if (nextCompHc !== null) {
+          compPlayer.handicap = nextCompHc;
+          compPlayer.hc_applied_round_ids = [...appliedIds, Number(round.id)];
+          await putRecord('player_info', compPlayer);
+        }
+      }
+
+      // 내 정보 HC(평균 총타 - 72) 비교 확인 모달 및 자동 저장
+      const mePlayer = players.find((p) => Number(p.id) === 1);
+      if (mePlayer) {
+        const [allRoundsNow, allCardsNow] = await Promise.all([
+          getAll('rounds'),
+          getAll('hole_cards')
+        ]);
+        const avgHcRes = calculateAverageScoreHandicap(allRoundsNow, allCardsNow);
+        if (avgHcRes !== null) {
+          const curHc = Number(mePlayer.handicap ?? 0);
+          if (curHc !== avgHcRes.handicap) {
+            if (mePlayer.auto_save_hc === true) {
+              mePlayer.handicap = avgHcRes.handicap;
+              await putRecord('player_info', mePlayer);
+              showToast(`내 HC가 ${avgHcRes.handicap}로 자동 저장되었습니다.`);
+            } else {
+              const modalRes = await showHcConfirmModal({
+                curHc,
+                nextHc: avgHcRes.handicap,
+                avgScore: avgHcRes.avgScore,
+                roundCount: avgHcRes.roundCount
+              });
+              if (modalRes.autoSave) {
+                mePlayer.auto_save_hc = true;
+              }
+              if (modalRes.apply) {
+                mePlayer.handicap = avgHcRes.handicap;
+                showToast(`내 HC가 ${avgHcRes.handicap}로 업데이트되었습니다.`);
+              }
+              if (modalRes.apply || modalRes.autoSave) {
+                await putRecord('player_info', mePlayer);
+              }
+            }
+          }
+        }
+      }
+
+      showToast('라운딩 완료 처리됨 · 임시 패킷 병합 및 자동 저장 중...');
+      const syncRes = await syncOnRoundFinished(round.id);
+      if (syncRes.ok) {
+        showToast(`라운딩 완료 및 드라이브 병합 저장 완료! (임시 ${syncRes.mergedPendingCount ?? 0}건 정리)`);
+      } else {
+        showToast(syncRes.message || '라운딩 완료 처리되었습니다.');
+      }
+    } else {
+      round.status = 1;
+      round.round_uid = ensureRoundUid(round);
+      stampUpdatedAt(round, nowIso);
+      await putRecord('rounds', round);
+      showToast('라운딩을 진행 중으로 전환했습니다.');
+    }
+
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-toggle-partner').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const compIdx = Number(btn.dataset.comp);
+      currentCard.my_partner = Number(currentCard.my_partner) === compIdx ? null : compIdx;
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      showToast(
+        currentCard.my_partner
+          ? `${playerNames[`comp${compIdx}`]}님이 현재 홀 파트너로 지정되었습니다.`
+          : '현재 홀 파트너 지정이 해제되었습니다.'
+      );
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-toggle-handi').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const field = btn.dataset.field;
+      const cur = Number(currentCard[field] || 0);
+      currentCard[field] = cur === 0 ? 1 : 0;
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      showToast(`홀 핸디가 ${currentCard[field] > 0 ? '+1타' : '0타'}로 변경되었습니다.`);
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-score-step').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const field = btn.dataset.field;
+      const delta = Number(btn.dataset.delta);
+      const currentVal = currentCard[field];
+      const nextVal =
+        currentVal == null ? Number(currentCard.par) : Math.max(1, Number(currentVal) + delta);
+      currentCard[field] = nextVal;
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-putt-step').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const delta = Number(btn.dataset.delta);
+      const currentVal = currentCard.putts;
+      currentCard.putts =
+        currentVal == null ? 2 : Math.max(0, Number(currentVal) + delta);
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-pen-step').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const delta = Number(btn.dataset.delta);
+      currentCard.penalty_strokes = Math.max(0, Number(currentCard.penalty_strokes || 0) + delta);
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      await renderCurrentTab();
+    });
+  });
+
+  document.getElementById('btn-toggle-fir')?.addEventListener('click', async () => {
+    if (Number(currentCard.par) < 4) return;
+    currentCard.fir =
+      currentCard.fir === null || currentCard.fir === undefined
+        ? 1
+        : Number(currentCard.fir) === 1
+        ? 0
+        : null;
+    await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-toggle-gir')?.addEventListener('click', async () => {
+    currentCard.gir =
+      currentCard.gir === null || currentCard.gir === undefined
+        ? 1
+        : Number(currentCard.gir) === 1
+        ? 0
+        : null;
+    await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
+    await renderCurrentTab();
+  });
+
+  document.getElementById('select-hole-partner')?.addEventListener('change', async (e) => {
+    currentCard.my_partner = Number(e.target.value);
+    await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
+    showToast('현재 홀 파트너가 변경되었습니다.');
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-adj-step').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const delta = Number(btn.dataset.delta);
+      currentCard.manual_adj = Number(currentCard.manual_adj || 0) + delta;
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      await renderCurrentTab();
+    });
+  });
+
+  container.querySelectorAll('.btn-edit-shot').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      resetShotDraft();
+      state.editingShotId = Number(btn.dataset.id);
+      await renderCurrentTab();
+      document.getElementById('add-shot-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
+
+  document.getElementById('btn-cancel-edit-shot')?.addEventListener('click', async () => {
+    resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  document.getElementById('shot-club-select')?.addEventListener('change', (e) => {
+    const isPt = Number(e.target.value) === 90;
+    const distLabel = document.getElementById('shot-distance-label');
+    const distInput = document.getElementById('shot-distance-input');
+    if (distLabel) distLabel.textContent = isPt ? '남은거리(걸음)' : '남은거리(m)';
+    if (distInput) distInput.placeholder = isPt ? '걸음수' : '남은 m';
+  });
+
+  document.getElementById('shot-lie-select')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    state.draftLie = val ? Number(val) : null;
+  });
+
+  const spotInput = document.getElementById('shot-result-spot-input');
+  const spotPreview = document.getElementById('shot-result-spot-preview');
+
+  const syncSpotHighlight = (selectedCode) => {
+    container.querySelectorAll('.btn-spot-base').forEach((b) => {
+      const codeNum = Number(b.dataset.code);
+      const active = selectedCode !== '' && codeNum === Number(selectedCode);
+      const isMinusSpot = [40, 50, 55].includes(codeNum);
+      b.style.borderColor = active
+        ? isMinusSpot
+          ? TROUBLE_TEXT_COLOR
+          : 'var(--primary)'
+        : 'var(--border)';
+      b.style.background = active ? 'var(--primary-soft)' : '#fff';
+      b.style.color = isMinusSpot
+        ? TROUBLE_TEXT_COLOR
+        : active
+        ? 'var(--primary)'
+        : 'var(--text-main)';
+      b.style.fontWeight = isMinusSpot || active ? '700' : '600';
+    });
+
+    container.querySelectorAll('.btn-zone-tab').forEach((b) => {
+      const active = state.shotDraftZone != null && Number(b.dataset.zone) === Number(state.shotDraftZone);
+      b.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+      b.style.background = active ? 'var(--primary)' : '#fff';
+      b.style.color = active ? '#fff' : 'var(--text-main)';
+    });
+
+    container.querySelectorAll('.btn-grid-cell').forEach((b) => {
+      const active = state.shotDraftGridPos != null && Number(b.dataset.pos) === Number(state.shotDraftGridPos);
+      b.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+      b.style.background = active ? 'var(--primary-soft)' : '#fff';
+      b.style.color = active ? 'var(--primary)' : 'var(--text-main)';
+    });
+  };
+
+  container.querySelectorAll('.btn-spot-base').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const code = Number(btn.dataset.code);
+      if (state.draftSpot === code) {
+        state.draftSpot = null;
+        state.shotDraftZone = null;
+        state.shotDraftGridPos = null;
+        if (spotInput) spotInput.value = '';
+        if (spotPreview) {
+          spotPreview.style.color = 'var(--text-sub)';
+          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
+        }
+        syncSpotHighlight('');
+        return;
+      }
+      state.draftSpot = code;
+      state.shotDraftZone = null;
+      state.shotDraftGridPos = null;
+      if (spotInput) spotInput.value = String(code);
+      if (spotPreview) {
+        spotPreview.style.color = [40, 50, 55].includes(code) ? TROUBLE_TEXT_COLOR : 'var(--primary)';
+        spotPreview.textContent = `선택됨: ${getResultSpotLabel(code)}`;
+      }
+      syncSpotHighlight(code);
+    });
+  });
+
+  container.querySelectorAll('.btn-zone-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const zCode = Number(btn.dataset.zone);
+      state.shotDraftZone = state.shotDraftZone === zCode ? null : zCode;
+      if (state.shotDraftZone != null && state.shotDraftGridPos != null) {
+        const combined = state.shotDraftZone + state.shotDraftGridPos;
+        state.draftSpot = combined;
+        if (spotInput) spotInput.value = String(combined);
+        if (spotPreview) {
+          spotPreview.style.color = 'var(--primary)';
+          spotPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
+        }
+        syncSpotHighlight(combined);
+      } else if (state.shotDraftZone != null) {
+        state.draftSpot = null;
+        if (spotInput) spotInput.value = '';
+        if (spotPreview) {
+          spotPreview.style.color = '#d97706';
+          spotPreview.textContent = `${RESULT_SPOT_ZONES[state.shotDraftZone]} 선택됨 → 아래 3x3 세부 위치를 눌러주세요`;
+        }
+        syncSpotHighlight('');
+      } else {
+        state.draftSpot = null;
+        if (spotInput) spotInput.value = '';
+        if (spotPreview) {
+          spotPreview.style.color = 'var(--text-sub)';
+          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
+        }
+        syncSpotHighlight('');
+      }
+    });
+  });
+
+  container.querySelectorAll('.btn-grid-cell').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pos = Number(btn.dataset.pos);
+      state.shotDraftGridPos = state.shotDraftGridPos === pos ? null : pos;
+      if (state.shotDraftZone != null && state.shotDraftGridPos != null) {
+        const combined = state.shotDraftZone + state.shotDraftGridPos;
+        state.draftSpot = combined;
+        if (spotInput) spotInput.value = String(combined);
+        if (spotPreview) {
+          spotPreview.style.color = 'var(--primary)';
+          spotPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
+        }
+        syncSpotHighlight(combined);
+      } else if (state.shotDraftGridPos != null) {
+        state.draftSpot = null;
+        if (spotInput) spotInput.value = '';
+        if (spotPreview) {
+          spotPreview.style.color = TROUBLE_TEXT_COLOR;
+          spotPreview.textContent = `${GRID_3X3_LABELS[state.shotDraftGridPos].split(' ')[0]} 선택됨 → GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요!`;
+        }
+        syncSpotHighlight('');
+      } else {
+        state.draftSpot = null;
+        if (spotInput) spotInput.value = '';
+        if (spotPreview) {
+          spotPreview.style.color = 'var(--text-sub)';
+          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
+        }
+        syncSpotHighlight('');
+      }
+    });
+  });
+
+  const addShotForm = document.getElementById('add-shot-form');
+  if (addShotForm) {
+    let savingShot = false;
+    addShotForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (savingShot) return;
+      const fd = new FormData(e.target);
+
+      const clubVal = fd.get('club');
+      if (!clubVal) {
+        showToast('사용 클럽은 반드시 선택해야 저장됩니다.');
+        document.getElementById('shot-club-select')?.focus();
+        return;
+      }
+
+      if (state.shotDraftGridPos != null && state.shotDraftZone == null) {
+        showToast('GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요.');
+        return;
+      }
+
+      savingShot = true;
+      try {
+        const spotRaw = fd.get('result_spot');
+        const lieVal = fd.get('lie');
+        const aimingVal = fd.get('aiming');
+        const contactVal = fd.get('contact');
+        const dirVal = fd.get('target_dir');
+        const curveVal = fd.get('curve');
+        const spotVal = spotRaw ? Number(spotRaw) : null;
+        const remainVal = fd.get('remain_distance') ? Number(fd.get('remain_distance')) : null;
+
+        const payload = {
+          round_id: Number(round.id),
+          hole_card_id: currentCard.id,
+          hole_no: Number(currentCard.hole_no),
+          shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
+          club: Number(clubVal),
+          lie: lieVal ? Number(lieVal) : null,
+          aiming: aimingVal ? Number(aimingVal) : null,
+          remain_distance: remainVal,
+          distance: remainVal,
+          contact: contactVal ? Number(contactVal) : null,
+          target_dir: dirVal ? Number(dirVal) : null,
+          curve: curveVal ? Number(curveVal) : null,
+          miss_shape: curveVal ? Number(curveVal) : null,
+          result_spot: spotVal,
+          penalty: Number(fd.get('penalty') || 0),
+          memo: editingShot?.memo || ''
+        };
+
+        if (editingShot) {
+          await putRecord('shots', { id: editingShot.id, ...payload });
+          resetShotDraft();
+          showToast(
+            spotVal === 99
+              ? `#${payload.shot_no}번 샷 홀인으로 수정되었습니다.`
+              : `#${payload.shot_no}번 샷이 수정되었습니다.`
+          );
+        } else {
+          await addRecord('shots', payload);
+          resetShotDraft();
+          showToast(
+            spotVal === 99
+              ? `⛳ 홀인! (#${holeShots.length + 1}타)`
+              : `#${holeShots.length + 1}번 샷이 저장되었습니다.`
+          );
+        }
+
+        const updatedShots = await getByIndex('shots', 'hole_card_id', currentCard.id);
+        const derived = deriveHoleMetricsFromShots(currentCard.par, updatedShots);
+        if (derived) {
+          Object.assign(currentCard, derived);
+        } else {
+          currentCard.my_score = null;
+          currentCard.putts = null;
+          currentCard.penalty_strokes = 0;
+          currentCard.fir = null;
+          currentCard.gir = null;
+        }
+        await putRecord('hole_cards', currentCard);
+        await touchRoundUpdatedAt(round);
+        await renderCurrentTab();
+      } finally {
+        savingShot = false;
+      }
+    });
+  }
+
+  container.querySelectorAll('.btn-del-shot').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const delId = Number(btn.dataset.id);
+      await deleteRecord('shots', delId);
+      if (state.editingShotId === delId) resetShotDraft();
+
+      const remaining = await getByIndex('shots', 'hole_card_id', currentCard.id);
+      remaining.sort((a, b) => a.shot_no - b.shot_no);
+      for (let i = 0; i < remaining.length; i++) {
+        remaining[i].shot_no = i + 1;
+        await putRecord('shots', remaining[i]);
+      }
+
+      const derived = deriveHoleMetricsFromShots(currentCard.par, remaining);
+      if (derived) {
+        Object.assign(currentCard, derived);
+      } else {
+        currentCard.my_score = null;
+        currentCard.putts = null;
+        currentCard.penalty_strokes = 0;
+        currentCard.fir = null;
+        currentCard.gir = null;
+      }
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+
+      showToast('샷 기록이 삭제되었습니다.');
+      await renderCurrentTab();
+    });
+  });
+
+  document.getElementById('btn-sync-shots-to-card')?.addEventListener('click', async () => {
+    const derived = deriveHoleMetricsFromShots(currentCard.par, holeShots);
+    if (derived) {
+      Object.assign(currentCard, derived);
+      await putRecord('hole_cards', currentCard);
+      await touchRoundUpdatedAt(round);
+      showToast('샷 기록 기준으로 타수·FIR·GIR이 갱신되었습니다.');
+      await renderCurrentTab();
+    }
+  });
+}
+
+function buildHoleInputRowsHtml(holesData = []) {
+  return Array.from({ length: 18 }, (_, i) => {
+    const holeNo = i + 1;
+    const existingHole = holesData.find((h) => Number(h.hole_no) === holeNo);
+    const parVal = Number(existingHole?.par ?? 4);
+    const hcpVal = Number(existingHole?.handicap ?? holeNo);
+    const distVal = Number(existingHole?.distance ?? 350);
+
+    return `
+      <tr>
+        <td style="text-align:center; font-weight:700; padding:6px 4px;">${holeNo}H</td>
+        <td style="padding:4px;">
+          <select name="par_${holeNo}" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; background:#fff;">
+            <option value="3" ${parVal === 3 ? 'selected' : ''}>3</option>
+            <option value="4" ${parVal === 4 ? 'selected' : ''}>4</option>
+            <option value="5" ${parVal === 5 ? 'selected' : ''}>5</option>
+          </select>
+        </td>
+        <td style="padding:4px;">
+          <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${hcpVal}" required
+            style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
+        </td>
+        <td style="padding:4px;">
+          <input type="number" name="dist_${holeNo}" min="50" max="700" value="${distVal}" required
+            style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function renderCoursesAndPlayersTab(container) {
+  const [clubs, courses, tees, holes, players, rounds] = await Promise.all([
+    getAll('club_info'),
+    getAll('course_info'),
+    getAll('tee_info'),
+    getAll('hole_info'),
+    getAll('player_info'),
+    getAll('rounds')
+  ]);
+
+  const me = players.find((p) => Number(p.id) === 1);
+  const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
+
+  const editingPlayer =
+    state.editingPlayerId != null
+      ? companions.find((p) => Number(p.id) === Number(state.editingPlayerId)) || null
+      : null;
+
+  if (state.editingPlayerId != null && !editingPlayer) {
+    state.editingPlayerId = null;
+  }
+
+  const editingTee =
+    state.editingTeeId != null
+      ? tees.find((t) => Number(t.id) === Number(state.editingTeeId)) || null
+      : null;
+
+  if (state.editingTeeId != null && !editingTee) {
+    state.editingTeeId = null;
+  }
+
+  const editingCourse = editingTee
+    ? courses.find((c) => Number(c.id) === Number(editingTee.course_id)) || null
+    : null;
+  const editingClub = editingCourse
+    ? clubs.find((cl) => Number(cl.id) === Number(editingCourse.club_id)) || null
+    : null;
+
+  const editingTeeHoles = editingTee
+    ? holes.filter((h) => Number(h.tee_id) === Number(editingTee.id)).sort((a, b) => a.hole_no - b.hole_no)
+    : [];
+  const fallbackCourseHoles =
+    editingTeeHoles.length === 0 && editingCourse
+      ? holes
+          .filter((h) => Number(h.course_id) === Number(editingCourse.id))
+          .sort((a, b) => a.hole_no - b.hole_no)
+      : [];
+  const activeEditingHoles = editingTeeHoles.length > 0 ? editingTeeHoles : fallbackCourseHoles;
+
+  const holeInputRows = buildHoleInputRowsHtml([]);
+
+  container.innerHTML = `
+    <div class="card">
+      <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
+        <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
+          style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
+        <input type="number" step="1" name="handicap" value="${me?.handicap ?? 0}" placeholder="핸디" required
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        <select name="default_tee" aria-label="출발 티박스"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" ${!me?.default_tee ? 'selected' : ''}>출발티</option>
+          ${TEE_ORDER.filter((k) => TEE_CODES[k])
+            .map(
+              (k) =>
+                `<option value="${k}" ${Number(me?.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+            )
+            .join('')}
+        </select>
+        <select name="gender" aria-label="성별"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" ${!me?.gender ? 'selected' : ''}>성별</option>
+          ${Object.entries(GENDER_CODES)
+            .map(
+              ([k, v]) =>
+                `<option value="${k}" ${String(me?.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+            )
+            .join('')}
+        </select>
+        <button type="submit" id="btn-save-my-profile" class="btn btn-secondary" ${
+          !getPlayerRawName(me) ? 'disabled' : ''
+        } style="grid-column: span 2; width:100%; min-width:0; min-height:42px; ${
+          !getPlayerRawName(me) ? 'opacity:0.5; cursor:not-allowed;' : ''
+        }">
+          내 정보 저장
+        </button>
+      </form>
+    </div>
+
+    <div class="card" id="companion-manager-card">
+      <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
+      <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
+        <input type="text" name="player_name" id="add-player-name-input" placeholder="동반자 이름 (최대 5자 권장)" required
+          style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
+        <input type="number" step="1" name="handicap" placeholder="핸디캡" value="0" required
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        <select name="default_tee" aria-label="출발 티박스"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" selected>출발티</option>
+          ${TEE_ORDER.filter((k) => TEE_CODES[k])
+            .map(
+              (k) => `<option value="${k}">${escapeHtml(TEE_CODES[k].label)}</option>`
+            )
+            .join('')}
+        </select>
+        <select name="gender" aria-label="성별"
+          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+          <option value="" selected>성별</option>
+          ${Object.entries(GENDER_CODES)
+            .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
+            .join('')}
+        </select>
+        <button type="submit" id="btn-add-player" class="btn btn-primary" disabled
+          style="grid-column: span 2; width:100%; min-width:0; min-height:42px; opacity:0.5; cursor:not-allowed;">
+          + 동반자 추가
+        </button>
+      </form>
+
+      ${
+        editingPlayer
+          ? `
+        <form id="edit-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; padding:10px; background:#fef3c7; border:1px solid #f59e0b; border-radius:10px; margin-bottom:12px; min-width:0;">
+          <div style="grid-column: span 2; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#92400e;">
+            <span>✏️ 동반자 정보 수정 (${escapeHtml(formatPlayerName(editingPlayer))})</span>
+            <button type="button" id="btn-cancel-edit-player"
+              style="border:1px solid #d97706; background:#fff; color:#92400e; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:700; cursor:pointer;">
+              취소
+            </button>
+          </div>
+          <input type="text" name="player_name" value="${escapeHtml(formatPlayerName(editingPlayer))}" placeholder="동반자 이름" required
+            style="width:100%; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+          <input type="number" step="1" name="handicap" value="${editingPlayer.handicap ?? 0}" placeholder="핸디캡" required
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+          <select name="default_tee" aria-label="출발 티박스"
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <option value="" ${!editingPlayer.default_tee ? 'selected' : ''}>출발티</option>
+            ${TEE_ORDER.filter((k) => TEE_CODES[k])
+              .map(
+                (k) =>
+                  `<option value="${k}" ${Number(editingPlayer.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+              )
+              .join('')}
+          </select>
+          <select name="gender" aria-label="성별"
+            style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <option value="" ${!editingPlayer.gender ? 'selected' : ''}>성별</option>
+            ${Object.entries(GENDER_CODES)
+              .map(
+                ([k, v]) =>
+                  `<option value="${k}" ${String(editingPlayer.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+              )
+              .join('')}
+          </select>
+          <div style="grid-column: span 2; display:flex; gap:8px; align-items:center; min-width:0;">
+            <button type="submit" class="btn btn-primary" style="flex:1; min-width:0; min-height:38px;">
+              💾 동반자 수정 저장
+            </button>
+            <button type="button" id="btn-delete-editing-player" class="btn btn-outline"
+              style="min-height:38px; padding:0 12px; font-size:12px; font-weight:700; color:var(--danger); border-color:#fca5a5; background:#fff; flex-shrink:0;">
+              삭제
+            </button>
+          </div>
+        </form>
+      `
+          : ''
+      }
+
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;">
+        ${
+          companions.length === 0
+            ? `<span style="font-size:13px; color:var(--text-sub); grid-column:span 2;">등록된 동반자가 없습니다.</span>`
+            : companions
+                .map((p) => {
+                  const genderIcon =
+                    p.gender === 'M'
+                      ? `<span title="남성" style="color:#2563eb; font-weight:700; font-size:12px; flex-shrink:0;">♂</span>`
+                      : p.gender === 'F'
+                      ? `<span title="여성" style="color:#dc2626; font-weight:700; font-size:12px; flex-shrink:0;">♀</span>`
+                      : '';
+                  const teeInfo = p.default_tee && TEE_CODES[p.default_tee] ? TEE_CODES[p.default_tee] : null;
+                  const teeBadge = teeInfo
+                    ? `<span title="${escapeHtml(teeInfo.label)}" style="display:inline-block; width:14px; height:10px; border-radius:2px; background:${teeInfo.color}; border:1px solid #9ca3af; flex-shrink:0;"></span>`
+                    : `<span title="티박스 미설정" style="color:var(--danger); font-weight:800; font-size:12px; line-height:1; flex-shrink:0;">✕</span>`;
+                  const isEditing = editingPlayer && Number(editingPlayer.id) === Number(p.id);
+                  return `
+                <div role="button" tabindex="0" class="companion-card-item" data-id="${p.id}" title="${escapeHtml(formatPlayerName(p))} · 클릭하여 수정/삭제"
+                  style="display:flex; align-items:center; justify-content:space-between; gap:4px; background:${
+                    isEditing ? '#fef3c7' : 'var(--bg)'
+                  }; border:1.5px solid ${
+                    isEditing ? '#f59e0b' : 'var(--border)'
+                  }; padding:7px 8px; border-radius:8px; font-size:12px; min-width:0; cursor:pointer;">
+                  <strong style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; flex:1; font-size:12.5px;">${escapeHtml(formatPlayerName(p))}</strong>
+                  <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <span style="color:var(--text-sub); font-size:11px;">${escapeHtml(p.handicap ?? '-')}</span>
+                    ${genderIcon}
+                    ${teeBadge}
+                  </div>
+                </div>
+              `;
+                })
+                .join('')
+        }
+      </div>
+    </div>
+
+    ${
+      editingTee
+        ? `
+      <div class="card" id="edit-course-master-card" style="border-color:var(--primary-light);">
+        <h2 class="card-title">
+          <span>✏️ 등록 구장/코스/티박스 변경</span>
+          <button type="button" id="btn-cancel-edit-tee" class="btn btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px;">
+            취소
+          </button>
+        </h2>
+        <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
+          <div style="font-size:11.5px; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:6px 9px; border-radius:8px;">
+            ※ 골프장명·코스명을 변경하면 같은 구장/코스를 공유하는 다른 티박스에도 함께 반영됩니다.
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
+            <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr); gap:6px; align-items:end;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">코스 이름</label>
+              <input type="text" name="course_name" value="${escapeHtml(editingCourse?.name || '')}" required
+                style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">홀 수</label>
+              <select name="hole_count" id="edit-course-hole-count" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                <option value="18" ${Number(editingCourse?.hole_count || 18) !== 9 ? 'selected' : ''}>18홀</option>
+                <option value="9" ${Number(editingCourse?.hole_count || 18) === 9 ? 'selected' : ''}>9홀</option>
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub); white-space:nowrap;">
+                코스파<span id="edit-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
+              </label>
+              <input type="number" name="manual_par" id="edit-course-manual-par" value="${Number(editingCourse?.par || (Number(editingCourse?.hole_count || 18) === 9 ? 36 : 72))}" min="27" max="90" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">티박스 색상</label>
+              <select name="tee_code" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${TEE_ORDER.filter((k) => TEE_CODES[k])
+                  .map(
+                    (k) =>
+                      `<option value="${k}" ${Number(editingTee.tee_code) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
+              <input type="number" step="0.1" name="course_rating" value="${editingTee.course_rating ?? 72.0}" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+            <div style="min-width:0;">
+              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Slope Rating</label>
+              <input type="number" name="slope_rating" value="${editingTee.slope_rating ?? 125}" required
+                style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+            </div>
+          </div>
+
+          <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; max-width:100%;">
+            <table style="width:100%; border-collapse:collapse; font-size:13px;">
+              <thead>
+                <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+                  <th style="padding:8px 4px; width:18%;">홀</th>
+                  <th style="padding:8px 4px; width:24%;">Par</th>
+                  <th style="padding:8px 4px; width:26%;">HCP (1~18)</th>
+                  <th style="padding:8px 4px; width:32%;">거리 (m)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${buildHoleInputRowsHtml(activeEditingHoles)}
+              </tbody>
+            </table>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">
+            💾 구장 및 18홀 수정 내용 저장
+          </button>
+        </form>
+      </div>
+    `
+        : ''
+    }
+
+    <div class="card">
+      <h2 class="card-title"><span>⛳ 새 골프장 & 18홀 마스터 등록</span></h2>
+      <form id="add-course-master-form" style="display:grid; gap:10px; min-width:0;">
+        <div style="min-width:0;">
+          <input type="text" name="club_name" id="add-club-name-input" placeholder="골프장 이름" required
+            style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+        </div>
+        <div style="display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr); gap:6px; align-items:end;">
+          <div style="min-width:0;">
+            <label for="add-course-name-input" style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">코스 이름 (미입력 가능)</label>
+            <input type="text" name="course_name" id="add-course-name-input" placeholder="Main Course"
+              style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub);">홀 수</label>
+            <select name="hole_count" id="add-course-hole-count" style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="18" selected>18홀</option>
+              <option value="9">9홀</option>
+            </select>
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub); white-space:nowrap;">
+              코스파<span id="add-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
+            </label>
+            <input type="number" name="manual_par" id="add-course-manual-par" value="72" min="27" max="90" required
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+        </div>
+        <div id="club-name-check-feedback" style="font-size:12px; padding:6px 10px; border-radius:8px; background:var(--bg); color:var(--text-sub); display:none;"></div>
+
+        <div style="background:var(--bg); padding:10px; border-radius:8px;">
+          <div style="font-size:12px; font-weight:700; margin-bottom:6px;">저장할 티박스 선택 (체크된 티박스 저장)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            ${TEE_ORDER.filter((k) => TEE_CODES[k])
+              .map((k) => {
+                const v = TEE_CODES[k];
+                const defaultTeeCode = Number(me?.default_tee || 3);
+                const checked = Number(k) === defaultTeeCode ? 'checked' : '';
+                return `
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:600; cursor:pointer;">
+                  <input type="checkbox" name="selected_tees" value="${k}" ${checked} style="width:16px; height:16px;" />
+                  ${escapeHtml(v.label)}
+                </label>
+              `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
+          <div style="min-width:0;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
+            <input type="number" step="0.1" name="course_rating" value="72.0" required
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="min-width:0;">
+            <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Slope Rating</label>
+            <input type="number" name="slope_rating" value="125" required
+              style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; max-width:100%;">
+          <table style="width:100%; border-collapse:collapse; font-size:13px;">
+            <thead>
+              <tr style="background:var(--bg); border-bottom:1px solid var(--border);">
+                <th style="padding:8px 4px; width:18%;">홀</th>
+                <th style="padding:8px 4px; width:24%;">Par</th>
+                <th style="padding:8px 4px; width:26%;">HCP (1~18)</th>
+                <th style="padding:8px 4px; width:32%;">거리 (m)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${holeInputRows}
+            </tbody>
+          </table>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+          💾 골프장 및 18홀 정보 저장
+        </button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><span>🗂️ 등록된 골프장 목록 (${tees.length}개 티박스)</span></h2>
+      ${
+        tees.length === 0
+          ? `<p style="color:var(--text-sub); margin:0; font-size:14px;">위 양식에서 첫 번째 골프장을 등록해 주세요.</p>`
+          : sortTeesAlphabetically(tees, courses, clubs)
+              .map((t) => {
+                const course = courses.find((c) => Number(c.id) === Number(t.course_id));
+                const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
+                return `
+                  <div style="padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:14px; min-width:0;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                      <div style="min-width:0;">
+                        <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
+                        <div style="color:var(--text-sub); font-size:13px;">
+                          티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
+                  t.course_rating
+                } / SR ${t.slope_rating}
+                        </div>
+                      </div>
+                      <div style="display:flex; gap:6px; flex-shrink:0;">
+                        <button type="button" class="btn btn-outline btn-edit-tee" data-id="${t.id}"
+                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--primary);">
+                          변경
+                        </button>
+                        <button type="button" class="btn btn-outline btn-del-tee" data-id="${t.id}"
+                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--danger);">
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')
+      }
+    </div>
+
+    ${(() => {
+      const delLogs = getDeletedCoursesLog();
+      if (delLogs.length === 0) return '';
+      return `
+        <div class="card" style="border-color:#fecaca;">
+          <h2 class="card-title" style="color:var(--danger);">
+            <span>🗑️ 최근 삭제된 구장 정보 (${delLogs.length}건)</span>
+            <span style="font-size:11px; color:var(--text-sub); font-weight:600;">드라이브 동기화 후 자동 삭제됨</span>
+          </h2>
+          <div style="display:grid; gap:6px; font-size:12px;">
+            ${delLogs.slice(0, 10).map((log) => {
+              const dt = new Date(log.deleted_at).toLocaleString('ko-KR');
+              const tLabel = TEE_CODES[log.tee_code]?.label || `Tee ${log.tee_code ?? '-'}`;
+              const usedTxt = log.used_round_count > 0 ? ` · 기존 라운딩 ${log.used_round_count}건` : '';
+              return `
+                <div style="padding:8px 10px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b;">
+                  <strong>${escapeHtml(log.club_name)} - ${escapeHtml(log.course_name)} (${escapeHtml(tLabel)})</strong><br/>
+                  <span>삭제 시각: ${escapeHtml(dt)}${usedTxt}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    })()}
+  `;
+
+  const myNameInputEl = document.getElementById('my-player-name-input');
+  const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
+  const syncMyProfileBtnState = () => {
+    if (!myNameInputEl || !saveMyProfileBtn) return;
+    const empty = !myNameInputEl.value.trim();
+    saveMyProfileBtn.disabled = empty;
+    saveMyProfileBtn.style.opacity = empty ? '0.5' : '1';
+    saveMyProfileBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+  myNameInputEl?.addEventListener('input', syncMyProfileBtnState);
+
+  const addPlayerNameInputEl = document.getElementById('add-player-name-input');
+  const addPlayerBtn = document.getElementById('btn-add-player');
+  const syncAddPlayerBtnState = () => {
+    if (!addPlayerNameInputEl || !addPlayerBtn) return;
+    const empty = !addPlayerNameInputEl.value.trim();
+    addPlayerBtn.disabled = empty;
+    addPlayerBtn.style.opacity = empty ? '0.5' : '1';
+    addPlayerBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+  };
+  addPlayerNameInputEl?.addEventListener('input', syncAddPlayerBtnState);
+
+  document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
+    await putRecord('player_info', {
+      ...(me || {}),
+      id: 1,
+      player_name: fullName,
+      handicap: Number(fd.get('handicap')),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
+      gender: String(fd.get('gender') || ''),
+      auto_save_hc: typeof me?.auto_save_hc === 'boolean' ? me.auto_save_hc : false
+    });
+    showToast('내 프로필 정보가 저장되었습니다.');
+    await renderCurrentTab();
+  });
+
+  document.getElementById('add-player-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
+
+    await addRecord('player_info', {
+      player_name: fullName,
+      handicap: Number(fd.get('handicap')),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
+      gender: String(fd.get('gender') || '')
+    });
+    showToast('동반자가 추가되었습니다.');
+    await renderCurrentTab();
+  });
+
+  const openCompanionEditor = async (playerId) => {
+    state.editingPlayerId = Number(playerId);
+    await renderCurrentTab();
+    document.getElementById('edit-player-form')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+  };
+
+  container.querySelectorAll('.companion-card-item').forEach((card) => {
+    card.addEventListener('click', () => openCompanionEditor(card.dataset.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCompanionEditor(card.dataset.id);
+      }
+    });
+  });
+
+  document.getElementById('btn-cancel-edit-player')?.addEventListener('click', async () => {
+    state.editingPlayerId = null;
+    await renderCurrentTab();
+  });
+
+  document.getElementById('edit-player-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!editingPlayer) return;
+    const fd = new FormData(e.target);
+    const fullName = String(fd.get('player_name') || '').trim();
+    if (!fullName) return;
+
+    await putRecord('player_info', {
+      ...editingPlayer,
+      player_name: fullName,
+      handicap: Number(fd.get('handicap')),
+      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
+      gender: String(fd.get('gender') || '')
+    });
+    state.editingPlayerId = null;
+    showToast('동반자 정보가 수정되었습니다.');
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-delete-editing-player')?.addEventListener('click', async () => {
+    if (!editingPlayer) return;
+    if (!confirm(`"${formatPlayerName(editingPlayer)}" 동반자를 목록에서 삭제하시겠습니까?`)) return;
+    const targetId = Number(editingPlayer.id);
+    const targetPlayer = await getById('player_info', targetId);
+    if (targetPlayer) {
+      const pKey = getMasterKey('player_info', targetPlayer);
+      if (pKey) recordMasterTombstone('player_info', pKey, new Date().toISOString());
+    }
+    await deleteRecord('player_info', targetId);
+    state.editingPlayerId = null;
+    showToast('동반자가 삭제되었습니다.');
+    await renderCurrentTab();
+  });
+
+  const clubNameInput = document.getElementById('add-club-name-input');
+  const courseNameInput = document.getElementById('add-course-name-input');
+  const clubFeedbackEl = document.getElementById('club-name-check-feedback');
+
+  const updateClubNameCheckFeedback = async () => {
+    if (!clubFeedbackEl || !clubNameInput) return;
+    const rawClub = clubNameInput.value.trim();
+    const rawCourse = (courseNameInput?.value || '').trim();
+    if (!rawClub) {
+      clubFeedbackEl.style.display = 'none';
+      clubFeedbackEl.innerHTML = '';
+      return;
+    }
+
+    const [latestClubs, latestCourses, latestTees] = await Promise.all([
+      getAll('club_info'),
+      getAll('course_info'),
+      getAll('tee_info')
+    ]);
+    const matchedClubs = latestClubs.filter((cl) => isClubNameMatched(cl.name, rawClub));
+    const deletedLogs = getDeletedCoursesLog().filter((log) =>
+      isClubNameMatched(log.club_name, rawClub)
+    );
+
+    const msgs = [];
+    if (matchedClubs.length > 0) {
+      const names = matchedClubs.map((cl) => escapeHtml(cl.name)).join(', ');
+      msgs.push(`⚠️ 유사/동일 등록 구장 있음: <strong>${names}</strong>`);
+      if (rawCourse) {
+        const matchedTees = latestTees.filter((t) => {
+          const c = latestCourses.find((cr) => Number(cr.id) === Number(t.course_id));
+          if (!c) return false;
+          const cl = matchedClubs.find((m) => Number(m.id) === Number(c.club_id));
+          return Boolean(cl) && normalizeText(c.name) === normalizeText(rawCourse);
+        });
+        if (matchedTees.length > 0) {
+          const teeLabels = matchedTees
+            .map((t) => escapeHtml(TEE_CODES[t.tee_code]?.label || `Tee ${t.tee_code}`))
+            .join(', ');
+          msgs.push(`↳ 동일 코스(${escapeHtml(rawCourse)}) 등록 티: ${teeLabels}`);
+        }
+      }
+    } else {
+      msgs.push(`✅ 신규 구장 이름으로 등록 가능합니다.`);
+    }
+
+    if (deletedLogs.length > 0) {
+      const latest = deletedLogs[0];
+      const dt = new Date(latest.deleted_at).toLocaleString('ko-KR');
+      const tLabel = TEE_CODES[latest.tee_code]?.label || `Tee ${latest.tee_code ?? '-'}`;
+      msgs.push(
+        `🗑️ 최근 삭제 이력: ${escapeHtml(latest.club_name)} - ${escapeHtml(latest.course_name)} (${escapeHtml(tLabel)}, ${escapeHtml(dt)})`
+      );
+    }
+
+    clubFeedbackEl.style.display = 'block';
+    clubFeedbackEl.style.background = matchedClubs.length > 0 ? '#fef3c7' : 'var(--primary-soft)';
+    clubFeedbackEl.style.color = matchedClubs.length > 0 ? '#92400e' : 'var(--primary)';
+    clubFeedbackEl.style.border = matchedClubs.length > 0 ? '1px solid #f59e0b' : '1px solid var(--primary-light)';
+    clubFeedbackEl.innerHTML = msgs.join('<br/>');
+  };
+
+  clubNameInput?.addEventListener('input', updateClubNameCheckFeedback);
+  courseNameInput?.addEventListener('input', updateClubNameCheckFeedback);
+
+  const holeCountSel = document.getElementById('add-course-hole-count');
+  const manualParInp = document.getElementById('add-course-manual-par');
+  const parMismatchEl = document.getElementById('add-course-par-mismatch');
+  const syncCourseParCheck = () => {
+    const hc = Number(holeCountSel?.value || 18);
+    let sum = 0;
+    for (let i = 1; i <= hc; i++) {
+      const sel = document.querySelector(`#add-course-master-form select[name="par_${i}"]`);
+      sum += Number(sel?.value || 4);
+    }
+    const man = Number(manualParInp?.value || 0);
+    if (parMismatchEl) {
+      if (man > 0 && man !== sum) {
+        parMismatchEl.style.display = 'inline';
+        parMismatchEl.textContent = ` (합계 ${sum})`;
+      } else {
+        parMismatchEl.style.display = 'none';
+        parMismatchEl.textContent = '';
+      }
+    }
+  };
+  holeCountSel?.addEventListener('change', () => {
+    const hc = Number(holeCountSel.value || 18);
+    if (manualParInp) manualParInp.value = hc === 9 ? '36' : '72';
+    document.querySelectorAll('#add-course-master-form tbody tr').forEach((tr, idx) => {
+      tr.style.display = idx < hc ? '' : 'none';
+    });
+    syncCourseParCheck();
+  });
+  manualParInp?.addEventListener('input', syncCourseParCheck);
+  document.querySelectorAll('#add-course-master-form select[name^="par_"]').forEach((s) => {
+    s.addEventListener('change', syncCourseParCheck);
+  });
+  syncCourseParCheck();
+
+  const addCourseForm = document.getElementById('add-course-master-form');
+  if (addCourseForm) {
+    let savingCourse = false;
+    addCourseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (savingCourse) return;
+      const fd = new FormData(e.target);
+
+      const clubName = String(fd.get('club_name') || '').trim();
+      const courseName = String(fd.get('course_name') || '').trim();
+      const selectedTees = fd.getAll('selected_tees').map((v) => Number(v));
+
+      if (selectedTees.length === 0) {
+        showToast('저장할 티박스를 최소 1개 이상 선택해 주세요.');
+        return;
+      }
+
+      const [latestClubs, latestCourses, latestTees] = await Promise.all([
+        getAll('club_info'),
+        getAll('course_info'),
+        getAll('tee_info')
+      ]);
+      const duplicateTeeCodes = selectedTees.filter((teeCode) =>
+        Boolean(
+          findDuplicateCourseTee({
+            clubName,
+            courseName,
+            teeCode,
+            clubs: latestClubs,
+            courses: latestCourses,
+            tees: latestTees
+          })
+        )
+      );
+
+      if (duplicateTeeCodes.length > 0) {
+        const dupNames = duplicateTeeCodes
+          .map((code) => TEE_CODES[code]?.label || `Tee ${code}`)
+          .join(', ');
+        const ok = confirm(
+          `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${clubName}")에 같은 코스("${courseName}")의 티박스(${dupNames})가 등록되어 있습니다.\n\n그래도 저장하시겠습니까?`
+        );
+        if (!ok) {
+          showToast('⚠️ 중복 구장·코스·티박스가 있어 등록을 취소했습니다.', 3000);
+          return;
+        }
+      }
+
+      savingCourse = true;
+      try {
+        const holeCount = Number(fd.get('hole_count') || 18) === 9 ? 9 : 18;
+        const courseNameFinal = courseName.trim() || 'Main Course';
+        let totalPar = 0;
+        const holesPayload = [];
+        for (let i = 1; i <= holeCount; i++) {
+          const parVal = Number(fd.get(`par_${i}`));
+          totalPar += parVal;
+          holesPayload.push({
+            hole_no: i,
+            par: parVal,
+            handicap: Number(fd.get(`hcp_${i}`)),
+            distance: Number(fd.get(`dist_${i}`))
+          });
+        }
+        const manualPar = Number(fd.get('manual_par') || totalPar);
+
+        const clubId = await addRecord('club_info', {
+          name: clubName,
+          address: '',
+          tel: '',
+          email: ''
+        });
+
+        const courseId = await addRecord('course_info', {
+          club_id: clubId,
+          name: courseNameFinal,
+          hole_count: holeCount,
+          par: manualPar
+        });
+
+        for (const teeCode of selectedTees) {
+          const teeId = await addRecord('tee_info', {
+            course_id: courseId,
+            tee_code: teeCode,
+            course_rating: Number(fd.get('course_rating')),
+            slope_rating: Number(fd.get('slope_rating'))
+          });
+
+          for (const h of holesPayload) {
+            await addRecord('hole_info', {
+              tee_id: teeId,
+              course_id: courseId,
+              ...h
+            });
+          }
+        }
+
+        showToast(`${clubName} (${selectedTees.length}개 티박스 · Par ${totalPar}) 등록 완료!`);
+        await renderCurrentTab();
+      } finally {
+        savingCourse = false;
+      }
+    });
+  }
+
+  container.querySelectorAll('.btn-edit-tee').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.editingTeeId = Number(btn.dataset.id);
+      await renderCurrentTab();
+      document.getElementById('edit-course-master-card')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    });
+  });
+
+  document.getElementById('btn-cancel-edit-tee')?.addEventListener('click', async () => {
+    state.editingTeeId = null;
+    await renderCurrentTab();
+  });
+
+  const editHoleCountSel = document.getElementById('edit-course-hole-count');
+  const editManualParInp = document.getElementById('edit-course-manual-par');
+  const editParMismatchEl = document.getElementById('edit-course-par-mismatch');
+  const syncEditCourseParCheck = () => {
+    const hc = Number(editHoleCountSel?.value || 18);
+    let sum = 0;
+    for (let i = 1; i <= hc; i++) {
+      const sel = document.querySelector(`#edit-course-master-form select[name="par_${i}"]`);
+      sum += Number(sel?.value || 4);
+    }
+    const man = Number(editManualParInp?.value || 0);
+    if (editParMismatchEl) {
+      if (man > 0 && man !== sum) {
+        editParMismatchEl.style.display = 'inline';
+        editParMismatchEl.textContent = ` (합계 ${sum})`;
+      } else {
+        editParMismatchEl.style.display = 'none';
+        editParMismatchEl.textContent = '';
+      }
+    }
+  };
+  const syncEditCourseRowsVisibility = () => {
+    const hc = Number(editHoleCountSel?.value || 18);
+    document.querySelectorAll('#edit-course-master-form tbody tr').forEach((tr, idx) => {
+      tr.style.display = idx < hc ? '' : 'none';
+    });
+  };
+  if (editHoleCountSel) {
+    const prevCustomParByHc = {
+      [Number(editHoleCountSel.value || 18)]: editManualParInp?.value || ''
+    };
+    let lastHc = Number(editHoleCountSel.value || 18);
+    editHoleCountSel.addEventListener('change', () => {
+      const hc = Number(editHoleCountSel.value || 18);
+      if (editManualParInp) {
+        prevCustomParByHc[lastHc] = editManualParInp.value;
+        if (prevCustomParByHc[hc] !== undefined && prevCustomParByHc[hc] !== '') {
+          editManualParInp.value = prevCustomParByHc[hc];
+        } else {
+          editManualParInp.value = hc === 9 ? '36' : '72';
+        }
+      }
+      lastHc = hc;
+      syncEditCourseRowsVisibility();
+      syncEditCourseParCheck();
+    });
+    editManualParInp?.addEventListener('input', syncEditCourseParCheck);
+    document.querySelectorAll('#edit-course-master-form select[name^="par_"]').forEach((s) => {
+      s.addEventListener('change', syncEditCourseParCheck);
+    });
+    syncEditCourseRowsVisibility();
+    syncEditCourseParCheck();
+  }
+
+  const editCourseForm = document.getElementById('edit-course-master-form');
+  if (editCourseForm && editingTee) {
+    let updatingCourse = false;
+    editCourseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (updatingCourse) return;
+
+      const fd = new FormData(e.target);
+      const clubName = String(fd.get('club_name') || '').trim();
+      const courseName = String(fd.get('course_name') || '').trim();
+      const teeCode = Number(fd.get('tee_code'));
+
+      const dup = findDuplicateCourseTee({
+        clubName,
+        courseName,
+        teeCode,
+        clubs,
+        courses,
+        tees,
+        excludeTeeId: editingTee.id
+      });
+
+      if (dup) {
+        const teeLabel = TEE_CODES[teeCode]?.label || `Tee ${teeCode}`;
+        const ok = confirm(
+          `⚠️ 중복 등록 경고!\n이미 비슷한 구장("${dup.club.name}")에 같은 코스("${dup.course.name}"), 같은 티("${teeLabel}")가 등록되어 있습니다.\n\n그래도 변경 내용을 저장하시겠습니까?`
+        );
+        if (!ok) {
+          showToast('⚠️ 중복 구장·코스·티박스가 있어 변경을 취소했습니다.', 3000);
+          return;
+        }
+      }
+
+      updatingCourse = true;
+      try {
+        const holeCount = Number(fd.get('hole_count') || 18) === 9 ? 9 : 18;
+        let totalPar = 0;
+        const holesPayload = [];
+        for (let i = 1; i <= holeCount; i++) {
+          const parVal = Number(fd.get(`par_${i}`));
+          totalPar += parVal;
+          holesPayload.push({
+            hole_no: i,
+            par: parVal,
+            handicap: Number(fd.get(`hcp_${i}`)),
+            distance: Number(fd.get(`dist_${i}`))
+          });
+        }
+        const manualPar = Number(fd.get('manual_par') || totalPar);
+
+        if (editingClub) {
+          await putRecord('club_info', {
+            ...editingClub,
+            name: clubName
+          });
+        }
+
+        if (editingCourse) {
+          await putRecord('course_info', {
+            ...editingCourse,
+            name: courseName,
+            hole_count: holeCount,
+            par: manualPar
+          });
+        }
+
+        await putRecord('tee_info', {
+          ...editingTee,
+          tee_code: teeCode,
+          course_rating: Number(fd.get('course_rating')),
+          slope_rating: Number(fd.get('slope_rating'))
+        });
+
+        const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
+        for (const h of targetHoles) {
+          await deleteRecord('hole_info', h.id);
+        }
+
+        for (const h of holesPayload) {
+          await addRecord('hole_info', {
+            tee_id: editingTee.id,
+            course_id: editingCourse ? editingCourse.id : editingTee.course_id,
+            ...h
+          });
+        }
+
+        state.editingTeeId = null;
+        showToast(`${clubName} - ${courseName} 정보가 수정되었습니다.`);
+        await renderCurrentTab();
+      } finally {
+        updatingCourse = false;
+      }
+    });
+  }
+
+  container.querySelectorAll('.btn-del-tee').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const teeId = Number(btn.dataset.id);
+      const targetTee = tees.find((t) => Number(t.id) === teeId);
+      if (!targetTee) return;
+
+      const targetCourse = courses.find((c) => Number(c.id) === Number(targetTee.course_id));
+      const targetClub = targetCourse
+        ? clubs.find((cl) => Number(cl.id) === Number(targetCourse.club_id))
+        : null;
+
+      const usedRoundCount = rounds.filter((r) => Number(r.tee_id) === teeId).length;
+      const warnExtra =
+        usedRoundCount > 0
+          ? `\n※ 이 티박스로 기록된 라운딩 ${usedRoundCount}건이 있습니다.`
+          : '';
+
+      const ok = confirm(
+        `"${targetClub?.name || '구장'} - ${targetCourse?.name || '코스'} (${
+          TEE_CODES[targetTee.tee_code]?.label || targetTee.tee_code
+        })" 등록 정보를 삭제하시겠습니까?${warnExtra}`
+      );
+      if (!ok) return;
+
+      const targetHoles = holes.filter((h) => Number(h.tee_id) === teeId);
+      for (const h of targetHoles) {
+        await deleteRecord('hole_info', h.id);
+      }
+      const nowDelIso = new Date().toISOString();
+      const teeKey = getMasterKey('tee_info', targetTee);
+      if (teeKey) recordMasterTombstone('tee_info', teeKey, nowDelIso);
+      await deleteRecord('tee_info', teeId);
+
+      const remainingTeesInCourse = tees.filter(
+        (t) => Number(t.id) !== teeId && Number(t.course_id) === Number(targetTee.course_id)
+      );
+      if (targetCourse && remainingTeesInCourse.length === 0) {
+        const courseHoles = holes.filter((h) => Number(h.course_id) === Number(targetCourse.id));
+        for (const ch of courseHoles) {
+          await deleteRecord('hole_info', ch.id);
+        }
+        const courseKey = getMasterKey('course_info', targetCourse);
+        if (courseKey) recordMasterTombstone('course_info', courseKey, nowDelIso);
+        await deleteRecord('course_info', targetCourse.id);
+
+        const remainingCoursesInClub = courses.filter(
+          (c) => Number(c.id) !== Number(targetCourse.id) && Number(c.club_id) === Number(targetCourse.club_id)
+        );
+        if (targetClub && remainingCoursesInClub.length === 0) {
+          const clubKey = getMasterKey('club_info', targetClub);
+          if (clubKey) recordMasterTombstone('club_info', clubKey, nowDelIso);
+          await deleteRecord('club_info', targetClub.id);
+        }
+      }
+
+      if (state.editingTeeId === teeId) {
+        state.editingTeeId = null;
+      }
+
+      recordDeletedCourseInfo({
+        clubName: targetClub?.name || '구장',
+        courseName: targetCourse?.name || '코스',
+        teeCode: targetTee.tee_code,
+        teeId,
+        courseId: targetCourse?.id ?? null,
+        clubId: targetClub?.id ?? null,
+        usedRoundCount
+      });
+
+      showToast('등록된 골프장 정보가 삭제되고 삭제 이력이 기록되었습니다.');
+      await renderCurrentTab();
+    });
+  });
+}
+
+async function renderStatsTab(container) {
+  const [rawRounds, rawCards, rawShots, myBag, players, tees] = await Promise.all([
+    getAll('rounds'),
+    getAll('hole_cards'),
+    getAll('shots'),
+    getAll('my_bag'),
+    getAll('player_info'),
+    getAll('tee_info')
+  ]);
+
+  const me = players.find((p) => Number(p.id) === 1) || null;
+  const rounds = rawRounds.filter((r) => isRoundIncludedInStats(r, me));
+  const includedRoundIds = new Set(rounds.map((r) => Number(r.id)));
+  const allCards = rawCards.filter((hc) => includedRoundIds.has(Number(hc.round_id)));
+  const includedCardIds = new Set(allCards.map((hc) => Number(hc.id)));
+  const allShots = rawShots.filter((s) => includedCardIds.has(Number(s.hole_card_id)));
+
+  const sortedRecentRounds = [...rounds]
+    .sort((a, b) => {
+      const dateCmp = String(b.round_date || '').localeCompare(String(a.round_date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return Number(b.id) - Number(a.id);
+    })
+    .slice(0, 10);
+
+  const recentRoundIds = new Set(sortedRecentRounds.map((r) => Number(r.id)));
+  const recentCardIds = new Set(
+    allCards.filter((hc) => recentRoundIds.has(Number(hc.round_id))).map((hc) => Number(hc.id))
+  );
+  const recent10Shots = allShots.filter((s) => recentCardIds.has(Number(s.hole_card_id)));
+
+  const recent5Rounds = sortedRecentRounds.slice(0, 5);
+  const recent5RoundIds = new Set(recent5Rounds.map((r) => Number(r.id)));
+  const recent5CardIds = new Set(
+    allCards.filter((hc) => recent5RoundIds.has(Number(hc.round_id))).map((hc) => Number(hc.id))
+  );
+  const recent5Shots = allShots.filter((s) => recent5CardIds.has(Number(s.hole_card_id)));
+
+  const overall = calculateRoundStats(allCards);
+  const shotStats = analyzeShotTendencies(allShots, recent10Shots, recent5Shots);
+
+  const avg18Score =
+    overall.playedHoles > 0
+      ? Math.round((overall.totalScore / overall.playedHoles) * 180) / 10
+      : null;
+
+  const sortedAllStatsRounds = [...rounds].sort(compareRoundsDesc);
+  const teeMap = new Map(tees.map((t) => [Number(t.id), t]));
+  const cardsByRound = new Map();
+  for (const hc of allCards) {
+    const rid = Number(hc.round_id);
+    if (!cardsByRound.has(rid)) cardsByRound.set(rid, []);
+    cardsByRound.get(rid).push(hc);
+  }
+
+  const whsDifferentials = [];
+  for (const r of sortedAllStatsRounds) {
+    const rCards = cardsByRound.get(Number(r.id)) || [];
+    const rStats = calculateRoundStats(rCards);
+    if (rStats.playedHoles === 18 && rStats.totalScore > 0) {
+      const rTee = teeMap.get(Number(r.tee_id));
+      const diff = calcDifferential(rStats.totalScore, rTee);
+      if (diff !== null) {
+        whsDifferentials.push(diff);
+      }
+    }
+  }
+  const whsResult = calculateWHSHandicapIndex(whsDifferentials);
+
+  const distItems = [
+    { label: '이글 이상', count: overall.distribution.eagleOrBetter, color: '#eab308' },
+    { label: '버디', count: overall.distribution.birdie, color: '#dc2626' },
+    { label: '파 (Par)', count: overall.distribution.par, color: '#16a34a' },
+    { label: '보기', count: overall.distribution.bogey, color: '#2563eb' },
+    { label: '더블보기', count: overall.distribution.doubleBogey, color: '#6b7280' },
+    { label: '트리플 이상', count: overall.distribution.tripleOrWorse, color: '#1f2937' }
+  ];
+
+  const sortedBag = [...myBag].sort((a, b) => a.club_code - b.club_code);
+  const totalOwnedCount = sortedBag.length;
+  const activeSelectedCount = sortedBag.filter((item) => Number(item.is_active) === 1).length;
+
+  const renderFreqList = (items, emptyMsg) => {
+    if (!items || items.length === 0) {
+      return `<p style="font-size:13px; color:var(--text-sub); margin:0;">${emptyMsg}</p>`;
+    }
+    const total = items.reduce((acc, cur) => acc + cur.count, 0);
+    return `
+      <div style="display:grid; gap:6px;">
+        ${items
+          .map((it) => {
+            const pct = total > 0 ? Math.round((it.count / total) * 1000) / 10 : 0;
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
+                <span style="font-weight:600;">${escapeHtml(it.label)}</span>
+                <span style="font-weight:700; color:var(--primary);">${it.count}회 (${pct}%)</span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  };
+
+  const switcherHtml = `
+    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px;">
+      <button type="button" id="btn-view-stats" class="btn ${state.statsView === 'stats' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        📊 통계 보기
+      </button>
+      <button type="button" id="btn-view-bag" class="btn ${state.statsView === 'bag' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        🎒 내 가방 설정
+      </button>
+    </div>
+  `;
+
+  if (state.statsView === 'bag') {
+    container.innerHTML = `
+      ${switcherHtml}
+      <div class="card">
+        <h2 class="card-title">
+          <span>🎒 내 가방 설정</span>
+          <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
+            보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
+          </span>
+        </h2>
+        <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
+          체크된 클럽만 스코어카드 샷 입력 목록에 표시됩니다. 모델명이나 캐리 거리를 수정한 뒤 저장하세요.
+        </p>
+
+        <div style="display:grid; gap:8px; margin-bottom:12px;">
+          ${sortedBag
+            .map((item) => {
+              const codeInfo = CLUB_CODES[item.club_code];
+              return `
+                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 84px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
+                  Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
+                }; min-width:0;">
+                  <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
+                Number(item.is_active) === 1 ? 'checked' : ''
+              } style="width:18px; height:18px;" />
+                  <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
+                  <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
+                item.brand_model || ''
+              )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
+                  <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
+                item.carry_distance ?? 0
+              }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
+                  <button type="button" class="btn-del-bag" data-id="${item.id}"
+                    style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block" id="btn-save-bag" style="margin-bottom:12px;">
+          💾 골프백 변경사항 저장
+        </button>
+
+        <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+          <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+            ${Object.entries(CLUB_CODES)
+              .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
+              .join('')}
+          </select>
+          <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
+            + 내 골프백에 클럽 추가
+          </button>
+        </form>
+      </div>
+    `;
+  } else {
+    container.innerHTML = `
+      ${switcherHtml}
+      <div class="card">
+        <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀${
+          rawRounds.length > rounds.length
+            ? ` <span style="font-size:11px; color:#991b1b; background:#fee2e2; padding:2px 6px; border-radius:999px;">제외 ${rawRounds.length - rounds.length}건</span>`
+            : ''
+        }) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+        <div style="background:var(--primary-soft); border:1px solid var(--primary-light); padding:12px; border-radius:10px; text-align:center; margin-bottom:10px;">
+          <div style="font-size:12px; font-weight:700; color:var(--primary);">공식 WHS 핸디캡 인덱스</div>
+          <strong style="font-size:24px; color:var(--primary);">${whsResult.index !== null ? whsResult.index.toFixed(1) : '-'}</strong>
+          <div style="font-size:11px; color:var(--text-sub); margin-top:2px;">
+            ${
+              whsResult.totalCount < 3
+                ? `최소 3라운드 필요 (현재 유효 18홀 ${whsResult.totalCount}R)`
+                : `최근 ${whsResult.totalCount}R 중 상위 ${whsResult.usedCount}개 반영${whsResult.adjustment !== 0 ? ` (조정 ${whsResult.adjustment > 0 ? '+' : ''}${whsResult.adjustment.toFixed(1)})` : ''}`
+            }
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:10px; text-align:center;">
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">18홀 환산 평균 타수</div>
+            <strong style="font-size:21px; color:var(--primary);">${avg18Score ?? '-'} 타</strong>
+            <div style="font-size:10px; color:var(--text-sub); margin-top:2px;">(9홀은 ×2 환산 포함)</div>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">홀당 평균 퍼팅</div>
+            <strong style="font-size:21px;">${overall.avgPuttsPerHole ?? '-'} 개</strong>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">페어웨이 안착률 (FIR)</div>
+            <strong style="font-size:20px;">${overall.fir.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">(${overall.fir.hits}/${overall.fir.opportunities})</div>
+          </div>
+          <div style="background:var(--bg); padding:12px; border-radius:10px;">
+            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
+            <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🎯 홀별 스코어 분포</span></h2>
+        ${
+          overall.playedHoles === 0
+            ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">아직 기록된 홀 스코어가 없습니다.</p>`
+            : `
+          <div style="display:grid; gap:8px;">
+            ${distItems
+              .map((item) => {
+                const pct = Math.round((item.count / overall.playedHoles) * 1000) / 10;
+                return `
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:3px;">
+                      <span style="font-weight:600;">${item.label}</span>
+                      <span><strong>${item.count}홀</strong> (${pct}%)</span>
+                    </div>
+                    <div style="width:100%; height:10px; background:var(--bg); border-radius:999px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:${item.color}; border-radius:999px;"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `
+        }
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🎯 에이밍 방향 분포</span></h2>
+        ${renderFreqList(shotStats.topAimings, '기록된 에이밍 데이터가 없습니다.')}
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">
+          <span>💥 컨택 품질 분포</span>
+          <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R · 최근 ${recent5Rounds.length}R</span>
+        </h2>
+        <div style="display:grid; gap:6px;">
+          ${shotStats.keyContactMetrics
+            .map(
+              (m) => `
+            <div style="display:flex; flex-direction:column; gap:4px; padding:10px; background:var(--bg); border-radius:8px; font-size:13px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-weight:800; color:${TROUBLE_TEXT_COLOR};">${escapeHtml(m.label)}</span>
+                <span style="font-size:11px; color:var(--text-sub);">뒷땅·탑핑·스카이·생크·약뒷땅·약탑핑·덜맞음 통합</span>
+              </div>
+              <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">전체</div>
+                  <strong style="color:var(--primary);">${m.allPct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.allCount}샷)</div>
+                </div>
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">최근 10R</div>
+                  <strong style="color:var(--primary);">${m.recent10Pct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.recent10Count}샷)</div>
+                </div>
+                <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                  <div style="font-size:11px; color:var(--text-sub);">최근 5R</div>
+                  <strong style="color:var(--primary);">${m.recent5Pct}%</strong>
+                  <div style="font-size:10px; color:var(--text-sub);">(${m.recent5Count}샷)</div>
+                </div>
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🧭 초기 공방향 분포</span></h2>
+        ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🌀 구질(휘어짐) 분포</span></h2>
+        ${renderFreqList(shotStats.topCurves, '기록된 구질 데이터가 없습니다.')}
+      </div>
+    `;
+  }
+
+  document.getElementById('btn-view-stats')?.addEventListener('click', async () => {
+    state.statsView = 'stats';
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-view-bag')?.addEventListener('click', async () => {
+    state.statsView = 'bag';
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.bag-active-chk').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      const checkedCount = container.querySelectorAll('.bag-active-chk:checked').length;
+      const summaryEl = document.getElementById('bag-count-summary');
+      if (summaryEl) {
+        summaryEl.textContent = `보유 ${totalOwnedCount}개 / 선택 ${checkedCount}개`;
+      }
+      const rowEl = chk.closest('div');
+      if (rowEl) {
+        rowEl.style.background = chk.checked ? '#fff' : 'var(--bg)';
+      }
+    });
+  });
+
+  document.getElementById('btn-save-bag')?.addEventListener('click', async () => {
+    const saveBtn = document.getElementById('btn-save-bag');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const nowIso = new Date().toISOString();
+      for (const item of sortedBag) {
+        const chk = container.querySelector(`.bag-active-chk[data-id="${item.id}"]`);
+        const modelInp = container.querySelector(`.bag-model-inp[data-id="${item.id}"]`);
+        const distInp = container.querySelector(`.bag-dist-inp[data-id="${item.id}"]`);
+        const nextModel = modelInp ? modelInp.value.trim() : item.brand_model;
+        const nextItem = {
+          ...item,
+          is_active: chk?.checked ? 1 : 0,
+          brand_model: nextModel,
+          carry_distance: distInp ? Number(distInp.value || 0) : item.carry_distance
+        };
+
+        const oldKey = getMasterKey('my_bag', item);
+        const newKey = getMasterKey('my_bag', nextItem);
+        if (oldKey && newKey && oldKey !== newKey) {
+          recordMasterTombstone('my_bag', oldKey, nowIso);
+        }
+
+        await putRecord('my_bag', nextItem);
+      }
+      showToast('내 골프백 구성이 저장되었습니다.');
+      await renderCurrentTab();
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('add-bag-club-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    await addRecord('my_bag', {
+      club_code: Number(fd.get('club_code')),
+      brand_model: String(fd.get('brand_model') || '').trim(),
+      carry_distance: Number(fd.get('carry_distance') || 0),
+      is_active: 1
+    });
+    showToast('골프백에 새 클럽이 추가되었습니다.');
+    await renderCurrentTab();
+  });
+
+  container.querySelectorAll('.btn-del-bag').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('이 클럽을 골프백에서 삭제하시겠습니까?')) return;
+      const targetId = Number(btn.dataset.id);
+      const targetBag = await getById('my_bag', targetId);
+      if (targetBag) {
+        const bKey = getMasterKey('my_bag', targetBag);
+        if (bKey) recordMasterTombstone('my_bag', bKey, new Date().toISOString());
+      }
+      await deleteRecord('my_bag', targetId);
+      showToast('클럽이 삭제되었습니다.');
+      await renderCurrentTab();
+    });
+  });
+}
+
+async function renderDriveSyncTab(container) {
+  const isLoggedIn = isGoogleDriveLoggedIn();
+  const hasToken = hasValidAccessToken();
+  const syncMeta = getLocalSyncMeta();
+  const dirtyUids = getDirtyRoundUids();
+
+  const lastSyncStr = syncMeta?.syncedAt
+    ? new Date(syncMeta.syncedAt).toLocaleString('ko-KR')
+    : '기록 없음';
+  const remoteModStr = syncMeta?.remoteModifiedTime
+    ? new Date(syncMeta.remoteModifiedTime).toLocaleString('ko-KR')
+    : '기록 없음';
+
+  const syncedMs = syncMeta?.syncedAt ? new Date(syncMeta.syncedAt).getTime() : 0;
+  const remoteMs = syncMeta?.remoteModifiedTime
+    ? new Date(syncMeta.remoteModifiedTime).getTime()
+    : 0;
+  const isTimeMismatch =
+    syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 1800000;
+
+  container.innerHTML = `
+    <div class="card">
+      <h2 class="card-title">
+        <span>☁️ Google Drive 동기화 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span>
+        <span style="font-size:12px;padding:3px 10px;border-radius:999px;font-weight:700;background:${
+          isLoggedIn ? 'var(--primary-soft)' : '#fef3c7'
+        };color:${isLoggedIn ? 'var(--primary)' : '#b45309'}; flex-shrink:0;">
+          ${isLoggedIn ? '연결됨' : '미로그인'}
+        </span>
+      </h2>
+      <p style="font-size:14px; color:var(--text-sub); margin-top:0;">
+        하루 첫 시작 시 1회 불러오고, 라운딩 종료 시 라운딩 임시 파일을 <code>MyGolfTracker_Backup/golf_db_backup.json</code>에 병합한 뒤 임시 파일을 삭제합니다.
+      </p>
+
+      ${
+        isLoggedIn && !hasToken
+          ? `<div style="background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>🔑 액세스 토큰 만료 또는 재인증 필요</strong><br/>
+              자동 동기화가 제한될 수 있습니다. 아래 <strong>지금 수동 동기화</strong>를 눌러 다시 인증해 주세요.
+            </div>`
+          : ''
+      }
+
+      ${
+        dirtyUids.length > 0
+          ? `<div style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>⏳ 미전송 대기 큐 ${dirtyUids.length}건 있음</strong><br/>
+              오프라인 또는 인증 만료로 아직 드라이브에 올라가지 못한 라운딩이 있습니다. 온라인 상태에서 <strong>지금 수동 동기화</strong>를 누르면 최우선으로 병합·저장됩니다.
+            </div>`
+          : ''
+      }
+
+      ${
+        isTimeMismatch
+          ? `<div style="background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
+              <strong>⚠️ 원격 기준 시각 불일치</strong><br/>
+              로컬 마지막 동기화 시각과 드라이브 파일 수정 시각 차이가 큽니다. 수동 동기화로 최신 상태를 다시 병합해 주세요.
+            </div>`
+          : ''
+      }
+
+      <div style="background:var(--bg); padding:10px 12px; border-radius:8px; font-size:13px; margin-bottom:14px; word-break:break-all; line-height:1.55;">
+        <strong>버전:</strong> v${escapeHtml(APP_VERSION)}<br/>
+        <strong>로컬 동기화 시각:</strong> ${escapeHtml(lastSyncStr)}<br/>
+        <strong>원격 파일 수정 시각:</strong> ${escapeHtml(remoteModStr)}<br/>
+        <span style="font-size:12px; color:var(--text-sub);">승인 원본: <code>${escapeHtml(AUTHORIZED_JS_ORIGIN)}</code></span>
+      </div>
+
+      <div style="display:grid; gap:10px;">
+        ${
+          isLoggedIn
+            ? `
+          <button type="button" class="btn btn-primary btn-block" id="btn-drive-manual-sync">
+            🔄 지금 수동 동기화 ${dirtyUids.length > 0 ? `(대기 ${dirtyUids.length}건 포함)` : ''}
+          </button>
+          <button type="button" class="btn btn-outline btn-block" id="btn-drive-disconnect" style="color:var(--danger); border-color:#fca5a5;">
+            🔌 구글 드라이브 연결 끊기 및 연결 데이터 삭제
+          </button>
+        `
+            : `
+          <button type="button" class="btn btn-primary btn-block" id="btn-drive-login">
+            🔐 구글 드라이브 로그인
+          </button>
+        `
+        }
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><span>📁 오프라인 로컬 JSON 파일 백업</span></h2>
+      <p style="font-size:13px; color:var(--text-sub); margin-top:0;">
+        백업 시점의 날짜와 시간(<code>golf_backup_YYYYMMDD_HHMMSS.json</code>)이 파일명에 포함됩니다.
+      </p>
+      <div style="display:grid; gap:10px;">
+        <button type="button" class="btn btn-outline btn-block" id="btn-local-export">
+          💾 날짜·시간 포함 JSON 백업 저장
+        </button>
+        <label class="btn btn-outline btn-block" style="margin:0;">
+          📂 JSON 백업 파일 선택하여 복원
+          <input type="file" id="input-local-import" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card" style="border-color:#fecaca;">
+      <h2 class="card-title" style="color:var(--danger);"><span>⚠️ 선택형 / 전체 로컬 데이터 초기화</span></h2>
+      <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:12px; line-height:1.5;">
+        <strong>데이터 삭제 주의:</strong> 로컬 초기화(특히 전체 초기화)를 실행하면 브라우저에 저장된 라운딩, 홀/샷 기록, 구장·동반자·골프백 데이터가 즉시 삭제되며 되돌릴 수 없습니다. 필요하면 먼저 위에서 <strong>JSON 백업 파일</strong>을 저장한 뒤 진행하세요.
+      </div>
+      <div style="display:grid; gap:8px;">
+        <button type="button" class="btn btn-outline btn-block" id="btn-reset-indexeddb" style="color:var(--danger); border-color:#fca5a5;">
+          🗄️ MyGolfTrackerDB (IndexedDB)만 삭제 후 기본 복구
+        </button>
+        <button type="button" class="btn btn-outline btn-block" id="btn-reset-localstorage" style="color:#b45309; border-color:#fcd34d;">
+          🧹 localStorage만 초기화 (드라이브 연결 상태도 함께 해제)
+        </button>
+        <button type="button" class="btn btn-block" id="btn-reset-all" style="background:var(--danger); color:#fff;">
+          🗑️ 전체 초기화 (IndexedDB + localStorage 삭제 후 기본 복구)
+        </button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-drive-login')?.addEventListener('click', async () => {
+    try {
+      showToast('구글 드라이브 로그인 창을 여는 중...');
+      await loginGoogleDrive();
+      showToast('구글 드라이브 로그인이 완료되었습니다.');
+      await renderCurrentTab();
+    } catch (err) {
+      alert(`구글 드라이브 로그인 오류: ${err.message}`);
+    }
+  });
+
+  document.getElementById('btn-drive-manual-sync')?.addEventListener('click', async () => {
+    try {
+      showToast('임시 라운딩 병합 및 동기화 중...');
+      const res = await mergePendingAndSyncBackup(state.activeRoundId || null, '');
+      if (res.ok) {
+        showToast(
+          `수동 동기화 완료 (임시 ${res.mergedPendingCount ?? 0}건 정리 · 대기큐 ${res.flushedDirtyCount ?? 0}건 반영)`
+        );
+        await renderCurrentTab();
+      }
+    } catch (err) {
+      alert(`드라이브 동기화 오류: ${err.message}`);
+    }
+  });
+
+  document.getElementById('btn-drive-disconnect')?.addEventListener('click', async () => {
+    if (
+      !confirm(
+        '구글 드라이브 연결을 끊고 OAuth 토큰 취소 및 로컬 동기화 연결 데이터를 삭제하시겠습니까?'
+      )
+    ) {
+      return;
+    }
+    await disconnectGoogleDrive();
+    showToast('구글 드라이브 연결이 해제되고 연결 데이터가 삭제되었습니다.');
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-local-export')?.addEventListener('click', async () => {
+    const filename = await downloadLocalBackupFile();
+    showToast(`${filename} 파일로 저장되었습니다.`);
+  });
+
+  document.getElementById('input-local-import')?.addEventListener('change', async (e) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    const resetInput = () => {
+      try {
+        input.value = '';
+      } catch (_) {}
+    };
+    if (!file) {
+      resetInput();
+      return;
+    }
+    if (!confirm('복원을 하면 클라우드 데이터도 복원 상태로 변경 됩니다. 백업된 시점 이후 저장된 데이터는 사라집니다. 그래도 하시겠습니까?')) {
+      resetInput();
+      return;
+    }
+    try {
+      const restoreRes = await restoreFromLocalFile(file);
+      state.activeRoundId = null;
+      state.selectedHoleNo = 1;
+      resetShotDraft();
+      if (restoreRes.cloudSynced) {
+        showToast('로컬 및 클라우드 백업 복원이 완료되었습니다.');
+      } else if (restoreRes.cloudError) {
+        alert(`로컬 복원은 완료되었으나 클라우드 반영에 실패했습니다.\n오류: ${restoreRes.cloudError.message || restoreRes.cloudError}\n\n온라인 상태에서 수동 동기화를 실행해 주세요.`);
+        showToast('로컬 복원 완료 (클라우드 미반영)', 3500);
+      } else {
+        showToast('로컬 복원 완료 (오프라인/미로그인: 클라우드 미반영)', 3500);
+      }
+      await renderCurrentTab();
+    } catch (err) {
+      alert(`파일 복원 오류: ${err.message}\n\n기존 데이터는 그대로 유지되었습니다.`);
+    } finally {
+      resetInput();
+    }
+  });
+
+  document.getElementById('btn-reset-indexeddb')?.addEventListener('click', async () => {
+    if (
+      !confirm(
+        '[주의] MyGolfTrackerDB (IndexedDB)의 모든 라운딩·홀·샷·구장·동반자·골프백 데이터가 즉시 삭제되며 되돌릴 수 없습니다. 계속하시겠습니까?'
+      )
+    ) {
+      return;
+    }
+    try {
+      await resetIndexedDBOnly();
+      state.activeRoundId = null;
+      state.selectedHoleNo = 1;
+      resetShotDraft();
+      showToast('MyGolfTrackerDB가 삭제되고 기본 상태로 복구되었습니다.');
+      await renderCurrentTab();
+    } catch (err) {
+      alert(`IndexedDB 초기화 오류: ${err.message}`);
+    }
+  });
+
+  document.getElementById('btn-reset-localstorage')?.addEventListener('click', async () => {
+    if (
+      !confirm(
+        '[주의] localStorage가 초기화되며 드라이브 연결 메타(mygolf_last_sync_meta, mygolf_daily_pull_date)가 지워져 드라이브 연결 상태도 함께 해제됩니다. 계속하시겠습니까?'
+      )
+    ) {
+      return;
+    }
+    try {
+      await disconnectGoogleDrive();
+      resetLocalStorageOnly();
+      showToast('localStorage가 초기화되고 드라이브 연결 상태가 해제되었습니다.');
+      await renderCurrentTab();
+    } catch (err) {
+      alert(`localStorage 초기화 오류: ${err.message}`);
+    }
+  });
+
+  document.getElementById('btn-reset-all')?.addEventListener('click', async () => {
+    if (
+      !confirm(
+        '[경고] 전체 초기화를 실행하면 MyGolfTrackerDB와 localStorage의 모든 데이터가 즉시 삭제되며 되돌릴 수 없습니다. 백업 없이 진행하시겠습니까?'
+      )
+    ) {
+      return;
+    }
+    try {
+      await disconnectGoogleDrive();
+      await resetAllLocalData();
+      state.activeRoundId = null;
+      state.selectedHoleNo = 1;
+      resetShotDraft();
+      showToast('전체 초기화 완료 · 기본 상태로 복구되었습니다.');
+      await renderCurrentTab();
+    } catch (err) {
+      alert(`전체 초기화 오류: ${err.message}`);
+    }
+  });
 }

@@ -1,8 +1,12 @@
 /**
  * db.js (v1.1.1.0-261224)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
- * - app_meta 스토어 추가 (DB_VERSION = 5): restore_epoch 및 tee_code_scheme 영구 보존
- * - Tombstone 자동 정리 (180일 경과 / 최대 500건) 추가
+ * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
+ * - golf_db_backup.json 내 device_sources 메타 기록 지원
+ * - hole_cards/shots 병합 시 updated_at 누락/폴백 개선 및 Tombstone(tombstones) 반영
+ * - player_info 이름을 player_name 단독 필드로 통합 및 구버전 백업(player_name 키 누락) 병합 보완
+ * - 백업 복원 시 누락 스토어 보존 가드 및 쓰기 트랜잭션 tx.oncomplete 대기 적용
+ * - rounds.start_time(HH:mm) 필드 지원 및 restore_epoch(복원 덮어쓰기 토큰) 관리
  */
 
 import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
@@ -11,14 +15,11 @@ export const APP_VERSION = '1.1.1.0-261224';
 export const openDB = initDB;
 
 const DB_NAME = 'MyGolfTrackerDB';
-const DB_VERSION = 5;
+const DB_VERSION = 4;
 const DEVICE_ID_KEY = 'mygolf_device_id';
 const DEVICE_SOURCES_KEY = 'mygolf_device_sources';
 const TOMBSTONES_KEY = 'mygolf_tombstones';
 const RESTORE_EPOCH_KEY = 'mygolf_restore_epoch';
-const TEE_SCHEME_STORAGE_KEY = 'mygolf_tee_code_scheme';
-const MAX_TOMBSTONES = 500;
-const TOMBSTONE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -31,6 +32,7 @@ function sanitizePlainObject(input) {
   }
   return out;
 }
+
 
 export function normalizePlayerInfoRecord(rec) {
   if (!rec || typeof rec !== 'object') return rec;
@@ -77,80 +79,32 @@ const STORE_NAMES = [
   'shots'
 ];
 
-// app_meta 메모리 캐시 (동기 접근 폴백용)
-let cachedAppMeta = {
-  tee_code_scheme: null,
-  restore_epoch: null
-};
-
-export async function getAppMeta(key) {
-  try {
-    const db = await initDB();
-    return new Promise((resolve) => {
-      const tx = db.transaction('app_meta', 'readonly');
-      const store = tx.objectStore('app_meta');
-      const req = store.get(String(key));
-      req.onsuccess = () => resolve(req.result ? req.result.value : null);
-      req.onerror = () => resolve(null);
-    });
-  } catch {
-    return null;
-  }
-}
-
-export async function setAppMeta(key, value) {
-  try {
-    const db = await initDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('app_meta', 'readwrite');
-      const store = tx.objectStore('app_meta');
-      store.put({ key: String(key), value });
-      tx.oncomplete = () => {
-        if (key === 'tee_code_scheme') cachedAppMeta.tee_code_scheme = value;
-        if (key === 'restore_epoch') cachedAppMeta.restore_epoch = value;
-        resolve(true);
-      };
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch {
-    return false;
-  }
-}
+const TEE_SCHEME_STORAGE_KEY = 'mygolf_tee_code_scheme';
 
 export function getLocalTeeCodeScheme() {
-  const lsRaw = Number(localStorage.getItem(TEE_SCHEME_STORAGE_KEY) || 0);
-  const metaRaw = Number(cachedAppMeta.tee_code_scheme || 0);
-  const maxVal = Math.max(Number.isFinite(lsRaw) ? lsRaw : 0, Number.isFinite(metaRaw) ? metaRaw : 0);
-  return maxVal;
+  const raw = Number(localStorage.getItem(TEE_SCHEME_STORAGE_KEY) || 0);
+  return Number.isFinite(raw) ? raw : 0;
 }
 
 export function setLocalTeeCodeScheme(scheme = TEE_CODE_SCHEME_VERSION) {
-  const val = Number(scheme);
-  cachedAppMeta.tee_code_scheme = val;
   try {
-    localStorage.setItem(TEE_SCHEME_STORAGE_KEY, String(val));
+    localStorage.setItem(TEE_SCHEME_STORAGE_KEY, String(Number(scheme)));
   } catch (_) {}
-  setAppMeta('tee_code_scheme', val).catch(() => {});
 }
 
 export function getLocalRestoreEpoch() {
-  const lsRaw = localStorage.getItem(RESTORE_EPOCH_KEY);
-  if (lsRaw) return String(lsRaw);
-  if (cachedAppMeta.restore_epoch) return String(cachedAppMeta.restore_epoch);
-  return '';
+  const raw = localStorage.getItem(RESTORE_EPOCH_KEY);
+  return raw ? String(raw) : '';
 }
 
 export function setLocalRestoreEpoch(epoch) {
-  const val = epoch !== null && epoch !== undefined && String(epoch).trim() !== '' ? String(epoch) : '';
-  cachedAppMeta.restore_epoch = val || null;
   try {
-    if (val) {
-      localStorage.setItem(RESTORE_EPOCH_KEY, val);
+    if (epoch !== null && epoch !== undefined && String(epoch).trim() !== '') {
+      localStorage.setItem(RESTORE_EPOCH_KEY, String(epoch));
     } else {
       localStorage.removeItem(RESTORE_EPOCH_KEY);
     }
   } catch (_) {}
-  setAppMeta('restore_epoch', val || null).catch(() => {});
 }
 
 export function parseRestoreEpochMs(epoch) {
@@ -179,7 +133,10 @@ export function migrateTeeCodesInTables(tables, payload = null) {
   if (Array.isArray(tables.tee_info)) {
     tables.tee_info = tables.tee_info.map((t) => {
       if (!t || typeof t !== 'object') return t;
-      return { ...t, tee_code: migrateLegacyTeeCode(t.tee_code) };
+      return {
+        ...t,
+        tee_code: migrateLegacyTeeCode(t.tee_code)
+      };
     });
   }
 
@@ -187,7 +144,10 @@ export function migrateTeeCodesInTables(tables, payload = null) {
     tables.player_info = tables.player_info.map((p) => {
       if (!p || typeof p !== 'object') return p;
       if (p.default_tee === null || p.default_tee === undefined || p.default_tee === '') return p;
-      return { ...p, default_tee: migrateLegacyTeeCode(p.default_tee) };
+      return {
+        ...p,
+        default_tee: migrateLegacyTeeCode(p.default_tee)
+      };
     });
   }
 
@@ -209,11 +169,6 @@ export function migrateTeeCodesInTables(tables, payload = null) {
 
 export async function migrateLocalTeeCodesIfNeeded() {
   await initDB();
-  const metaScheme = await getAppMeta('tee_code_scheme');
-  const metaEpoch = await getAppMeta('restore_epoch');
-  if (metaScheme != null) cachedAppMeta.tee_code_scheme = Number(metaScheme);
-  if (metaEpoch != null) cachedAppMeta.restore_epoch = String(metaEpoch);
-
   if (getLocalTeeCodeScheme() >= TEE_CODE_SCHEME_VERSION) return false;
 
   const [tees, players, rounds] = await Promise.all([
@@ -299,54 +254,23 @@ export function updateDeviceSource(roundUid, deviceId = getDeviceId(), updatedAt
   }
 }
 
-export function pruneTombstones(mapObj) {
-  if (!mapObj || typeof mapObj !== 'object') return {};
-  const now = Date.now();
-  const entries = Object.entries(mapObj).filter(([, val]) => {
-    const ts = parseTimeMs(val?.deleted_at ?? val);
-    return ts === 0 || now - ts <= TOMBSTONE_MAX_AGE_MS;
-  });
-  if (entries.length > MAX_TOMBSTONES) {
-    entries.sort((a, b) => parseTimeMs(b[1]?.deleted_at ?? b[1]) - parseTimeMs(a[1]?.deleted_at ?? a[1]));
-    entries.length = MAX_TOMBSTONES;
-  }
-  return Object.fromEntries(entries);
-}
-
 export function getTombstones() {
   const parsed = safeParseJSON(localStorage.getItem(TOMBSTONES_KEY), {});
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitizePlainObject(parsed) : {};
-}
-
-function saveTombstones(mapObj) {
-  try {
-    const pruned = pruneTombstones(mapObj);
-    localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(pruned));
-  } catch (_) {}
 }
 
 export function recordRoundTombstone(roundUid, deletedAt = new Date().toISOString()) {
   if (!roundUid) return;
   const map = getTombstones();
   map[`round:${roundUid}`] = { deleted_at: deletedAt, device_id: getDeviceId() };
-  saveTombstones(map);
+  localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(map));
 }
 
 export function recordMasterTombstone(storeName, masterKey, deletedAt = new Date().toISOString()) {
   if (!storeName || !masterKey) return;
   const map = getTombstones();
   map[`master:${storeName}:${masterKey}`] = { deleted_at: deletedAt, device_id: getDeviceId() };
-  saveTombstones(map);
-}
-
-export function recordShotTombstone(roundUid, holeNo, shotNo, deletedAt = new Date().toISOString()) {
-  if (!roundUid || holeNo == null || shotNo == null) return;
-  const map = getTombstones();
-  map[`shot:${roundUid}:${Number(holeNo)}:${Number(shotNo)}`] = {
-    deleted_at: deletedAt,
-    device_id: getDeviceId()
-  };
-  saveTombstones(map);
+  localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(map));
 }
 
 export function clearDeletedCoursesLog() {
@@ -385,13 +309,13 @@ export function initDB() {
       const db = event.target.result;
       const upgradeTx = event.target.transaction;
 
-      const ensureStore = (name, indexes = [], keyPath = 'id', autoIncrement = true) => {
+      const ensureStore = (name, indexes = []) => {
         const store = db.objectStoreNames.contains(name)
           ? upgradeTx.objectStore(name)
-          : db.createObjectStore(name, { keyPath, autoIncrement });
-        for (const [idxName, idxPath] of indexes) {
+          : db.createObjectStore(name, { keyPath: 'id', autoIncrement: true });
+        for (const [idxName, keyPath] of indexes) {
           if (!store.indexNames.contains(idxName)) {
-            store.createIndex(idxName, idxPath, { unique: false });
+            store.createIndex(idxName, keyPath, { unique: false });
           }
         }
         return store;
@@ -417,7 +341,6 @@ export function initDB() {
         ['round_id', 'round_id'],
         ['hole_card_id', 'hole_card_id']
       ]);
-      ensureStore('app_meta', [], 'key', false);
     };
 
     request.onsuccess = (event) => {
@@ -464,7 +387,6 @@ export function deleteIndexedDBDatabase() {
 
 export async function resetIndexedDBOnly() {
   await deleteIndexedDBDatabase();
-  cachedAppMeta = { tee_code_scheme: null, restore_epoch: null };
   await initDB();
   await seedInitialData();
   setLocalTeeCodeScheme(TEE_CODE_SCHEME_VERSION);
@@ -473,24 +395,17 @@ export async function resetIndexedDBOnly() {
 
 export function resetLocalStorageOnly() {
   const savedDeviceId = localStorage.getItem(DEVICE_ID_KEY);
-  const savedTeeScheme = localStorage.getItem(TEE_SCHEME_STORAGE_KEY) || cachedAppMeta.tee_code_scheme;
-  const savedRestoreEpoch = localStorage.getItem(RESTORE_EPOCH_KEY) || cachedAppMeta.restore_epoch;
   localStorage.clear();
   if (savedDeviceId) {
-    try { localStorage.setItem(DEVICE_ID_KEY, savedDeviceId); } catch (_) {}
-  }
-  if (savedTeeScheme) {
-    try { localStorage.setItem(TEE_SCHEME_STORAGE_KEY, String(savedTeeScheme)); } catch (_) {}
-  }
-  if (savedRestoreEpoch) {
-    try { localStorage.setItem(RESTORE_EPOCH_KEY, String(savedRestoreEpoch)); } catch (_) {}
+    try {
+      localStorage.setItem(DEVICE_ID_KEY, savedDeviceId);
+    } catch (_) {}
   }
   return { ok: true, mode: 'localstorage_only' };
 }
 
 export async function resetAllLocalData() {
   await deleteIndexedDBDatabase();
-  cachedAppMeta = { tee_code_scheme: null, restore_epoch: null };
   localStorage.clear();
   await initDB();
   await seedInitialData();
@@ -543,7 +458,9 @@ export async function addRecord(storeName, record) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.add(copy);
-    req.onsuccess = () => { resultKey = req.result; };
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
     tx.oncomplete = () => resolve(resultKey);
     tx.onerror = () => reject(tx.error || req.error);
     tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
@@ -560,7 +477,9 @@ export async function putRecord(storeName, record) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.put(copy);
-    req.onsuccess = () => { resultKey = req.result; };
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
     tx.oncomplete = () => resolve(resultKey);
     tx.onerror = () => reject(tx.error || req.error);
     tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
@@ -575,7 +494,9 @@ export async function putRecordRaw(storeName, record) {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
     const req = store.put(cleanRecord);
-    req.onsuccess = () => { resultKey = req.result; };
+    req.onsuccess = () => {
+      resultKey = req.result;
+    };
     tx.oncomplete = () => resolve(resultKey);
     tx.onerror = () => reject(tx.error || req.error);
     tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
@@ -587,9 +508,9 @@ export async function deleteRecord(storeName, id) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
-    store.delete(Number(id));
+    const req = store.delete(Number(id));
     tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error || req.error);
     tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
@@ -599,19 +520,15 @@ export async function clearStore(storeName) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
-    store.clear();
+    const req = store.clear();
     tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error || req.error);
     tx.onabort = () => reject(tx.error || new Error('트랜잭션이 중단되었습니다.'));
   });
 }
 
 export async function seedInitialData() {
   const db = await initDB();
-  const metaScheme = await getAppMeta('tee_code_scheme');
-  const metaEpoch = await getAppMeta('restore_epoch');
-  if (metaScheme != null) cachedAppMeta.tee_code_scheme = Number(metaScheme);
-  if (metaEpoch != null) cachedAppMeta.restore_epoch = String(metaEpoch);
 
   const existingPlayers = await getAll('player_info');
   if (!existingPlayers || existingPlayers.length === 0) {
@@ -624,6 +541,7 @@ export async function seedInitialData() {
       auto_save_hc: false
     });
   }
+
   return db;
 }
 
@@ -848,8 +766,12 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
 
     const locHasData = locComp.scoredHoles > 0 || locComp.shotCount > 0;
     const incHasData = incComp.scoredHoles > 0 || incComp.shotCount > 0;
-    if (locStatus === 2 && locHasData && !incHasData) return { ...localRec };
-    if (incStatus === 2 && incHasData && !locHasData) return { ...incomingRec, id: localRec.id };
+    if (locStatus === 2 && locHasData && !incHasData) {
+      return { ...localRec };
+    }
+    if (incStatus === 2 && incHasData && !locHasData) {
+      return { ...incomingRec, id: localRec.id };
+    }
 
     if (Math.abs(incMs - localMs) <= 1000 || (locStatus === 2 && incStatus === 2)) {
       if (incComp.scoredHoles !== locComp.scoredHoles) {
@@ -867,15 +789,21 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
           ? { ...incomingRec, id: localRec.id }
           : { ...localRec };
       }
-      if (incStatus === 2 && locStatus !== 2) return { ...incomingRec, id: localRec.id };
+      if (incStatus === 2 && locStatus !== 2) {
+        return { ...incomingRec, id: localRec.id };
+      }
     }
   }
 
   if (!isRound && 'hole_no' in localRec && 'my_score' in localRec) {
     const locEmpty = localRec.my_score === null || localRec.my_score === undefined || localRec.my_score === '';
     const incEmpty = incomingRec.my_score === null || incomingRec.my_score === undefined || incomingRec.my_score === '';
-    if (locEmpty && !incEmpty && incMs >= localMs - 1000) return { ...incomingRec, id: localRec.id };
-    if (!locEmpty && incEmpty && localMs >= incMs - 1000) return { ...localRec };
+    if (locEmpty && !incEmpty && incMs >= localMs - 1000) {
+      return { ...incomingRec, id: localRec.id };
+    }
+    if (!locEmpty && incEmpty && localMs >= incMs - 1000) {
+      return { ...localRec };
+    }
   }
 
   if ('default_tee' in localRec || 'default_tee' in incomingRec) {
@@ -884,22 +812,33 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
     if (locTee !== null && incTee === null) {
       const locName = extractPlayerName(localRec);
       const incName = extractPlayerName(incomingRec);
-      return Number(localRec.id) === 1 && !locName && incName
-        ? { ...incomingRec, id: localRec.id, player_name: incName, default_tee: locTee }
-        : incMs > localMs + 1000
-        ? { ...incomingRec, id: localRec.id, player_name: incName || locName, default_tee: locTee }
-        : { ...localRec, player_name: locName || incName, default_tee: locTee };
+      const winner =
+        Number(localRec.id) === 1 && !locName && incName
+          ? { ...incomingRec, id: localRec.id, player_name: incName, default_tee: locTee }
+          : incMs > localMs + 1000
+          ? { ...incomingRec, id: localRec.id, player_name: incName || locName, default_tee: locTee }
+          : { ...localRec, player_name: locName || incName, default_tee: locTee };
+      return winner;
     }
   }
 
   if (
     Number(localRec.id) === 1 &&
-    ('player_name' in localRec || 'player_name' in incomingRec || 'second_name' in localRec || 'second_name' in incomingRec || 'name' in localRec || 'name' in incomingRec)
+    ('player_name' in localRec ||
+      'player_name' in incomingRec ||
+      'second_name' in localRec ||
+      'second_name' in incomingRec ||
+      'name' in localRec ||
+      'name' in incomingRec)
   ) {
     const locName = extractPlayerName(localRec);
     const incName = extractPlayerName(incomingRec);
-    if (locName && !incName) return { ...localRec, player_name: locName };
-    if (!locName && incName) return { ...incomingRec, id: localRec.id, player_name: incName };
+    if (locName && !incName) {
+      return { ...localRec, player_name: locName };
+    }
+    if (!locName && incName) {
+      return { ...incomingRec, id: localRec.id, player_name: incName };
+    }
   }
 
   if (incMs > localMs + 1000) return { ...incomingRec, id: localRec.id };
@@ -908,13 +847,20 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
   if (isRound) {
     const locStatus = Number(localRec.status || 1);
     const incStatus = Number(incomingRec.status || 1);
-    if (incStatus === 2 && locStatus !== 2) return { ...incomingRec, id: localRec.id };
+    if (incStatus === 2 && locStatus !== 2) {
+      return { ...incomingRec, id: localRec.id };
+    }
   }
 
   const merged = { ...localRec };
   for (const [k, v] of Object.entries(incomingRec)) {
     if (k === 'id') continue;
-    if ((merged[k] === null || merged[k] === undefined || merged[k] === '') && v !== null && v !== undefined && v !== '') {
+    if (
+      (merged[k] === null || merged[k] === undefined || merged[k] === '') &&
+      v !== null &&
+      v !== undefined &&
+      v !== ''
+    ) {
       merged[k] = v;
     }
   }
@@ -922,16 +868,23 @@ function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = nul
 }
 
 function normalizeMasterName(val) {
-  return String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
 }
 
 export function getMasterKey(storeName, rec) {
   if (!rec) return null;
   switch (storeName) {
     case 'player_info': {
-      if (Number(rec.id) === 1) return 'player_self_1';
+      if (Number(rec.id) === 1) {
+        return 'player_self_1';
+      }
       const fullName = normalizeMasterName(extractPlayerName(rec));
-      if (!fullName) return rec.id != null ? `player_empty_${rec.id}` : null;
+      if (!fullName) {
+        return rec.id != null ? `player_empty_${rec.id}` : null;
+      }
       const phone = normalizeMasterName(rec.phone || '');
       return `player_${fullName}_${phone}`;
     }
@@ -1037,14 +990,21 @@ export async function deduplicateMasterData() {
     const copy = { ...r };
     if (copy.tee_id != null && idMaps.tee_info.has(Number(copy.tee_id))) {
       const mapped = idMaps.tee_info.get(Number(copy.tee_id));
-      if (mapped !== copy.tee_id) { copy.tee_id = mapped; changed = true; }
+      if (mapped !== copy.tee_id) {
+        copy.tee_id = mapped;
+        changed = true;
+      }
     }
     if (copy.course_id != null && idMaps.course_info.has(Number(copy.course_id))) {
       const mapped = idMaps.course_info.get(Number(copy.course_id));
-      if (mapped !== copy.course_id) { copy.course_id = mapped; changed = true; }
+      if (mapped !== copy.course_id) {
+        copy.course_id = mapped;
+        changed = true;
+      }
     }
     if (changed) await putRecordRaw('rounds', copy);
   }
+
   return removedCount;
 }
 
@@ -1061,7 +1021,7 @@ export async function mergePayloadIntoLocalDB(payload) {
       localTombstones[tk] = tv;
     }
   }
-  saveTombstones(localTombstones);
+  localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(localTombstones));
 
   const localSources = getDeviceSourcesMap();
   const incSources = payload.device_sources && typeof payload.device_sources === 'object' ? payload.device_sources : {};
@@ -1078,7 +1038,14 @@ export async function mergePayloadIntoLocalDB(payload) {
     clonedTables[k] = Array.isArray(v) ? v.map((row) => (row && typeof row === 'object' ? { ...row } : row)) : v;
   }
   const incTables = migrateTeeCodesInTables(clonedTables, payload);
-  const masterStores = ['club_info', 'course_info', 'tee_info', 'hole_info', 'player_info', 'my_bag'];
+  const masterStores = [
+    'club_info',
+    'course_info',
+    'tee_info',
+    'hole_info',
+    'player_info',
+    'my_bag'
+  ];
 
   const idMaps = {};
   for (const store of masterStores) {
@@ -1113,11 +1080,15 @@ export async function mergePayloadIntoLocalDB(payload) {
 
       if (store === 'player_info') {
         const extractedName = extractPlayerName(copy);
-        if (!String(copy.player_name || '').trim() && extractedName) copy.player_name = extractedName;
-        delete copy.second_name;
-        delete copy.first_name;
-        if (typeof copy.auto_save_hc !== 'boolean') copy.auto_save_hc = false;
-        if (Number(copy.id) !== 1 && !normalizeMasterName(extractedName)) continue;
+        if (!String(copy.player_name || '').trim() && extractedName) {
+          copy.player_name = extractedName;
+        }
+        if (typeof copy.auto_save_hc !== 'boolean') {
+          copy.auto_save_hc = false;
+        }
+        if (Number(copy.id) !== 1 && !normalizeMasterName(extractedName)) {
+          continue;
+        }
       }
 
       const mk = getMasterKey(store, copy);
@@ -1243,25 +1214,39 @@ export async function mergePayloadIntoLocalDB(payload) {
       const winner = pickNewerRecord(existing, remapped, true, roundMeta);
       await putRecordRaw('rounds', winner);
       uidToLocalRound.set(uid, winner);
-      const srcDev = winner === existing ? getDeviceId() : incSources[uid]?.device_id || payload.device_id || getDeviceId();
+      const srcDev =
+        winner === existing
+          ? getDeviceId()
+          : incSources[uid]?.device_id || payload.device_id || getDeviceId();
       updateDeviceSource(uid, srcDev, winner.updated_at || new Date().toISOString());
     } else {
       delete remapped.id;
       const newId = await putRecordRaw('rounds', remapped);
       const createdRound = { ...remapped, id: newId };
       uidToLocalRound.set(uid, createdRound);
-      updateDeviceSource(uid, incSources[uid]?.device_id || payload.device_id || getDeviceId(), createdRound.updated_at || new Date().toISOString());
+      updateDeviceSource(
+        uid,
+        incSources[uid]?.device_id || payload.device_id || getDeviceId(),
+        createdRound.updated_at || new Date().toISOString()
+      );
     }
   }
 
   for (const [uid, localRoundToDel] of Array.from(uidToLocalRound.entries())) {
     const tomb = localTombstones[`round:${uid}`];
-    if (tomb && parseTimeMs(tomb.deleted_at) >= parseTimeMs(localRoundToDel.updated_at || localRoundToDel.created_at)) {
+    if (
+      tomb &&
+      parseTimeMs(tomb.deleted_at) >= parseTimeMs(localRoundToDel.updated_at || localRoundToDel.created_at)
+    ) {
       const delRoundId = Number(localRoundToDel.id);
       const delCards = localCardsByRoundId.get(delRoundId) || [];
       const delShots = localShotsByRoundId.get(delRoundId) || [];
-      for (const ds of delShots) await deleteRecord('shots', ds.id);
-      for (const dc of delCards) await deleteRecord('hole_cards', dc.id);
+      for (const ds of delShots) {
+        await deleteRecord('shots', ds.id);
+      }
+      for (const dc of delCards) {
+        await deleteRecord('hole_cards', dc.id);
+      }
       await deleteRecord('rounds', delRoundId);
       uidToLocalRound.delete(uid);
     }
@@ -1273,7 +1258,8 @@ export async function mergePayloadIntoLocalDB(payload) {
   for (const hc of existingCards) {
     const parentRound = existingRounds.find((r) => Number(r.id) === Number(hc.round_id));
     const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${hc.round_id}`;
-    cardKeyToLocal.set(`${rUid}__h${hc.hole_no}`, hc);
+    const cKey = `${rUid}__h${hc.hole_no}`;
+    cardKeyToLocal.set(cKey, hc);
   }
 
   const allRoundsAfter = await getAll('rounds');
@@ -1281,18 +1267,25 @@ export async function mergePayloadIntoLocalDB(payload) {
   const uidToRoundAfter = new Map(allRoundsAfter.map((r) => [ensureRoundUid(r), r]));
 
   for (const incCard of incTables.hole_cards || []) {
-    const rUid = incCard._round_uid || oldRoundIdToUid.get(Number(incCard.round_id)) || `round_${incCard.round_id}`;
+    const rUid =
+      incCard._round_uid ||
+      oldRoundIdToUid.get(Number(incCard.round_id)) ||
+      `round_${incCard.round_id}`;
     const cKey = `${rUid}__h${incCard.hole_no}`;
     if (incCard.id !== undefined) oldCardIdToKey.set(Number(incCard.id), cKey);
 
     const targetRoundId = uidToNewRoundId.get(rUid);
     if (!targetRoundId) continue;
     const roundTomb = localTombstones[`round:${rUid}`];
-    if (roundTomb && parseTimeMs(roundTomb.deleted_at) >= parseTimeMs(incCard.updated_at || incCard.created_at)) continue;
+    if (roundTomb && parseTimeMs(roundTomb.deleted_at) >= parseTimeMs(incCard.updated_at || incCard.created_at)) {
+      continue;
+    }
 
     const parentAfter = uidToRoundAfter.get(rUid);
     const copy = { ...incCard, round_id: targetRoundId };
-    if (!copy.updated_at && parentAfter?.updated_at) copy.updated_at = parentAfter.updated_at;
+    if (!copy.updated_at && parentAfter?.updated_at) {
+      copy.updated_at = parentAfter.updated_at;
+    }
     delete copy._round_uid;
 
     const existing = cardKeyToLocal.get(cKey);
@@ -1313,14 +1306,18 @@ export async function mergePayloadIntoLocalDB(payload) {
   const incShotsByCardKey = new Map();
   for (const incShot of incTables.shots || []) {
     const cKey = oldCardIdToKey.get(Number(incShot.hole_card_id));
-    const rUid = incShot._round_uid || oldRoundIdToUid.get(Number(incShot.round_id)) || (cKey ? cKey.split('__h')[0] : `round_${incShot.round_id}`);
+    const rUid =
+      incShot._round_uid ||
+      oldRoundIdToUid.get(Number(incShot.round_id)) ||
+      (cKey ? cKey.split('__h')[0] : `round_${incShot.round_id}`);
     const matchedCard = cKey ? cardKeyToLocal.get(cKey) : null;
     const rawHolePart = incShot.hole_no ?? matchedCard?.hole_no ?? '';
     const hasValidHole = rawHolePart !== '' && rawHolePart !== null && rawHolePart !== undefined;
-    if (!cKey && !hasValidHole) continue;
-    const effectiveCardKey = cKey || `${rUid}__h${rawHolePart}`;
+    if (!cKey && !hasValidHole) continue; // hole_no 누락으로 인한 ${rUid}__h 충돌 방지
+    const holePart = hasValidHole ? rawHolePart : '';
+    const effectiveCardKey = cKey || `${rUid}__h${holePart}`;
     if (!incShotsByCardKey.has(effectiveCardKey)) incShotsByCardKey.set(effectiveCardKey, []);
-    incShotsByCardKey.get(effectiveCardKey).push({ incShot, rUid, matchedCard, holePart: rawHolePart });
+    incShotsByCardKey.get(effectiveCardKey).push({ incShot, rUid, matchedCard, holePart });
   }
 
   const localShotsByCardKey = new Map();
@@ -1330,8 +1327,9 @@ export async function mergePayloadIntoLocalDB(payload) {
     const parentRound = existingRounds.find((r) => Number(r.id) === Number(effectiveRoundId));
     const rUid = parentRound ? ensureRoundUid(parentRound) : `round_${effectiveRoundId}`;
     const rawHolePart = s.hole_no ?? linkedCard?.hole_no ?? '';
-    if (rawHolePart === '' || rawHolePart === null || rawHolePart === undefined) continue;
-    const cKey = `${rUid}__h${rawHolePart}`;
+    if (rawHolePart === '' || rawHolePart === null || rawHolePart === undefined) continue; // hole_no 누락 샷 충돌 방지
+    const holePart = rawHolePart;
+    const cKey = `${rUid}__h${holePart}`;
     if (!localShotsByCardKey.has(cKey)) localShotsByCardKey.set(cKey, []);
     localShotsByCardKey.get(cKey).push(s);
   }
@@ -1346,33 +1344,30 @@ export async function mergePayloadIntoLocalDB(payload) {
     const localList = localShotsByCardKey.get(cKey) || [];
     const incList = incEntries.map((e) => e.incShot);
 
-    const localMaxMs = localList.reduce((m, s) => Math.max(m, parseTimeMs(s.updated_at || s.created_at)), 0);
-    const incMaxMs = incList.reduce((m, s) => Math.max(m, parseTimeMs(s.updated_at || s.created_at)), 0);
+    const localMaxMs = localList.reduce(
+      (m, s) => Math.max(m, parseTimeMs(s.updated_at || s.created_at)),
+      0
+    );
+    const incMaxMs = incList.reduce(
+      (m, s) => Math.max(m, parseTimeMs(s.updated_at || s.created_at)),
+      0
+    );
     const cardMs = parseTimeMs(matchedCard.updated_at || matchedCard.created_at);
     const incCardRaw = (incTables.hole_cards || []).find(
-      (ic) => (ic._round_uid || oldRoundIdToUid.get(Number(ic.round_id))) === rUid && Number(ic.hole_no) === Number(matchedCard.hole_no)
+      (ic) =>
+        (ic._round_uid || oldRoundIdToUid.get(Number(ic.round_id))) === rUid &&
+        Number(ic.hole_no) === Number(matchedCard.hole_no)
     );
     const incCardMs = parseTimeMs(incCardRaw?.updated_at || incCardRaw?.created_at);
 
     const effectiveLocalMs = Math.max(localMaxMs, cardMs);
     const effectiveIncMs = Math.max(incMaxMs, incCardMs);
 
-    const legacyShotTombstones = localTombstones?.shots && typeof localTombstones.shots === 'object' ? localTombstones.shots : {};
-    const isShotTombstoned = (incShot) => {
-      const hasShotNo = incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
-      if (!hasShotNo) return false;
-      const shotCoord = `${rUid}:${matchedCard.hole_no}:${Number(incShot.shot_no)}`;
-      const flatTombEntry = localTombstones[`shot:${shotCoord}`] ?? null;
-      const legacyTombEntry = legacyShotTombstones[shotCoord] ?? null;
-      const tombDeletedAt = flatTombEntry?.deleted_at ?? flatTombEntry ?? legacyTombEntry?.deleted_at ?? legacyTombEntry ?? null;
-      const incShotMs = parseTimeMs(incShot.updated_at || incShot.created_at);
-      return Boolean(tombDeletedAt && parseTimeMs(tombDeletedAt) >= incShotMs);
-    };
-
     if (localList.length > 0 && effectiveIncMs > effectiveLocalMs + 1000) {
-      for (const ls of localList) await deleteRecord('shots', ls.id);
+      for (const ls of localList) {
+        await deleteRecord('shots', ls.id);
+      }
       for (const incShot of incList) {
-        if (isShotTombstoned(incShot)) continue;
         const copy = {
           ...incShot,
           round_id: targetRoundId,
@@ -1389,7 +1384,9 @@ export async function mergePayloadIntoLocalDB(payload) {
       continue;
     }
 
-    if (effectiveLocalMs > effectiveIncMs + 1000) continue;
+    if (localList.length > 0 && effectiveLocalMs > effectiveIncMs + 1000) {
+      continue;
+    }
 
     const localByNo = new Map();
     for (const s of localList) {
@@ -1397,12 +1394,24 @@ export async function mergePayloadIntoLocalDB(payload) {
         localByNo.set(Number(s.shot_no), s);
       }
     }
+    const shotTombstones = tombstones?.shots || {};
     for (const incShot of incList) {
-      const hasShotNo = incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
+      const hasShotNo =
+        incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
       const shotNoKey = hasShotNo ? Number(incShot.shot_no) : null;
-      if (isShotTombstoned(incShot)) continue;
-      const copy = { ...incShot, round_id: targetRoundId, hole_card_id: matchedCard.id };
-      if (!copy.updated_at && parentAfter?.updated_at) copy.updated_at = parentAfter.updated_at;
+      const shotTombKey = hasShotNo ? `${rUid}:${matchedCard.hole_no}:${shotNoKey}` : null;
+      const incShotMs = parseTimeMs(incShot.updated_at || incShot.created_at);
+      if (shotTombKey && shotTombstones[shotTombKey] && parseTimeMs(shotTombstones[shotTombKey]) >= incShotMs) {
+        continue;
+      }
+      const copy = {
+        ...incShot,
+        round_id: targetRoundId,
+        hole_card_id: matchedCard.id
+      };
+      if (!copy.updated_at && parentAfter?.updated_at) {
+        copy.updated_at = parentAfter.updated_at;
+      }
       delete copy._round_uid;
       if (copy.club_info_id && idMaps.club_info?.has(Number(copy.club_info_id))) {
         copy.club_info_id = idMaps.club_info.get(Number(copy.club_info_id));
@@ -1434,7 +1443,10 @@ export async function exportFullDatabaseJSON() {
     const uid = ensureRoundUid(r);
     if (!r.round_uid) r.round_uid = uid;
     if (!deviceSources[uid]) {
-      deviceSources[uid] = { device_id: devId, updated_at: r.updated_at || r.created_at || new Date().toISOString() };
+      deviceSources[uid] = {
+        device_id: devId,
+        updated_at: r.updated_at || r.created_at || new Date().toISOString()
+      };
     }
   }
   saveDeviceSourcesMap(deviceSources);
@@ -1460,7 +1472,9 @@ function validateBackupPayload(jsonPayload) {
     throw new Error('유효하지 않은 백업 JSON 파일 형식입니다. (tables 없음)');
   }
   for (const k of Object.keys(tables)) {
-    if (DANGEROUS_KEYS.has(k)) throw new Error('백업 데이터에 허용되지 않은 키가 포함되어 있습니다.');
+    if (DANGEROUS_KEYS.has(k)) {
+      throw new Error('백업 데이터에 허용되지 않은 키가 포함되어 있습니다.');
+    }
   }
 
   let knownStoreCount = 0;
@@ -1468,7 +1482,9 @@ function validateBackupPayload(jsonPayload) {
     if (!(store in tables)) continue;
     knownStoreCount += 1;
     const rows = tables[store];
-    if (!Array.isArray(rows)) throw new Error(`백업 데이터 오류: ${store} 항목이 배열이 아닙니다.`);
+    if (!Array.isArray(rows)) {
+      throw new Error(`백업 데이터 오류: ${store} 항목이 배열이 아닙니다.`);
+    }
     rows.forEach((row, idx) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
         throw new Error(`백업 데이터 오류: ${store}[${idx}] 행 형식이 올바르지 않습니다.`);
@@ -1478,7 +1494,9 @@ function validateBackupPayload(jsonPayload) {
       }
     });
   }
-  if (knownStoreCount === 0) throw new Error('백업 파일에 이 앱의 데이터 테이블이 없습니다.');
+  if (knownStoreCount === 0) {
+    throw new Error('백업 파일에 이 앱의 데이터 테이블이 없습니다.');
+  }
 }
 
 export async function importFullDatabaseJSON(jsonPayload, options = {}) {
@@ -1494,7 +1512,9 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
     const fail = (err) => {
       if (failed) return;
       failed = true;
-      try { tx.abort(); } catch (_) {}
+      try {
+        tx.abort();
+      } catch (_) {}
       reject(err instanceof Error ? err : new Error(String(err?.message || err || '복원 중 오류')));
     };
 
@@ -1506,9 +1526,9 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
           saveDeviceSourcesMap({});
         }
         if (jsonPayload.tombstones && typeof jsonPayload.tombstones === 'object' && !Array.isArray(jsonPayload.tombstones)) {
-          saveTombstones(sanitizePlainObject(jsonPayload.tombstones));
+          localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(sanitizePlainObject(jsonPayload.tombstones)));
         } else {
-          saveTombstones({});
+          localStorage.setItem(TOMBSTONES_KEY, JSON.stringify({}));
         }
         if (nextEpoch !== null && nextEpoch !== undefined && String(nextEpoch).trim() !== '') {
           setLocalRestoreEpoch(nextEpoch);
@@ -1527,124 +1547,39 @@ export async function importFullDatabaseJSON(jsonPayload, options = {}) {
 
     try {
       for (const store of STORE_NAMES) {
-        if (!(store in migratedTables) || !Array.isArray(migratedTables[store])) continue;
+        // 백업 JSON에 포함되지 않은 스토어는 기존 데이터를 지우지 않고 보존
+        if (!(store in migratedTables) || !Array.isArray(migratedTables[store])) {
+          continue;
+        }
         const os = tx.objectStore(store);
         os.clear();
-        for (const row of migratedTables[store]) {
+        const rows = migratedTables[store];
+        for (const row of rows) {
           const clean = sanitizePlainObject(row);
           if (clean.id !== undefined && clean.id !== null && Number.isFinite(Number(clean.id))) {
             clean.id = Number(clean.id);
           }
           if (store === 'player_info') {
             const extractedName = extractPlayerName(clean);
-            if (!String(clean.player_name || '').trim() && extractedName) clean.player_name = extractedName;
-            if (typeof clean.auto_save_hc !== 'boolean') clean.auto_save_hc = false;
+            if (!String(clean.player_name || '').trim() && extractedName) {
+              clean.player_name = extractedName;
+            }
+            if (typeof clean.auto_save_hc !== 'boolean') {
+              clean.auto_save_hc = false;
+            }
           } else if (store === 'rounds') {
-            Object.assign(clean, normalizeRoundRecord(clean));
+            const normRound = normalizeRoundRecord(clean);
+            Object.assign(clean, normRound);
           }
           const req = os.put(clean);
-          req.onerror = (e) => { e.preventDefault(); fail(req.error); };
+          req.onerror = (e) => {
+            e.preventDefault();
+            fail(req.error);
+          };
         }
       }
     } catch (err) {
       fail(err);
     }
   });
-}
-
-function enqueueDirtyRoundUid(roundUid) {
-  if (!roundUid) return;
-  try {
-    const key = 'mygolf_dirty_round_uids';
-    const raw = localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    const set = new Set(Array.isArray(parsed) ? parsed.map(String) : []);
-    set.add(String(roundUid));
-    localStorage.setItem(key, JSON.stringify(Array.from(set)));
-  } catch (_) {}
-}
-
-export async function updateHoleCardInfo(holeCardId, updates = {}) {
-  await initDB();
-  const card = await getById('hole_cards', Number(holeCardId));
-  if (!card) return null;
-  const nowIso = new Date().toISOString();
-  const nextCard = {
-    ...card,
-    par: updates.par != null ? Number(updates.par) : Number(card.par),
-    handicap: updates.handicap != null ? Number(updates.handicap) : Number(card.handicap),
-    distance: updates.distance != null ? Number(updates.distance) : Number(card.distance),
-    fir: updates.fir !== undefined ? updates.fir : card.fir,
-    gir: updates.gir !== undefined ? updates.gir : card.gir,
-    updated_at: nowIso
-  };
-  await putRecord('hole_cards', nextCard);
-  const round = await getById('rounds', Number(card.round_id));
-  if (round) {
-    round.round_uid = ensureRoundUid(round);
-    stampUpdatedAt(round, nowIso);
-    await putRecord('rounds', round);
-    updateDeviceSource(round.round_uid, getDeviceId(), nowIso);
-    enqueueDirtyRoundUid(round.round_uid);
-  }
-  return nextCard;
-}
-
-export async function updateMasterHoleInfo({ teeId, courseId = null, holeNo, par, handicap, distance }) {
-  await initDB();
-  const targetHoleNo = Number(holeNo);
-  const nextPar = Number(par);
-  const nextHcp = Number(handicap);
-  const nextDist = Number(distance);
-  const nowIso = new Date().toISOString();
-
-  const allHoles = await getAll('hole_info');
-  let targetMasterHoles = allHoles.filter(
-    (h) => h.tee_id != null && Number(h.tee_id) === Number(teeId) && Number(h.hole_no) === targetHoleNo
-  );
-  if (targetMasterHoles.length === 0 && courseId != null) {
-    targetMasterHoles = allHoles.filter(
-      (h) => Number(h.course_id) === Number(courseId) && Number(h.hole_no) === targetHoleNo
-    );
-  }
-
-  for (const mh of targetMasterHoles) {
-    await putRecord('hole_info', { ...mh, par: nextPar, handicap: nextHcp, distance: nextDist, updated_at: nowIso });
-  }
-
-  const [allRounds, allCards] = await Promise.all([getAll('rounds'), getAll('hole_cards')]);
-  const activeMatchingRoundIds = new Set();
-  const activeMatchingRounds = [];
-
-  for (const r of allRounds) {
-    if (Number(r.status) !== 1) continue;
-    const sameTee = teeId != null && Number(r.tee_id) === Number(teeId);
-    const sameCourse = !sameTee && courseId != null && Number(r.course_id) === Number(courseId);
-    if (sameTee || sameCourse) {
-      activeMatchingRoundIds.add(Number(r.id));
-      activeMatchingRounds.push(r);
-    }
-  }
-
-  let syncedCardsCount = 0;
-  for (const hc of allCards) {
-    if (activeMatchingRoundIds.has(Number(hc.round_id)) && Number(hc.hole_no) === targetHoleNo) {
-      await putRecord('hole_cards', { ...hc, par: nextPar, handicap: nextHcp, distance: nextDist, updated_at: nowIso });
-      syncedCardsCount += 1;
-    }
-  }
-
-  for (const r of activeMatchingRounds) {
-    r.round_uid = ensureRoundUid(r);
-    stampUpdatedAt(r, nowIso);
-    await putRecord('rounds', r);
-    updateDeviceSource(r.round_uid, getDeviceId(), nowIso);
-    enqueueDirtyRoundUid(r.round_uid);
-  }
-
-  return {
-    updatedMasterCount: targetMasterHoles.length,
-    syncedActiveRoundsCount: activeMatchingRounds.length,
-    syncedCardsCount
-  };
 }
