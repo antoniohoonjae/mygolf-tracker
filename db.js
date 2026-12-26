@@ -1394,16 +1394,10 @@ export async function mergePayloadIntoLocalDB(payload) {
         localByNo.set(Number(s.shot_no), s);
       }
     }
-    const shotTombstones = tombstones?.shots || {};
     for (const incShot of incList) {
       const hasShotNo =
         incShot.shot_no !== null && incShot.shot_no !== undefined && incShot.shot_no !== '';
       const shotNoKey = hasShotNo ? Number(incShot.shot_no) : null;
-      const shotTombKey = hasShotNo ? `${rUid}:${matchedCard.hole_no}:${shotNoKey}` : null;
-      const incShotMs = parseTimeMs(incShot.updated_at || incShot.created_at);
-      if (shotTombKey && shotTombstones[shotTombKey] && parseTimeMs(shotTombstones[shotTombKey]) >= incShotMs) {
-        continue;
-      }
       const copy = {
         ...incShot,
         round_id: targetRoundId,
