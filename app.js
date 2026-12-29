@@ -1193,42 +1193,11 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
       </div>
     </div>
 
-    <div id="hole-info-edit-modal" style="display:none; position:fixed; inset:0; z-index:300; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:16px;">
-      <div style="width:100%; max-width:420px; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">
-            Hole ${currentCard.hole_no} 정보 수정 (이 라운드만)
-          </h3>
-          <button type="button" id="btn-close-hole-edit-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
-        </div>
-        <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px 0;">
-          마스터 구장 정보는 유지되며, 현재 라운드의 홀 정보만 변경됩니다. (기존 샷 기록 유지)
-        </p>
-        <form id="hole-info-edit-form" style="display:grid; gap:10px;">
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Par</label>
-            <select name="par" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-              <option value="3" ${Number(currentCard.par) === 3 ? 'selected' : ''}>3</option>
-              <option value="4" ${Number(currentCard.par) === 4 ? 'selected' : ''}>4</option>
-              <option value="5" ${Number(currentCard.par) === 5 ? 'selected' : ''}>5</option>
-            </select>
-          </div>
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">핸디캡 (HCP 1~18)</label>
-            <input type="number" name="handicap" min="1" max="18" value="${Number(currentCard.handicap || currentCard.hole_no)}" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">거리 (m)</label>
-            <input type="number" name="distance" min="30" max="800" value="${Number(currentCard.distance || 350)}" required
-              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
-          </div>
-          <div style="display:flex; gap:8px; margin-top:4px;">
-            <button type="button" id="btn-cancel-hole-edit-modal" class="btn btn-outline" style="flex:1; min-height:40px;">취소</button>
-            <button type="submit" class="btn btn-primary" style="flex:1; min-height:40px;">저장</button>
-          </div>
-        </form>
-      </div>
+    <div style="margin-top: 12px;">
+      <button type="button" id="btn-delete-completed-round" class="btn btn-outline btn-block"
+        style="color:var(--danger); border-color:#fca5a5; background:#fef2f2; font-weight:700;">
+        🗑️ 이 라운드 기록 삭제
+      </button>
     </div>
   `;
 
@@ -1243,6 +1212,23 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     stampUpdatedAt(round);
     await putRecord('rounds', round);
     showToast('라운딩을 진행 중 상태로 전환했습니다.');
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-delete-completed-round')?.addEventListener('click', async () => {
+    if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+    recordRoundTombstone(ensureRoundUid(round));
+    const cards = await getByIndex('hole_cards', 'round_id', round.id);
+    for (const card of cards) {
+      const shots = await getByIndex('shots', 'hole_card_id', card.id);
+      for (const s of shots) await deleteRecord('shots', s.id);
+      await deleteRecord('hole_cards', card.id);
+    }
+    await deleteRecord('rounds', round.id);
+    if (state.activeRoundId === round.id) state.activeRoundId = null;
+    state.roundViewMode = 'list';
+    resetShotDraft();
+    showToast('라운딩 기록이 삭제되었습니다.');
     await renderCurrentTab();
   });
 
@@ -1330,10 +1316,7 @@ async function renderRoundListStep(container) {
                       ${escapeHtml(rCourse?.name || 'Main Course')} / ${holeCountVal}홀 / Par ${parVal} / ${escapeHtml(GAME_MODES[r.game_mode] || '')}
                     </div>
                   </button>
-                  <button type="button" class="btn-delete-round-list" data-id="${r.id}"
-                    style="border:1px solid #fecaca; background:#fef2f2; color:var(--danger); font-size:12px; font-weight:700; padding:6px 10px; border-radius:8px; cursor:pointer; flex-shrink:0;">
-                    삭제
-                  </button>
+
                 </div>
               `;
             })
@@ -1356,26 +1339,7 @@ async function renderRoundListStep(container) {
     });
   });
 
-  container.querySelectorAll('.btn-delete-round-list').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const rId = Number(btn.dataset.id);
-      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
-      const targetRound = await getById('rounds', rId);
-      if (targetRound) {
-        recordRoundTombstone(ensureRoundUid(targetRound));
-      }
-      const cards = await getByIndex('hole_cards', 'round_id', rId);
-      for (const card of cards) {
-        const shots = await getByIndex('shots', 'hole_card_id', card.id);
-        for (const s of shots) await deleteRecord('shots', s.id);
-        await deleteRecord('hole_cards', card.id);
-      }
-      await deleteRecord('rounds', rId);
-      if (state.activeRoundId === rId) state.activeRoundId = null;
-      showToast('라운딩 기록이 삭제되었습니다.');
-      await renderCurrentTab();
-    });
-  });
+
 }
 
 async function renderRoundTab(container) {
@@ -2184,11 +2148,73 @@ async function renderRoundTab(container) {
       `
       }
     </div>
+
+    <div style="margin-top: 12px;">
+      <button type="button" id="btn-delete-active-round" class="btn btn-outline btn-block"
+        style="color:var(--danger); border-color:#fca5a5; background:#fef2f2; font-weight:700;">
+        🗑️ 이 라운드 기록 삭제
+      </button>
+    </div>
+
+    <div id="hole-info-edit-modal" style="display:none; position:fixed; inset:0; z-index:300; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:16px;">
+      <div style="width:100%; max-width:420px; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">
+            Hole ${currentCard.hole_no} 정보 수정 (이 라운드만)
+          </h3>
+          <button type="button" id="btn-close-hole-edit-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+        </div>
+        <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px 0;">
+          마스터 구장 정보는 유지되며, 현재 라운드의 홀 정보만 변경됩니다. (기존 샷 기록 유지)
+        </p>
+        <form id="hole-info-edit-form" style="display:grid; gap:10px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Par</label>
+            <select name="par" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="3" ${Number(currentCard.par) === 3 ? 'selected' : ''}>3</option>
+              <option value="4" ${Number(currentCard.par) === 4 ? 'selected' : ''}>4</option>
+              <option value="5" ${Number(currentCard.par) === 5 ? 'selected' : ''}>5</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">핸디캡 (HCP 1~18)</label>
+            <input type="number" name="handicap" min="1" max="18" value="${Number(currentCard.handicap || currentCard.hole_no)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">거리 (m)</label>
+            <input type="number" name="distance" min="30" max="800" value="${Number(currentCard.distance || 350)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <button type="button" id="btn-cancel-hole-edit-modal" class="btn btn-outline" style="flex:1; min-height:40px;">취소</button>
+            <button type="submit" class="btn btn-primary" style="flex:1; min-height:40px;">저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
   `;
 
   document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
     state.roundViewMode = 'list';
     resetShotDraft();
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-delete-active-round')?.addEventListener('click', async () => {
+    if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+    recordRoundTombstone(ensureRoundUid(round));
+    const cards = await getByIndex('hole_cards', 'round_id', round.id);
+    for (const card of cards) {
+      const shots = await getByIndex('shots', 'hole_card_id', card.id);
+      for (const s of shots) await deleteRecord('shots', s.id);
+      await deleteRecord('hole_cards', card.id);
+    }
+    await deleteRecord('rounds', round.id);
+    if (state.activeRoundId === round.id) state.activeRoundId = null;
+    state.roundViewMode = 'list';
+    resetShotDraft();
+    showToast('라운딩 기록이 삭제되었습니다.');
     await renderCurrentTab();
   });
 
