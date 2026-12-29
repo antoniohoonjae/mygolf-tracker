@@ -84,6 +84,7 @@ const state = {
   currentTab: 'home',
   roundViewMode: 'list', // 'list' | 'detail' (스코어카드 2단계 흐름)
   statsView: 'stats', // 'stats' | 'bag' 분리
+  coursesView: 'courses', // 'courses' | 'players' 분리
   activeRoundId: null,
   selectedHoleNo: 1,
   editingShotId: null,
@@ -2891,7 +2892,20 @@ async function renderCoursesAndPlayersTab(container) {
 
   const holeInputRows = buildHoleInputRowsHtml([], true);
 
+  const coursesSwitcherHtml = `
+    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px;">
+      <button type="button" id="btn-view-courses" class="btn ${state.coursesView === 'courses' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        ⛳ 구장 관리
+      </button>
+      <button type="button" id="btn-view-players" class="btn ${state.coursesView === 'players' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        👥 동반자 & 내 정보
+      </button>
+    </div>
+  `;
+
   container.innerHTML = `
+    ${coursesSwitcherHtml}
+    ${state.coursesView === 'players' ? `
     <div class="card">
       <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
@@ -3045,6 +3059,7 @@ async function renderCoursesAndPlayersTab(container) {
       </div>
     </div>
 
+    ` : `
     ${
       editingTee
         ? `
@@ -3279,7 +3294,20 @@ async function renderCoursesAndPlayersTab(container) {
         </div>
       `;
     })()}
+    `}
   `;
+
+  document.getElementById('btn-view-courses')?.addEventListener('click', async () => {
+    state.coursesView = 'courses';
+    state.editingPlayerId = null;
+    await renderCurrentTab();
+  });
+
+  document.getElementById('btn-view-players')?.addEventListener('click', async () => {
+    state.coursesView = 'players';
+    state.editingTeeId = null;
+    await renderCurrentTab();
+  });
 
   const myNameInputEl = document.getElementById('my-player-name-input');
   const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
