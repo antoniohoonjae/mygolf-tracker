@@ -3123,9 +3123,15 @@ async function renderCoursesAndPlayersTab(container) {
             </table>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block">
-            💾 구장 및 18홀 수정 내용 저장
-          </button>
+          <div style="display:flex; gap:8px; align-items:center; min-width:0;">
+            <button type="submit" class="btn btn-primary" style="flex:1; min-width:0;">
+              💾 구장 및 18홀 수정 내용 저장
+            </button>
+            <button type="button" id="btn-delete-editing-tee" class="btn btn-outline"
+              style="min-height:44px; padding:0 14px; font-size:13px; font-weight:700; color:var(--danger); border-color:#fca5a5; background:#fff; flex-shrink:0;">
+              삭제
+            </button>
+          </div>
         </form>
       </div>
     `
@@ -3225,26 +3231,20 @@ async function renderCoursesAndPlayersTab(container) {
               .map((t) => {
                 const course = courses.find((c) => Number(c.id) === Number(t.course_id));
                 const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
+                const isEditingTee = editingTee && Number(editingTee.id) === Number(t.id);
                 return `
-                  <div style="padding:10px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; font-size:14px; min-width:0;">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                      <div style="min-width:0;">
-                        <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
-                        <div style="color:var(--text-sub); font-size:13px;">
-                          티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
+                  <div role="button" tabindex="0" class="course-tee-card-item" data-id="${t.id}" title="${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')} · 클릭하여 수정/삭제"
+                    style="padding:10px; border:1.5px solid ${
+                      isEditingTee ? '#f59e0b' : 'var(--border)'
+                    }; background:${
+                      isEditingTee ? '#fef3c7' : '#fff'
+                    }; border-radius:8px; margin-bottom:8px; font-size:14px; min-width:0; cursor:pointer;">
+                    <div style="min-width:0;">
+                      <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
+                      <div style="color:var(--text-sub); font-size:13px;">
+                        티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
                   t.course_rating
                 } / SR ${t.slope_rating}
-                        </div>
-                      </div>
-                      <div style="display:flex; gap:6px; flex-shrink:0;">
-                        <button type="button" class="btn btn-outline btn-edit-tee" data-id="${t.id}"
-                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--primary);">
-                          변경
-                        </button>
-                        <button type="button" class="btn btn-outline btn-del-tee" data-id="${t.id}"
-                          style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--danger);">
-                          삭제
-                        </button>
                       </div>
                     </div>
                   </div>
@@ -3591,14 +3591,22 @@ async function renderCoursesAndPlayersTab(container) {
     });
   }
 
-  container.querySelectorAll('.btn-edit-tee').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      state.editingTeeId = Number(btn.dataset.id);
-      await renderCurrentTab();
-      document.getElementById('edit-course-master-card')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start'
-      });
+  const openTeeEditor = async (teeId) => {
+    state.editingTeeId = Number(teeId);
+    await renderCurrentTab();
+    document.getElementById('edit-course-master-card')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    });
+  };
+
+  container.querySelectorAll('.course-tee-card-item').forEach((card) => {
+    card.addEventListener('click', () => openTeeEditor(card.dataset.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openTeeEditor(card.dataset.id);
+      }
     });
   });
 
@@ -3861,9 +3869,9 @@ async function renderCoursesAndPlayersTab(container) {
     });
   }
 
-  container.querySelectorAll('.btn-del-tee').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const teeId = Number(btn.dataset.id);
+  document.getElementById('btn-delete-editing-tee')?.addEventListener('click', async () => {
+    if (!editingTee) return;
+    const teeId = Number(editingTee.id);
       const targetTee = tees.find((t) => Number(t.id) === teeId);
       if (!targetTee) return;
 
@@ -3932,7 +3940,6 @@ async function renderCoursesAndPlayersTab(container) {
 
       showToast('등록된 골프장 정보가 삭제되고 삭제 이력이 기록되었습니다.');
       await renderCurrentTab();
-    });
   });
 }
 
