@@ -17,6 +17,7 @@
   --text-sub: #4b5563;
   --border: #e5e7eb;
   --danger: #dc2626;
+  --danger-soft: #fee2e2;
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -224,6 +225,12 @@ textarea {
   transform: scale(0.98);
 }
 
+.btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
 .btn-primary {
   background-color: var(--primary);
   color: #ffffff;
@@ -240,8 +247,177 @@ textarea {
   border: 1px solid var(--border);
 }
 
+.btn-danger {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid #fecaca;
+}
+
 .btn-block {
   width: 100%;
+}
+
+/* 라운드 기록 목록 카드 */
+.round-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.round-card {
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-main);
+  transition: background-color 0.15s ease, transform 0.08s ease, border-color 0.15s ease;
+}
+
+.round-card:active {
+  transform: scale(0.99);
+  background-color: #f9fafb;
+  border-color: #cbd5e1;
+}
+
+.round-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.round-date {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.round-status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.round-status-badge.done {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.round-status-badge.active {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.round-card-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.round-club-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.round-score-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.round-score {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.round-chevron {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-sub);
+}
+
+.round-card-meta {
+  font-size: 13px;
+  color: var(--text-sub);
+}
+
+/* 라운드 상세 보기 */
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.summary-box {
+  background: #f9fafb;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.summary-label {
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-bottom: 2px;
+}
+
+.summary-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--text-sub);
+  background: #f9fafb;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: center;
+}
+
+.score-table th,
+.score-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.score-table th {
+  background: #f3f4f6;
+  color: var(--text-sub);
+  font-weight: 700;
+}
+
+.detail-actions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .bottom-nav {
@@ -306,9 +482,10 @@ textarea {
   transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: 200;
   max-width: calc(100vw - 32px);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: center;
+  line-height: 1.4;
 }
 
 .toast.show {
