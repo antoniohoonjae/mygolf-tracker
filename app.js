@@ -61,17 +61,13 @@ import {
   deriveHoleMetricsFromShots,
   getShotFormattedParts,
   analyzeShotTendencies,
-  calculateLossAndRecoveryStats,
-  calculateAverageScoreHandicap,
-  calculateCompanionHandicapV1,
-  calculateScoreDifferential
+  calculateLossAndRecoveryStats
 } from './game_logic.js';
 
 import {
   APP_VERSION,
   AUTHORIZED_JS_ORIGIN,
   isGoogleDriveLoggedIn,
-  hasValidAccessToken,
   loginGoogleDrive,
   disconnectGoogleDrive,
   mergePendingAndSyncBackup,
@@ -94,7 +90,6 @@ const state = {
   lastSyncedEditingShotId: null,
   editingTeeId: null,
   editingPlayerId: null,
-  editingCompletedRound: false,
   shotDraftZone: null,
   shotDraftGridPos: null,
   draftLie: null,
@@ -234,57 +229,11 @@ function getTodayISO() {
   return new Date(d.getTime() - offset).toISOString().slice(0, 10);
 }
 
-async function touchRoundUpdatedAt(round, options = {}) {
+async function touchRoundUpdatedAt(round) {
   if (!round || typeof round !== 'object') return;
-  const nowIso = new Date().toISOString();
   round.round_uid = ensureRoundUid(round);
-  if (Number(round.status) === 2 && (options.isEdit || state.editingCompletedRound)) {
-    // 완료 라운드 수정 시 completed_at 보존, edited_at / last_edited_at / is_edited 갱신
-    round.edited_at = nowIso;
-    round.last_edited_at = nowIso;
-    round.is_edited = true;
-  }
-  stampUpdatedAt(round, nowIso);
+  stampUpdatedAt(round);
   await putRecord('rounds', round);
-}
-
-function showHcConfirmModal({ curHc, nextHc, avgScore, roundCount }) {
-  return new Promise((resolve) => {
-    const existing = document.getElementById('hc-confirm-modal');
-    if (existing) existing.remove();
-
-    const overlay = document.createElement('div');
-    overlay.id = 'hc-confirm-modal';
-    overlay.style.cssText =
-      'position:fixed; inset:0; z-index:300; background:rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; padding:16px;';
-    overlay.innerHTML = `
-      <div style="background:#fff; border-radius:14px; padding:18px; width:100%; max-width:340px; box-shadow:0 12px 32px rgba(0,0,0,0.2);">
-        <h3 style="margin:0 0 8px 0; font-size:16px; color:var(--primary);">내 정보 HC 업데이트 확인</h3>
-        <p style="margin:0 0 12px 0; font-size:13px; color:var(--text-main); line-height:1.5;">
-          완료된 ${roundCount}라운드 평균 총타(${avgScore}) 기준 계산 HC가 현재 저장된 값과 다릅니다.<br/>
-          <strong>현재 HC: ${curHc} → 계산 HC: ${nextHc}</strong> (평균 총타 - 72, 소수점 버림)
-        </p>
-        <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-sub); margin-bottom:14px; cursor:pointer;">
-          <input type="checkbox" id="hc-auto-save-chk" style="width:16px; height:16px;" />
-          <span>앞으로 자동 저장 (모달 없이 반영)</span>
-        </label>
-        <div style="display:flex; gap:8px;">
-          <button type="button" id="btn-hc-modal-cancel" class="btn btn-outline" style="flex:1; min-height:40px; font-size:13px;">유지</button>
-          <button type="button" id="btn-hc-modal-save" class="btn btn-primary" style="flex:1; min-height:40px; font-size:13px;">저장</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(overlay);
-
-    const finish = (apply) => {
-      const autoSave = Boolean(document.getElementById('hc-auto-save-chk')?.checked);
-      overlay.remove();
-      resolve({ apply, autoSave });
-    };
-
-    document.getElementById('btn-hc-modal-cancel')?.addEventListener('click', () => finish(false));
-    document.getElementById('btn-hc-modal-save')?.addEventListener('click', () => finish(true));
-  });
 }
 
 function getPlayerRawName(player) {
@@ -352,7 +301,13 @@ function compareRoundsDesc(a, b) {
 }
 
 function calcDifferential(totalScore, tee) {
-  return calculateScoreDifferential(totalScore, tee?.course_rating, tee?.slope_rating);
+  const score = Number(totalScore);
+  const cr = Number(tee?.course_rating);
+  const sr = Number(tee?.slope_rating);
+  if (!Number.isFinite(score) || score <= 0 || !Number.isFinite(cr) || !Number.isFinite(sr) || sr <= 0) {
+    return null;
+  }
+  return Math.round(((score - cr) * 113) / sr * 10) / 10;
 }
 
 /**
@@ -529,7 +484,6 @@ export async function switchTab(tabName) {
   }
   state.editingTeeId = null;
   state.editingPlayerId = null;
-  state.editingCompletedRound = false;
   resetShotDraft();
 
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -778,6 +732,7 @@ async function renderHomeTab(container) {
   homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
   syncStartRoundBtnState();
 
+  // const homeTeeSelect = document.getElementById('home-tee-id-select');
   homeTeeSelect?.addEventListener('change', (e) => {
     const dateInp = document.getElementById('round-date-input');
     const timeInp = document.getElementById('round-time-input');
@@ -845,6 +800,33 @@ async function renderHomeTab(container) {
     if (dtPopover) dtPopover.style.display = 'none';
   });
 
+  const syncCompanionDuplicateOptions = () => {
+    const selects = Array.from(container.querySelectorAll('.comp-select'));
+    const chosenByIdx = new Map();
+    selects.forEach((sel) => {
+      const idx = String(sel.dataset.idx || '');
+      const val = String(sel.value || '').trim();
+      if (val) chosenByIdx.set(idx, val);
+    });
+
+    selects.forEach((sel) => {
+      const myIdx = String(sel.dataset.idx || '');
+      const myVal = String(sel.value || '').trim();
+      const takenByOthers = new Set(
+        Array.from(chosenByIdx.entries())
+          .filter(([idx]) => idx !== myIdx)
+          .map(([, val]) => val)
+      );
+      Array.from(sel.options).forEach((opt) => {
+        if (!opt.value) {
+          opt.disabled = false;
+          return;
+        }
+        opt.disabled = opt.value !== myVal && takenByOthers.has(opt.value);
+      });
+    });
+  };
+
   container.querySelectorAll('.comp-select').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       const idx = e.target.dataset.idx;
@@ -857,8 +839,10 @@ async function renderHomeTab(container) {
       if (teeSel) {
         teeSel.value = selectedOpt?.dataset?.tee || '';
       }
+      syncCompanionDuplicateOptions();
     });
   });
+  syncCompanionDuplicateOptions();
 
   const newRoundForm = document.getElementById('new-round-form');
   if (newRoundForm) {
@@ -897,6 +881,12 @@ async function renderHomeTab(container) {
           showToast(`${formatPlayerName(p)}님의 티박스가 설정되지 않았습니다.`);
           return;
         }
+      }
+
+      const nonEmptyCompIds = [c1, c2, c3].map((v) => String(v || '').trim()).filter(Boolean);
+      if (new Set(nonEmptyCompIds).size !== nonEmptyCompIds.length) {
+        showToast('동반자는 중복으로 선택할 수 없습니다.');
+        return;
       }
 
       if (gameMode === 2 && (!c1 || !c2 || !c3)) {
@@ -947,6 +937,41 @@ async function renderHomeTab(container) {
     });
   }
 
+  container.querySelectorAll('.btn-open-round').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.activeRoundId = Number(btn.dataset.id);
+      state.selectedHoleNo = 1;
+      resetShotDraft();
+      await switchTab('round');
+    });
+  });
+
+  container.querySelectorAll('.btn-delete-round').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const rId = Number(btn.dataset.id);
+      if (!confirm('이 라운딩과 모든 홀/샷 기록을 삭제하시겠습니까?')) return;
+
+      const targetRound = await getById('rounds', rId);
+      if (targetRound) {
+        const uid = ensureRoundUid(targetRound);
+        recordRoundTombstone(uid);
+      }
+
+      const cards = await getByIndex('hole_cards', 'round_id', rId);
+      for (const card of cards) {
+        const shots = await getByIndex('shots', 'hole_card_id', card.id);
+        for (const s of shots) {
+          await deleteRecord('shots', s.id);
+        }
+        await deleteRecord('hole_cards', card.id);
+      }
+      await deleteRecord('rounds', rId);
+
+      if (state.activeRoundId === rId) state.activeRoundId = null;
+      showToast('라운딩 기록이 삭제되었습니다.');
+      await renderCurrentTab();
+    });
+  });
 }
 
 async function renderCompletedRoundReport(container, round, holeCards, players, clubs, courses, tees) {
@@ -986,23 +1011,27 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   const playerScoreSummary = [
     {
       label: `${playerNames.me} (나)`,
+      handi: round.my_handi ?? '-',
       total: holeCards.reduce((sum, h) => sum + (h.my_score != null ? Number(h.my_score) : 0), 0)
     },
     round.comp1_id
       ? {
           label: playerNames.comp1,
+          handi: round.comp1_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp1_score != null ? Number(h.comp1_score) : 0), 0)
         }
       : null,
     round.comp2_id
       ? {
           label: playerNames.comp2,
+          handi: round.comp2_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp2_score != null ? Number(h.comp2_score) : 0), 0)
         }
       : null,
     round.comp3_id
       ? {
           label: playerNames.comp3,
+          handi: round.comp3_handi ?? '-',
           total: holeCards.reduce((sum, h) => sum + (h.comp3_score != null ? Number(h.comp3_score) : 0), 0)
         }
       : null
@@ -1019,8 +1048,6 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
         <div style="min-width:0;">
           <span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px;">완료된 스코어카드</span>
-          ${round.is_edited ? `<span style="background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; margin-left:4px;">수정됨</span>` : ''}
-          ${round.completed_at ? `<span style="font-size:11px; color:var(--text-sub); margin-left:4px;">완료: ${escapeHtml(new Date(round.completed_at).toLocaleString('ko-KR'))}</span>` : ''}
           <h2 style="margin:6px 0 2px 0; font-size:17px;">${escapeHtml(round.round_date)} · ${escapeHtml(club?.name || '구장')}</h2>
           <div style="font-size:12px; color:var(--text-sub);">${escapeHtml(course?.name || '')} · ${escapeHtml(
     GAME_MODES[round.game_mode] || ''
@@ -1039,10 +1066,11 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   })</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">Index</div>
+          <div style="font-size:11px; color:var(--text-sub);">Index / HC</div>
           <strong style="font-size:16px;">${(() => {
             const diffVal = calcDifferential(stats.totalScore, tee);
-            return diffVal != null ? diffVal.toFixed(1) : '-';
+            const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
+            return `${idxStr} / ${round.my_handi ?? '-'}`;
           })()}</strong>
         </div>
         <div>
@@ -1063,7 +1091,9 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           .map(
             (ps) => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--bg); border-radius:8px; font-size:13px;">
-            <strong>${escapeHtml(ps.label)}</strong>
+            <strong>${escapeHtml(ps.label)} <span style="color:var(--text-sub); font-weight:500;">(HC ${escapeHtml(
+              ps.handi
+            )})</span></strong>
             <strong style="font-size:15px; color:var(--primary);">${ps.total}타</strong>
           </div>
         `
@@ -1162,11 +1192,48 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           .join('')}
       </div>
     </div>
+
+    <div id="hole-info-edit-modal" style="display:none; position:fixed; inset:0; z-index:300; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:16px;">
+      <div style="width:100%; max-width:420px; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">
+            Hole ${currentCard.hole_no} 정보 수정 (이 라운드만)
+          </h3>
+          <button type="button" id="btn-close-hole-edit-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+        </div>
+        <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px 0;">
+          마스터 구장 정보는 유지되며, 현재 라운드의 홀 정보만 변경됩니다. (기존 샷 기록 유지)
+        </p>
+        <form id="hole-info-edit-form" style="display:grid; gap:10px;">
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Par</label>
+            <select name="par" style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="3" ${Number(currentCard.par) === 3 ? 'selected' : ''}>3</option>
+              <option value="4" ${Number(currentCard.par) === 4 ? 'selected' : ''}>4</option>
+              <option value="5" ${Number(currentCard.par) === 5 ? 'selected' : ''}>5</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">핸디캡 (HCP 1~18)</label>
+            <input type="number" name="handicap" min="1" max="18" value="${Number(currentCard.handicap || currentCard.hole_no)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div>
+            <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">거리 (m)</label>
+            <input type="number" name="distance" min="30" max="800" value="${Number(currentCard.distance || 350)}" required
+              style="width:100%; padding:9px; border:1px solid var(--border); border-radius:8px;" />
+          </div>
+          <div style="display:flex; gap:8px; margin-top:4px;">
+            <button type="button" id="btn-cancel-hole-edit-modal" class="btn btn-outline" style="flex:1; min-height:40px;">취소</button>
+            <button type="submit" class="btn btn-primary" style="flex:1; min-height:40px;">저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
   `;
 
   document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
     state.roundViewMode = 'list';
-    state.editingCompletedRound = false;
     resetShotDraft();
     await renderCurrentTab();
   });
@@ -1175,15 +1242,15 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     round.status = 1;
     stampUpdatedAt(round);
     await putRecord('rounds', round);
-    state.editingCompletedRound = false;
     showToast('라운딩을 진행 중 상태로 전환했습니다.');
     await renderCurrentTab();
   });
 
   container.querySelectorAll('.btn-goto-hole-edit').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      // 완료 상태(status=2) 유지, 수정 모드로 진입
-      state.editingCompletedRound = true;
+      round.status = 1;
+      stampUpdatedAt(round);
+      await putRecord('rounds', round);
       state.selectedHoleNo = Number(btn.dataset.hole);
       resetShotDraft();
       await renderCurrentTab();
@@ -1192,8 +1259,9 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
 
   container.querySelectorAll('.report-shot-line').forEach((el) => {
     el.addEventListener('click', async () => {
-      // 완료 상태(status=2) 유지, 수정 모드로 진입
-      state.editingCompletedRound = true;
+      round.status = 1;
+      stampUpdatedAt(round);
+      await putRecord('rounds', round);
       state.selectedHoleNo = Number(el.dataset.hole);
       state.editingShotId = Number(el.dataset.shotId);
       await renderCurrentTab();
@@ -1332,7 +1400,7 @@ async function renderRoundTab(container) {
     return;
   }
 
-  if (Number(round.status) === 2 && !state.editingCompletedRound && state.editingShotId == null) {
+  if (Number(round.status) === 2 && state.editingShotId == null) {
     await renderCompletedRoundReport(container, round, holeCards, players, clubs, courses, tees);
     return;
   }
@@ -1566,25 +1634,11 @@ async function renderRoundTab(container) {
         </span>
         <button type="button" id="btn-toggle-round-status"
           style="border:1px solid var(--border); background:${
-            state.editingCompletedRound
-              ? '#dbeafe'
-              : Number(round.status) === 1
-              ? '#fef3c7'
-              : '#e8f5ee'
+            Number(round.status) === 1 ? '#fef3c7' : '#e5e7eb'
           }; color:${
-            state.editingCompletedRound
-              ? '#1d4ed8'
-              : Number(round.status) === 1
-              ? '#b45309'
-              : '#0f5132'
+            Number(round.status) === 1 ? '#b45309' : '#374151'
           }; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; flex-shrink:0;">
-          ${
-            state.editingCompletedRound
-              ? '수정 중 (수정 완료)'
-              : Number(round.status) === 1
-              ? '완료 처리'
-              : '진행 중으로 전환'
-          }
+          ${Number(round.status) === 1 ? '진행 중 (완료 처리)' : '완료됨 (재개)'}
         </button>
       </div>
 
@@ -1624,20 +1678,21 @@ async function renderRoundTab(container) {
     </div>
 
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-        <button type="button" class="btn btn-outline" id="btn-prev-hole" style="min-height:40px; padding:6px 12px;">
-          ◀ 이전
-        </button>
-        <div style="text-align:center; min-width:0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+        <div style="min-width:0;">
           <div style="font-size:20px; font-weight:800; color:var(--primary);">
-            Hole ${currentCard.hole_no} · Par ${currentCard.par}
+            Hole ${currentCard.hole_no} · Par ${currentCard.par}${
+              currentCard.is_custom_override
+                ? ` <span style="font-size:11px; background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:999px; vertical-align:middle;">수동수정</span>`
+                : ''
+            }
           </div>
           <div style="font-size:12px; color:var(--text-sub); font-weight:600;">
             ${currentCard.distance}m · HCP ${currentCard.handicap}
           </div>
         </div>
-        <button type="button" class="btn btn-outline" id="btn-next-hole" style="min-height:40px; padding:6px 12px;">
-          다음 ▶
+        <button type="button" class="btn btn-outline" id="btn-open-hole-edit-modal" style="min-height:36px; padding:6px 12px; font-size:12px; font-weight:700; color:var(--primary); border-color:var(--primary-light);">
+          ✎ 홀 정보 수정
         </button>
       </div>
 
@@ -1645,23 +1700,25 @@ async function renderRoundTab(container) {
         ${activePlayerRows
           .map((p) => {
             const displayScore = p.score != null ? p.score : '-';
-            // 동반자 이전 홀(1 ~ currentHole - 1) 누적 점수 숫자만 표시 (1번 홀은 0)
-            const prevHoleSum =
-              p.compIdx !== null
-                ? holeCards
-                    .filter((h) => Number(h.hole_no) < Number(currentCard.hole_no))
-                    .reduce((sum, h) => sum + (h[`${p.key}_score`] != null ? Number(h[`${p.key}_score`]) : 0), 0)
-                : null;
+            const diff = p.score != null ? p.score - currentCard.par : null;
+            const diffBadge =
+              diff === null
+                ? ''
+                : diff < 0
+                ? `<span style="color:#dc2626; font-weight:800; font-size:12px;">(${diff})</span>`
+                : diff === 0
+                ? `<span style="color:var(--primary); font-weight:700; font-size:12px;">(E)</span>`
+                : `<span style="color:var(--text-sub); font-size:12px;">(+${diff})</span>`;
 
             return `
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1.5px solid ${
-                isJwachong && p.isPartner ? 'var(--primary)' : 'var(--border)'
-              }; background:${isJwachong && p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
+                p.isPartner ? 'var(--primary)' : 'var(--border)'
+              }; background:${p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
                 <div style="min-width:0;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:${isJwachong ? '4px' : '0'};">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                     <span style="font-size:14px; font-weight:700;">${escapeHtml(p.name)}</span>
                     ${
-                      isJwachong && p.compIdx !== null
+                      p.compIdx !== null
                         ? `<button type="button" class="btn-toggle-partner" data-comp="${p.compIdx}"
                             style="font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid ${
                               p.isPartner ? 'var(--primary)' : 'var(--border)'
@@ -1673,32 +1730,24 @@ async function renderRoundTab(container) {
                         : ''
                     }
                   </div>
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:${isJwachong ? '0' : '4px'};">
-                    ${
-                      isJwachong
-                        ? `<button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
-                            style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
-                              p.handi > 0 ? '#f59e0b' : 'var(--border)'
-                            }; background:${p.handi > 0 ? '#fef3c7' : 'var(--bg)'}; color:${
-                              p.handi > 0 ? '#b45309' : 'var(--text-sub)'
-                            }; font-weight:700; cursor:pointer;">
-                            홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
-                          </button>`
-                        : ''
-                    }
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
+                      style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
+                        p.handi > 0 ? '#f59e0b' : 'var(--border)'
+                      }; background:${p.handi > 0 ? '#fef3c7' : 'var(--bg)'}; color:${
+                        p.handi > 0 ? '#b45309' : 'var(--text-sub)'
+                      }; font-weight:700; cursor:pointer;">
+                      홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
+                    </button>
                     <select class="round-player-tee-select" data-field="${p.key}_tee" data-name="${escapeHtml(p.name)}"
                       style="font-size:11px; padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:#fff; width:auto; min-width:68px;">
                       ${buildTeeSelectOptionsHtml(p.tee, p.tee === null)}
                     </select>
+                    ${diffBadge}
                   </div>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                  ${
-                    prevHoleSum !== null
-                      ? `<span style="min-width:22px; text-align:right; font-size:13px; font-weight:700; color:var(--text-sub);">${prevHoleSum}</span>`
-                      : ''
-                  }
                   <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="-1"
                     style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
                   <span style="min-width:26px; text-align:center; font-size:19px; font-weight:800;">${displayScore}</span>
@@ -2086,7 +2135,7 @@ async function renderRoundTab(container) {
                       }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
                     isZoneActive ? '#fff' : 'var(--text-main)'
                   }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
-                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀중심)', '\n(핀중심)')).replace('\n', '<br>')}
+                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀 위치 중심)', '\n(핀 위치 중심)')).replace('\n', '<br>')}
                     </button>
                   `;
                 })
@@ -2139,7 +2188,6 @@ async function renderRoundTab(container) {
 
   document.getElementById('btn-back-to-round-list')?.addEventListener('click', async () => {
     state.roundViewMode = 'list';
-    state.editingCompletedRound = false;
     resetShotDraft();
     await renderCurrentTab();
   });
@@ -2152,17 +2200,47 @@ async function renderRoundTab(container) {
     });
   });
 
-  document.getElementById('btn-prev-hole')?.addEventListener('click', async () => {
-    state.selectedHoleNo =
-      state.selectedHoleNo > 1 ? state.selectedHoleNo - 1 : holeCards.length;
-    resetShotDraft();
-    await renderCurrentTab();
+  const holeEditModal = document.getElementById('hole-info-edit-modal');
+  const closeHoleEditModal = () => {
+    if (holeEditModal) holeEditModal.style.display = 'none';
+  };
+  document.getElementById('btn-open-hole-edit-modal')?.addEventListener('click', () => {
+    if (holeEditModal) holeEditModal.style.display = 'flex';
+  });
+  document.getElementById('btn-close-hole-edit-modal')?.addEventListener('click', closeHoleEditModal);
+  document.getElementById('btn-cancel-hole-edit-modal')?.addEventListener('click', closeHoleEditModal);
+  holeEditModal?.addEventListener('click', (e) => {
+    if (e.target === holeEditModal) closeHoleEditModal();
   });
 
-  document.getElementById('btn-next-hole')?.addEventListener('click', async () => {
-    state.selectedHoleNo =
-      state.selectedHoleNo < holeCards.length ? state.selectedHoleNo + 1 : 1;
-    resetShotDraft();
+  document.getElementById('hole-info-edit-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const nextPar = Number(fd.get('par'));
+    const nextHcp = Number(fd.get('handicap'));
+    const nextDist = Number(fd.get('distance'));
+    if (![3, 4, 5].includes(nextPar)) {
+      showToast('Par는 3, 4, 5 중 선택해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(nextHcp) || nextHcp < 1 || nextHcp > 18) {
+      showToast('핸디캡(HCP)은 1~18 사이로 입력해 주세요.');
+      return;
+    }
+    if (!Number.isFinite(nextDist) || nextDist < 30 || nextDist > 800) {
+      showToast('거리(m)는 30~800 사이로 입력해 주세요.');
+      return;
+    }
+
+    currentCard.par = nextPar;
+    currentCard.handicap = nextHcp;
+    currentCard.distance = nextDist;
+    currentCard.is_custom_override = true;
+    currentCard.manual_edited = true;
+    await putRecord('hole_cards', currentCard);
+    await touchRoundUpdatedAt(round);
+    closeHoleEditModal();
+    showToast(`Hole ${currentCard.hole_no} 정보가 이 라운드에만 반영되었습니다.`);
     await renderCurrentTab();
   });
 
@@ -2183,22 +2261,6 @@ async function renderRoundTab(container) {
   });
 
   document.getElementById('btn-toggle-round-status')?.addEventListener('click', async () => {
-    const nowIso = new Date().toISOString();
-
-    // 완료 라운드 수정 완료 흐름: completed_at 보존, edited_at / last_edited_at / is_edited 갱신
-    if (state.editingCompletedRound && Number(round.status) === 2) {
-      round.edited_at = nowIso;
-      round.last_edited_at = nowIso;
-      round.is_edited = true;
-      stampUpdatedAt(round, nowIso);
-      await putRecord('rounds', round);
-      state.editingCompletedRound = false;
-      resetShotDraft();
-      showToast('수정 완료 · 완료 시각이 보존되고 수정 이력이 저장되었습니다.');
-      await renderCurrentTab();
-      return;
-    }
-
     const nextStatus = Number(round.status) === 1 ? 2 : 1;
     if (nextStatus === 2) {
       if (normalizeTeeCode(round.my_tee) === null) {
@@ -2212,74 +2274,30 @@ async function renderRoundTab(container) {
         }
       }
       await finalizeRoundTeeSettings(round, players);
-      round.completed_at = nowIso;
-      round.status = 2;
-      round.round_uid = ensureRoundUid(round);
-      stampUpdatedAt(round, nowIso);
-      await putRecord('rounds', round);
 
-      // 동반자 HC 자동 계산 (v1 간이안) 및 반영
-      const courseParForHc = stats.coursePar > 0 ? stats.coursePar : 72;
-      for (const idx of [1, 2, 3]) {
-        const cid = round[`comp${idx}_id`];
-        if (!cid) continue;
-        const compPlayer = players.find((p) => Number(p.id) === Number(cid));
-        if (!compPlayer) continue;
-        const appliedIds = Array.isArray(compPlayer.hc_applied_round_ids)
-          ? compPlayer.hc_applied_round_ids
-          : [];
-        const nextCompHc = calculateCompanionHandicapV1(
-          holeCards,
-          `comp${idx}_score`,
-          courseParForHc,
-          compPlayer.handicap,
-          round.id,
-          appliedIds
-        );
-        if (nextCompHc !== null) {
-          compPlayer.handicap = nextCompHc;
-          compPlayer.hc_applied_round_ids = [...appliedIds, Number(round.id)];
-          await putRecord('player_info', compPlayer);
-        }
-      }
-
-      // 내 정보 HC(평균 총타 - 72) 비교 확인 모달 및 자동 저장
+      const roundTee = tees.find((t) => Number(t.id) === Number(round.tee_id));
+      const diffVal = calcDifferential(stats.totalScore, roundTee);
       const mePlayer = players.find((p) => Number(p.id) === 1);
-      if (mePlayer) {
-        const [allRoundsNow, allCardsNow] = await Promise.all([
-          getAll('rounds'),
-          getAll('hole_cards')
-        ]);
-        const avgHcRes = calculateAverageScoreHandicap(allRoundsNow, allCardsNow);
-        if (avgHcRes !== null) {
-          const curHc = Number(mePlayer.handicap ?? 0);
-          if (curHc !== avgHcRes.handicap) {
-            if (mePlayer.auto_save_hc === true) {
-              mePlayer.handicap = avgHcRes.handicap;
-              await putRecord('player_info', mePlayer);
-              showToast(`내 HC가 ${avgHcRes.handicap}로 자동 저장되었습니다.`);
-            } else {
-              const modalRes = await showHcConfirmModal({
-                curHc,
-                nextHc: avgHcRes.handicap,
-                avgScore: avgHcRes.avgScore,
-                roundCount: avgHcRes.roundCount
-              });
-              if (modalRes.autoSave) {
-                mePlayer.auto_save_hc = true;
-              }
-              if (modalRes.apply) {
-                mePlayer.handicap = avgHcRes.handicap;
-                showToast(`내 HC가 ${avgHcRes.handicap}로 업데이트되었습니다.`);
-              }
-              if (modalRes.apply || modalRes.autoSave) {
-                await putRecord('player_info', mePlayer);
-              }
-            }
-          }
+      if (mePlayer && diffVal != null) {
+        const curHc = Number(mePlayer.handicap ?? 0);
+        const suggestedHc = Math.round(((curHc + diffVal) / 2) * 10) / 10;
+        const applyHc = confirm(
+          `이번 라운드 Differential: ${diffVal.toFixed(1)}\n현재 내 HC: ${curHc} → 참고 평균 HC: ${suggestedHc}\n\n내 HC를 ${suggestedHc}로 반영하시겠습니까?`
+        );
+        if (applyHc) {
+          mePlayer.handicap = suggestedHc;
+          await putRecord('player_info', mePlayer);
+          showToast(`내 HC가 ${suggestedHc}로 업데이트되었습니다.`);
         }
       }
+    }
 
+    round.status = nextStatus;
+    round.round_uid = ensureRoundUid(round);
+    stampUpdatedAt(round);
+    await putRecord('rounds', round);
+
+    if (nextStatus === 2) {
       showToast('라운딩 완료 처리됨 · 임시 패킷 병합 및 자동 저장 중...');
       const syncRes = await syncOnRoundFinished(round.id);
       if (syncRes.ok) {
@@ -2288,11 +2306,7 @@ async function renderRoundTab(container) {
         showToast(syncRes.message || '라운딩 완료 처리되었습니다.');
       }
     } else {
-      round.status = 1;
-      round.round_uid = ensureRoundUid(round);
-      stampUpdatedAt(round, nowIso);
-      await putRecord('rounds', round);
-      showToast('라운딩을 진행 중으로 전환했습니다.');
+      showToast('라운딩을 다시 진행합니다.');
     }
 
     await renderCurrentTab();
@@ -2939,9 +2953,6 @@ async function renderCoursesAndPlayersTab(container) {
           </button>
         </h2>
         <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
-          <div style="font-size:11.5px; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; padding:6px 9px; border-radius:8px;">
-            ※ 골프장명·코스명을 변경하면 같은 구장/코스를 공유하는 다른 티박스에도 함께 반영됩니다.
-          </div>
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">골프장 이름</label>
             <input type="text" name="club_name" value="${escapeHtml(editingClub?.name || '')}" required
@@ -3195,13 +3206,11 @@ async function renderCoursesAndPlayersTab(container) {
     const fullName = String(fd.get('player_name') || '').trim();
     if (!fullName) return;
     await putRecord('player_info', {
-      ...(me || {}),
       id: 1,
       player_name: fullName,
       handicap: Number(fd.get('handicap')),
       default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
-      gender: String(fd.get('gender') || ''),
-      auto_save_hc: typeof me?.auto_save_hc === 'boolean' ? me.auto_save_hc : false
+      gender: String(fd.get('gender') || '')
     });
     showToast('내 프로필 정보가 저장되었습니다.');
     await renderCurrentTab();
@@ -3584,28 +3593,109 @@ async function renderCoursesAndPlayersTab(container) {
         }
         const manualPar = Number(fd.get('manual_par') || totalPar);
 
+        const nowEditIso = new Date().toISOString();
+        const oldClubKey = editingClub ? getMasterKey('club_info', editingClub) : null;
+        const oldCourseKey = editingCourse ? getMasterKey('course_info', editingCourse) : null;
+        const oldTeeKey = getMasterKey('tee_info', editingTee);
+
+        let targetClubId = editingClub ? editingClub.id : null;
         if (editingClub) {
-          await putRecord('club_info', {
-            ...editingClub,
-            name: clubName
-          });
+          const isClubNameChanged = normalizeText(editingClub.name) !== normalizeText(clubName);
+          const otherCoursesInClub = courses.filter(
+            (c) => Number(c.club_id) === Number(editingClub.id) && (!editingCourse || Number(c.id) !== Number(editingCourse.id))
+          );
+          const otherTeesInEditingCourse = editingCourse
+            ? tees.filter((t) => Number(t.course_id) === Number(editingCourse.id) && Number(t.id) !== Number(editingTee.id))
+            : [];
+          const isClubShared = otherCoursesInClub.length > 0 || otherTeesInEditingCourse.length > 0;
+
+          if (isClubNameChanged) {
+            const matchedExistingClub = clubs.find(
+              (cl) => Number(cl.id) !== Number(editingClub.id) && normalizeText(cl.name) === normalizeText(clubName)
+            );
+            if (isClubShared) {
+              if (matchedExistingClub) {
+                targetClubId = matchedExistingClub.id;
+              } else {
+                targetClubId = await addRecord('club_info', {
+                  name: clubName,
+                  address: editingClub.address || '',
+                  tel: editingClub.tel || '',
+                  email: editingClub.email || ''
+                });
+              }
+            } else {
+              const updatedClub = { ...editingClub, name: clubName };
+              const newClubKey = getMasterKey('club_info', updatedClub);
+              if (oldClubKey && newClubKey && oldClubKey !== newClubKey) {
+                recordMasterTombstone('club_info', oldClubKey, nowEditIso);
+              }
+              await putRecord('club_info', updatedClub);
+            }
+          }
         }
 
+        let targetCourseId = editingCourse ? editingCourse.id : editingTee.course_id;
         if (editingCourse) {
-          await putRecord('course_info', {
-            ...editingCourse,
-            name: courseName,
-            hole_count: holeCount,
-            par: manualPar
-          });
+          const otherTeesInCourse = tees.filter(
+            (t) => Number(t.course_id) === Number(editingCourse.id) && Number(t.id) !== Number(editingTee.id)
+          );
+          const isCourseChanged =
+            Number(targetClubId) !== Number(editingCourse.club_id) ||
+            normalizeText(editingCourse.name) !== normalizeText(courseName) ||
+            Number(editingCourse.hole_count || 18) !== holeCount ||
+            Number(editingCourse.par || 0) !== manualPar;
+
+          if (otherTeesInCourse.length > 0 && isCourseChanged) {
+            const matchedExistingCourse = courses.find(
+              (c) =>
+                Number(c.id) !== Number(editingCourse.id) &&
+                Number(c.club_id) === Number(targetClubId) &&
+                normalizeText(c.name) === normalizeText(courseName) &&
+                Number(c.hole_count || 18) === holeCount
+            );
+            if (matchedExistingCourse) {
+              targetCourseId = matchedExistingCourse.id;
+              await putRecord('course_info', {
+                ...matchedExistingCourse,
+                par: manualPar
+              });
+            } else {
+              targetCourseId = await addRecord('course_info', {
+                club_id: targetClubId,
+                name: courseName,
+                hole_count: holeCount,
+                par: manualPar
+              });
+            }
+          } else {
+            const updatedCourse = {
+              ...editingCourse,
+              club_id: targetClubId,
+              name: courseName,
+              hole_count: holeCount,
+              par: manualPar
+            };
+            const newCourseKey = getMasterKey('course_info', updatedCourse);
+            if (oldCourseKey && newCourseKey && oldCourseKey !== newCourseKey) {
+              recordMasterTombstone('course_info', oldCourseKey, nowEditIso);
+            }
+            await putRecord('course_info', updatedCourse);
+          }
         }
 
-        await putRecord('tee_info', {
+        const updatedTee = {
           ...editingTee,
+          course_id: targetCourseId,
           tee_code: teeCode,
           course_rating: Number(fd.get('course_rating')),
           slope_rating: Number(fd.get('slope_rating'))
-        });
+        };
+        const newTeeKey = getMasterKey('tee_info', updatedTee);
+        if (oldTeeKey && newTeeKey && oldTeeKey !== newTeeKey) {
+          recordMasterTombstone('tee_info', oldTeeKey, nowEditIso);
+        }
+        await putRecord('tee_info', updatedTee);
 
         const targetHoles = holes.filter((h) => Number(h.tee_id) === Number(editingTee.id));
         for (const h of targetHoles) {
@@ -3615,9 +3705,45 @@ async function renderCoursesAndPlayersTab(container) {
         for (const h of holesPayload) {
           await addRecord('hole_info', {
             tee_id: editingTee.id,
-            course_id: editingCourse ? editingCourse.id : editingTee.course_id,
+            course_id: targetCourseId,
             ...h
           });
+        }
+
+        const nextCr = Number(fd.get('course_rating'));
+        const nextSr = Number(fd.get('slope_rating'));
+        const activeRounds = rounds.filter(
+          (r) =>
+            Number(r.status) === 1 &&
+            (Number(r.tee_id) === Number(editingTee.id) ||
+              (targetCourseId != null && Number(r.course_id) === Number(targetCourseId) && Number(r.tee_id) === Number(editingTee.id)))
+        );
+
+        if (activeRounds.length > 0) {
+          const applyToActive = confirm(
+            `진행 중인 라운드 ${activeRounds.length}건이 있습니다.\n변경된 구장 정보(CR ${nextCr} / SR ${nextSr}, 홀 정보)를 진행 중 라운드에도 반영하시겠습니까?\n(수동 수정한 홀은 보호되며, 기존 샷 기록은 유지됩니다.)`
+          );
+          if (applyToActive) {
+            const holeMap = new Map(holesPayload.map((h) => [Number(h.hole_no), h]));
+            const allCards = await getAll('hole_cards');
+            for (const r of activeRounds) {
+              r.course_rating = nextCr;
+              r.slope_rating = nextSr;
+              r.course_id = targetCourseId;
+              await touchRoundUpdatedAt(r);
+
+              const rCards = allCards.filter((hc) => Number(hc.round_id) === Number(r.id));
+              for (const hc of rCards) {
+                if (hc.is_custom_override || hc.manual_edited) continue;
+                const mh = holeMap.get(Number(hc.hole_no));
+                if (!mh) continue;
+                hc.par = Number(mh.par);
+                hc.handicap = Number(mh.handicap);
+                hc.distance = Number(mh.distance);
+                await putRecord('hole_cards', hc);
+              }
+            }
+          }
         }
 
         state.editingTeeId = null;
@@ -4091,7 +4217,6 @@ async function renderStatsTab(container) {
 
 async function renderDriveSyncTab(container) {
   const isLoggedIn = isGoogleDriveLoggedIn();
-  const hasToken = hasValidAccessToken();
   const syncMeta = getLocalSyncMeta();
   const dirtyUids = getDirtyRoundUids();
 
@@ -4122,15 +4247,6 @@ async function renderDriveSyncTab(container) {
       <p style="font-size:14px; color:var(--text-sub); margin-top:0;">
         하루 첫 시작 시 1회 불러오고, 라운딩 종료 시 라운딩 임시 파일을 <code>MyGolfTracker_Backup/golf_db_backup.json</code>에 병합한 뒤 임시 파일을 삭제합니다.
       </p>
-
-      ${
-        isLoggedIn && !hasToken
-          ? `<div style="background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:10px 12px; border-radius:8px; font-size:12px; margin-bottom:10px; line-height:1.45;">
-              <strong>🔑 액세스 토큰 만료 또는 재인증 필요</strong><br/>
-              자동 동기화가 제한될 수 있습니다. 아래 <strong>지금 수동 동기화</strong>를 눌러 다시 인증해 주세요.
-            </div>`
-          : ''
-      }
 
       ${
         dirtyUids.length > 0
