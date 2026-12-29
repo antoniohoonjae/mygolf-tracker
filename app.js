@@ -2187,15 +2187,22 @@ async function renderRoundTab(container) {
             </div>
             <div>
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">에이밍 방향 (Aiming)</label>
-              <select id="shot-aiming-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-                <option value="">선택 안 함</option>
-                ${Object.entries(AIMING_CODES)
-                  .map(([k, v]) => {
-                    const sel = editingShot && Number(editingShot.aiming) === Number(k) ? 'selected' : '';
-                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+              <div id="shot-aiming-dots" style="display:flex; align-items:center; justify-content:space-around; gap:12px; padding:12px 16px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${[
+                  { code: 1, label: '좌' },
+                  { code: 2, label: '중' },
+                  { code: 3, label: '우' }
+                ]
+                  .map(({ code, label }) => {
+                    const isActive = editingShot && Number(editingShot.aiming) === code;
+                    return `<button type="button" class="btn-aiming-dot" data-aiming="${code}" aria-label="${label}" style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; background:none; border:none; padding:4px 12px; cursor:pointer; min-width:56px;">
+                      <span class="aiming-dot-circle" style="display:inline-block; width:${isActive ? '26px' : '12px'}; height:${isActive ? '26px' : '12px'}; border-radius:50%; background:${isActive ? 'var(--primary)' : '#9ca3af'}; transition:all 0.15s ease;"></span>
+                      <span class="aiming-dot-label" style="font-size:12px; font-weight:${isActive ? '800' : '600'}; color:${isActive ? 'var(--primary)' : 'var(--text-sub)'};">${label}</span>
+                    </button>`;
                   })
                   .join('')}
-              </select>
+              </div>
+              <input type="hidden" id="shot-aiming-select" value="${editingShot?.aiming != null ? editingShot.aiming : ''}" />
             </div>
             <div>
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">컨택 (Contact)</label>
@@ -2645,6 +2652,33 @@ async function renderRoundTab(container) {
   const slopeD2Sel = document.getElementById('shot-slope-d2');
   const slopeS2Sel = document.getElementById('shot-slope-s2');
   const aimingSel = document.getElementById('shot-aiming-select');
+  const syncAimingDotsUI = (val) => {
+    const selected = val ? Number(val) : null;
+    container.querySelectorAll('.btn-aiming-dot').forEach((btn) => {
+      const code = Number(btn.dataset.aiming);
+      const isActive = selected === code;
+      const circle = btn.querySelector('.aiming-dot-circle');
+      const label = btn.querySelector('.aiming-dot-label');
+      if (circle) {
+        circle.style.width = isActive ? '26px' : '12px';
+        circle.style.height = isActive ? '26px' : '12px';
+        circle.style.background = isActive ? 'var(--primary)' : '#9ca3af';
+      }
+      if (label) {
+        label.style.fontWeight = isActive ? '800' : '600';
+        label.style.color = isActive ? 'var(--primary)' : 'var(--text-sub)';
+      }
+    });
+  };
+  container.querySelectorAll('.btn-aiming-dot').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const clicked = String(btn.dataset.aiming || '');
+      const current = aimingSel?.value || '';
+      const next = current === clicked ? '' : clicked;
+      if (aimingSel) aimingSel.value = next;
+      syncAimingDotsUI(next);
+    });
+  });
   const summaryClubStartSpot = document.getElementById('summary-club-start-spot');
 
   const applySlopeAxisUI = (dirEl, strEl, isUserChange = false) => {
@@ -2739,7 +2773,9 @@ async function renderRoundTab(container) {
   };
 
   document.getElementById('btn-open-ballflight-modal')?.addEventListener('click', () => {
-    if (aimingSel) aimingSel.value = aimingHidden?.value || '';
+    const initAiming = aimingHidden?.value || '';
+    if (aimingSel) aimingSel.value = initAiming;
+    syncAimingDotsUI(initAiming);
     if (contactSel) contactSel.value = contactHidden?.value || '';
     if (dirSel) dirSel.value = dirHidden?.value || '';
     if (curveSel) curveSel.value = curveHidden?.value || '';
@@ -2753,6 +2789,7 @@ async function renderRoundTab(container) {
   });
   document.getElementById('btn-reset-ballflight-modal')?.addEventListener('click', () => {
     if (aimingSel) aimingSel.value = '';
+    syncAimingDotsUI('');
     if (contactSel) contactSel.value = '';
     if (dirSel) dirSel.value = '';
     if (curveSel) curveSel.value = '';
