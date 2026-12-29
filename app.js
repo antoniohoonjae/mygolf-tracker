@@ -3067,7 +3067,7 @@ async function renderCoursesAndPlayersTab(container) {
         <h2 class="card-title">
           <span>✏️ 등록 구장/코스/티박스 변경</span>
           <button type="button" id="btn-cancel-edit-tee" class="btn btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px;">
-            취소
+            취소/이전화면
           </button>
         </h2>
         <form id="edit-course-master-form" style="display:grid; gap:10px; min-width:0;">
@@ -3150,9 +3150,7 @@ async function renderCoursesAndPlayersTab(container) {
         </form>
       </div>
     `
-        : ''
-    }
-
+        : `
     <div class="card">
       <h2 class="card-title"><span>⛳ 새 골프장 & 18홀 마스터 등록</span></h2>
       <form id="add-course-master-form" style="display:grid; gap:10px; min-width:0;">
@@ -3268,6 +3266,8 @@ async function renderCoursesAndPlayersTab(container) {
               .join('')
       }
     </div>
+    `
+    }
 
     ${(() => {
       const delLogs = getDeletedCoursesLog();
