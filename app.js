@@ -1875,15 +1875,15 @@ async function renderRoundTab(container) {
               : '#fff'
           }; color:${
             Number(currentCard.gir) === 2 ? '#92400e' : 'inherit'
-          }; font-size:13px; font-weight:700; cursor:pointer;">
+          }; font-size:12px; font-weight:700; cursor:pointer; padding:4px 6px;">
           ${
             Number(currentCard.gir) === 1
-              ? 'P -2: ✅ 온그린'
+              ? 'GIR (P -2 : O 성공 | P -1 : -)'
               : Number(currentCard.gir) === 2
-              ? 'P -3: ✅ 안착'
+              ? 'GIR (P -2 : X 실패 | P -1 : O 성공)'
               : Number(currentCard.gir) === 0
-              ? 'P -2: ❌ 실패'
-              : 'P -2: 미입력'
+              ? 'GIR (P -2 : X 실패 | P -1 : X 실패)'
+              : 'GIR (P -2 : 미입력 | P -1 : 미입력)'
           }
         </button>
       </div>

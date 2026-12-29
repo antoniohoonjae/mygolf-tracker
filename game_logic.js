@@ -17,9 +17,7 @@ import {
   CONTACT_CODES,
   DIRECTION_CODES,
   CURVE_CODES,
-  getShortResultSpotLabel,
-  normalizeSlopeCode,
-  getShortSlopeLabel
+  getShortResultSpotLabel
 } from './codes.js';
 
 /**
@@ -294,6 +292,7 @@ export function deriveHoleMetricsFromShots(par, shots) {
   }
 
   const targetOnGreenShotNo = Number(par) - 2;
+  const targetGirPlusOneShotNo = Number(par) - 1;
   let gir = 0;
   for (let i = 0; i < sorted.length; i++) {
     const spot = Number(sorted[i].result_spot || 0);
@@ -303,6 +302,9 @@ export function deriveHoleMetricsFromShots(par, shots) {
     if (isGreen && strokeCountAtMoment <= targetOnGreenShotNo) {
       gir = 1;
       break;
+    }
+    if (isGreen && strokeCountAtMoment <= targetGirPlusOneShotNo) {
+      gir = 2;
     }
   }
 
@@ -317,7 +319,7 @@ export function deriveHoleMetricsFromShots(par, shots) {
 
 export function formatShotSingleLine(shot) {
   const p = getShotFormattedParts(shot);
-  return `${p.club} | ${p.startSpot} | ${p.slope} | ${p.aiming} | ${p.remainDist} | ${p.contact} | ${p.dir} | ${p.curve} | ${p.spot} | ${p.penalty}`;
+  return `${p.club} | ${p.startSpot} | ${p.aiming} | ${p.remainDist} | ${p.contact} | ${p.dir} | ${p.curve} | ${p.spot} | ${p.penalty}`;
 }
 
 export function getShotFormattedParts(shot) {
@@ -329,10 +331,6 @@ export function getShotFormattedParts(shot) {
   const startSpotCode = rawStartSpot ? Number(rawStartSpot) : null;
   const startSpot = startSpotCode && SHORT_START_SPOT_CODES[startSpotCode] ? SHORT_START_SPOT_CODES[startSpotCode] : dash;
   const isTroubleStartSpot = startSpotCode === 8;
-
-  const slopeNorm = normalizeSlopeCode(shot?.slope_code);
-  const slope = getShortSlopeLabel(slopeNorm);
-  const isTroubleSlope = slopeNorm !== '1111';
 
   const aimingCode = shot?.aiming ? Number(shot.aiming) : null;
   const aiming =
@@ -382,8 +380,6 @@ export function getShotFormattedParts(shot) {
     club,
     startSpot,
     isTroubleStartSpot,
-    slope,
-    isTroubleSlope,
     aiming,
     remainDist,
     contact,
