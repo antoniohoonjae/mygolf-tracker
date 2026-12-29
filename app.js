@@ -1135,8 +1135,8 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           <strong style="font-size:15px;">${stats.fir.rate ?? '-'}%</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">GIR</div>
-          <strong style="font-size:15px;">${stats.gir.rate ?? '-'}%</strong>
+          <div style="font-size:11px; color:var(--text-sub);">GIR (P-2 / P-1)</div>
+          <strong style="font-size:14px;">${stats.gir.rate ?? '-'}% / ${stats.girPlusOne.rate ?? '-'}%</strong>
         </div>
       </div>
     </div>
@@ -4526,9 +4526,9 @@ async function renderStatsTab(container) {
             <div style="font-size:11px; color:var(--text-sub);">(${overall.fir.hits}/${overall.fir.opportunities})</div>
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
-            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
-            <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
-            <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
+            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR P-2 / P-1)</div>
+            <strong style="font-size:18px; color:var(--primary);">${overall.gir.rate ?? '-'}% / ${overall.girPlusOne.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">P-2 (${overall.gir.hits}/${overall.gir.opportunities}) · P-1 (${overall.girPlusOne.hits}/${overall.girPlusOne.opportunities})</div>
           </div>
         </div>
       </div>

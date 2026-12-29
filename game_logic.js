@@ -97,7 +97,10 @@ export function calculateRoundStats(holeCards) {
           : false;
       if (isGir) girHit += 1;
 
-      if (h.putts != null) {
+      if (h.gir !== null && h.gir !== undefined) {
+        girPlusOneOpps += 1;
+        if (Number(h.gir) === 1 || Number(h.gir) === 2) girPlusOneHit += 1;
+      } else if (h.putts != null) {
         girPlusOneOpps += 1;
         if (score - Number(h.putts) <= par - 1) girPlusOneHit += 1;
       }
