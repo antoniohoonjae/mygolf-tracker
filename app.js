@@ -1446,7 +1446,8 @@ async function renderRoundTab(container) {
     state.lastSyncedEditingShotId = currentEditingShotId;
     if (editingShot) {
       syncSpotDraftStateFromCode(editingShot.result_spot);
-      state.draftLie = editingShot.lie != null && editingShot.lie !== '' ? Number(editingShot.lie) : null;
+      const rawStartSpot = editingShot.start_spot ?? editingShot.lie;
+      state.draftLie = rawStartSpot != null && rawStartSpot !== '' ? Number(rawStartSpot) : null;
     } else {
       state.draftSpot = null;
       state.shotDraftZone = null;
@@ -1462,8 +1463,9 @@ async function renderRoundTab(container) {
   }
 
   if (state.draftLie == null) {
-    if (editingShot && editingShot.lie != null && editingShot.lie !== '') {
-      state.draftLie = Number(editingShot.lie);
+    const rawStartSpotFallback = editingShot?.start_spot ?? editingShot?.lie;
+    if (editingShot && rawStartSpotFallback != null && rawStartSpotFallback !== '') {
+      state.draftLie = Number(rawStartSpotFallback);
     } else if (isFirstNewShot) {
       state.draftLie = 1;
     } else if (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '') {
@@ -2042,7 +2044,7 @@ async function renderRoundTab(container) {
 
         <form id="add-shot-form" style="display:grid; gap:8px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
           <input type="hidden" name="club" id="shot-club-input" value="${selectedClubCode != null ? selectedClubCode : ''}" />
-          <input type="hidden" name="lie" id="shot-lie-input" value="${state.draftLie != null ? state.draftLie : ''}" />
+          <input type="hidden" name="start_spot" id="shot-lie-input" value="${state.draftLie != null ? state.draftLie : ''}" />
           <input type="hidden" name="aiming" id="shot-aiming-input" value="${editingShot?.aiming != null ? editingShot.aiming : ''}" />
           <input type="hidden" name="contact" id="shot-contact-input" value="${editingShot?.contact != null ? editingShot.contact : ''}" />
           <input type="hidden" name="target_dir" id="shot-dir-input" value="${editingShot?.target_dir != null ? editingShot.target_dir : ''}" />
@@ -2913,7 +2915,7 @@ async function renderRoundTab(container) {
 
       savingShot = true;
       try {
-        const lieVal = fd.get('lie');
+        const startSpotVal = fd.get('start_spot');
         const aimingVal = fd.get('aiming');
         const contactVal = fd.get('contact');
         const dirVal = fd.get('target_dir');
@@ -2927,7 +2929,7 @@ async function renderRoundTab(container) {
           hole_no: Number(currentCard.hole_no),
           shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
           club: Number(clubVal),
-          lie: lieVal ? Number(lieVal) : null,
+          start_spot: startSpotVal ? Number(startSpotVal) : null,
           aiming: aimingVal ? Number(aimingVal) : null,
           remain_distance: remainVal,
           distance: remainVal,

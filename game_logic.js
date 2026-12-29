@@ -323,7 +323,8 @@ export function getShotFormattedParts(shot) {
   const clubCode = shot?.club ? Number(shot.club) : null;
   const club = clubCode && CLUB_CODES[clubCode] ? CLUB_CODES[clubCode].short : dash;
 
-  const lieCode = shot?.lie ? Number(shot.lie) : null;
+  const rawStartSpot = shot?.start_spot ?? shot?.lie;
+  const lieCode = rawStartSpot ? Number(rawStartSpot) : null;
   const lie = lieCode && SHORT_LIE_CODES[lieCode] ? SHORT_LIE_CODES[lieCode] : dash;
   const isTroubleLie = lieCode === 8;
 
