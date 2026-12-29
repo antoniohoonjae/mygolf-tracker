@@ -1661,67 +1661,92 @@ async function renderRoundTab(container) {
       </div>
 
       <div style="display:grid; gap:8px; margin-bottom:14px;">
-        ${activePlayerRows
-          .map((p) => {
-            const displayScore = p.score != null ? p.score : '-';
-            const diff = p.score != null ? p.score - currentCard.par : null;
-            const diffBadge =
-              diff === null
-                ? ''
-                : diff < 0
-                ? `<span style="color:#dc2626; font-weight:800; font-size:12px;">(${diff})</span>`
-                : diff === 0
-                ? `<span style="color:var(--primary); font-weight:700; font-size:12px;">(E)</span>`
-                : `<span style="color:var(--text-sub); font-size:12px;">(+${diff})</span>`;
+        ${(() => {
+          const prevHoles = holeCards.filter((h) => Number(h.hole_no) < Number(currentCard.hole_no));
+          return activePlayerRows
+            .map((p) => {
+              const displayScore = p.score != null ? p.score : '-';
+              const missingPrevHoles = [];
+              let prevTotalScore = 0;
 
-            return `
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1.5px solid ${
-                p.isPartner ? 'var(--primary)' : 'var(--border)'
-              }; background:${p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
-                <div style="min-width:0;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
-                    <span style="font-size:14px; font-weight:700;">${escapeHtml(p.name)}</span>
-                    ${
-                      p.compIdx !== null
-                        ? `<button type="button" class="btn-toggle-partner" data-comp="${p.compIdx}"
-                            style="font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid ${
-                              p.isPartner ? 'var(--primary)' : 'var(--border)'
-                            }; background:${p.isPartner ? 'var(--primary)' : '#f3f4f6'}; color:${
-                            p.isPartner ? '#fff' : 'var(--text-sub)'
+              if (prevHoles.length > 0) {
+                for (const h of prevHoles) {
+                  const sVal = h[`${p.key}_score`];
+                  if (sVal == null || sVal === '') {
+                    missingPrevHoles.push(Number(h.hole_no));
+                  } else {
+                    prevTotalScore += Number(sVal);
+                  }
+                }
+              }
+
+              const hasPrevTotal = prevHoles.length > 0 && missingPrevHoles.length === 0;
+              const prevTotalBadgeHtml = hasPrevTotal
+                ? `<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 8px; background:var(--bg); border:1px solid var(--border); border-radius:8px; min-width:44px; flex-shrink:0;">
+                     <span style="font-size:10px; font-weight:600; color:var(--text-sub); line-height:1.1;">누적</span>
+                     <strong style="font-size:15px; font-weight:800; color:var(--primary); line-height:1.2;">${prevTotalScore}</strong>
+                   </div>`
+                : '';
+
+              const missingMsgHtml =
+                prevHoles.length > 0 && missingPrevHoles.length > 0
+                  ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed var(--border); font-size:11.5px; font-weight:600; color:#b45309;">
+                       ⚠️ ${missingPrevHoles.map((n) => `${n}H`).join(', ')} 점수가 비어 있습니다.
+                     </div>`
+                  : '';
+
+              return `
+                <div style="padding:8px 10px; border:1.5px solid ${
+                  p.isPartner ? 'var(--primary)' : 'var(--border)'
+                }; background:${p.isPartner ? 'var(--primary-soft)' : '#fff'}; border-radius:10px; min-width:0;">
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0;">
+                    <div style="min-width:0;">
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+                        <span style="font-size:14px; font-weight:700;">${escapeHtml(p.name)}</span>
+                        ${
+                          p.compIdx !== null
+                            ? `<button type="button" class="btn-toggle-partner" data-comp="${p.compIdx}"
+                                style="font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid ${
+                                  p.isPartner ? 'var(--primary)' : 'var(--border)'
+                                }; background:${p.isPartner ? 'var(--primary)' : '#f3f4f6'}; color:${
+                                p.isPartner ? '#fff' : 'var(--text-sub)'
+                              }; font-weight:700; cursor:pointer;">
+                                ${p.isPartner ? '★ 내 파트너' : '파트너 선택'}
+                              </button>`
+                            : ''
+                        }
+                      </div>
+                      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
+                          style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
+                            p.handi > 0 ? '#f59e0b' : 'var(--border)'
+                          }; background:${p.handi > 0 ? '#fef3c7' : 'var(--bg)'}; color:${
+                            p.handi > 0 ? '#b45309' : 'var(--text-sub)'
                           }; font-weight:700; cursor:pointer;">
-                            ${p.isPartner ? '★ 내 파트너' : '파트너 선택'}
-                          </button>`
-                        : ''
-                    }
-                  </div>
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <button type="button" class="btn-toggle-handi" data-field="${p.key}_game_handi"
-                      style="font-size:11px; padding:2px 8px; border-radius:6px; border:1px solid ${
-                        p.handi > 0 ? '#f59e0b' : 'var(--border)'
-                      }; background:${p.handi > 0 ? '#fef3c7' : 'var(--bg)'}; color:${
-                        p.handi > 0 ? '#b45309' : 'var(--text-sub)'
-                      }; font-weight:700; cursor:pointer;">
-                      홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
-                    </button>
-                    <select class="round-player-tee-select" data-field="${p.key}_tee" data-name="${escapeHtml(p.name)}"
-                      style="font-size:11px; padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:#fff; width:auto; min-width:68px;">
-                      ${buildTeeSelectOptionsHtml(p.tee, p.tee === null)}
-                    </select>
-                    ${diffBadge}
-                  </div>
-                </div>
+                          홀 핸디: ${p.handi > 0 ? `+${p.handi}타 받음` : '0 (터치변경)'}
+                        </button>
+                        <select class="round-player-tee-select" data-field="${p.key}_tee" data-name="${escapeHtml(p.name)}"
+                          style="font-size:11px; padding:2px 6px; border-radius:6px; border:1px solid var(--border); background:#fff; width:auto; min-width:68px;">
+                          ${buildTeeSelectOptionsHtml(p.tee, p.tee === null)}
+                        </select>
+                      </div>
+                    </div>
 
-                <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                  <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="-1"
-                    style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
-                  <span style="min-width:26px; text-align:center; font-size:19px; font-weight:800;">${displayScore}</span>
-                  <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="1"
-                    style="width:40px; height:40px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-size:20px; font-weight:700; cursor:pointer;">+</button>
+                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                      ${prevTotalBadgeHtml}
+                      <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="-1"
+                        style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border); background:var(--bg); font-size:20px; font-weight:700; cursor:pointer;">−</button>
+                      <span style="min-width:26px; text-align:center; font-size:19px; font-weight:800;">${displayScore}</span>
+                      <button type="button" class="btn-score-step" data-field="${p.key}_score" data-delta="1"
+                        style="width:40px; height:40px; border-radius:10px; border:none; background:var(--primary); color:#fff; font-size:20px; font-weight:700; cursor:pointer;">+</button>
+                    </div>
+                  </div>
+                  ${missingMsgHtml}
                 </div>
-              </div>
-            `;
-          })
-          .join('')}
+              `;
+            })
+            .join('');
+        })()}
       </div>
 
       <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; padding-top:10px; border-top:1px solid var(--border);">
