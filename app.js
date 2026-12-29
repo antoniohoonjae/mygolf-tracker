@@ -219,7 +219,7 @@ function renderColoredShotLineHtml(shot) {
   return `<span style="font-weight:400;"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
     p.startSpot,
     p.isTroubleStartSpot
-  )} | ${red(p.slope, p.isTroubleSlope)} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
+  )} | ${escapeHtml(p.slope)} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
     p.contact,
     p.isTroubleContact
   )} | ${escapeHtml(p.dir)} | ${red(p.curve, p.isTroubleCurve)} | ${red(
