@@ -4,6 +4,7 @@
    (모바일 세로 스크롤 및 당겨서 새로고침 정상 동작 버전)
 ============================================================================ */
 
+/* 라이트 모드 고정 및 iOS Safe Area / 헤더·네비 높이 변수 */
 :root {
   color-scheme: light only;
 
@@ -119,6 +120,7 @@ textarea {
   flex-shrink: 0;
 }
 
+/* 고정 헤더·하단 네비 여백 확보 및 가로 넘침 방지 */
 .app-main {
   width: 100%;
   max-width: 768px;
@@ -156,6 +158,7 @@ textarea {
   min-width: 0;
 }
 
+/* 샷 요약 한 줄 표기가 모바일 폭을 넘지 않도록 줄바꿈 처리 */
 .shot-line-wrap {
   white-space: normal;
   word-break: keep-all;
@@ -290,6 +293,7 @@ textarea {
   color: var(--primary);
 }
 
+/* 하단 네비 위에 표시되는 알림 토스트 */
 .toast {
   position: fixed;
   left: 50%;

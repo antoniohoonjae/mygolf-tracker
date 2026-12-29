@@ -14,6 +14,7 @@ import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from 
 export const APP_VERSION = '1.1.1.0-261224';
 export const openDB = initDB;
 
+// IndexedDB DB명 및 스키마 버전 (objectStore 구조 변경 시 DB_VERSION 상향)
 const DB_NAME = 'MyGolfTrackerDB';
 const DB_VERSION = 4;
 const DEVICE_ID_KEY = 'mygolf_device_id';
@@ -45,6 +46,7 @@ export function safeParseJSON(raw, fallback = null) {
   }
 }
 
+// 전체 백업/복원/초기화 대상 IndexedDB 스토어(테이블) 목록: 마스터(6종) + 라운드/홀/샷(3종)
 const STORE_NAMES = [
   'player_info',
   'club_info',
@@ -70,6 +72,7 @@ export function setLocalTeeCodeScheme(scheme = TEE_CODE_SCHEME_VERSION) {
   } catch (_) {}
 }
 
+// 복원 덮어쓰기 기준 토큰(restore_epoch): 백업 복원 시 단조 증가시켜 구버전 병합 방지
 export function getLocalRestoreEpoch() {
   const raw = localStorage.getItem(RESTORE_EPOCH_KEY);
   return raw ? String(raw) : '';
@@ -147,6 +150,7 @@ export function migrateTeeCodesInTables(tables, payload = null) {
   return tables;
 }
 
+// 로컬 DB의 티박스 코드를 현행 스킴으로 1회 마이그레이션
 export async function migrateLocalTeeCodesIfNeeded() {
   await initDB();
   if (getLocalTeeCodeScheme() >= TEE_CODE_SCHEME_VERSION) return false;
@@ -234,6 +238,7 @@ export function updateDeviceSource(roundUid, deviceId = getDeviceId(), updatedAt
   }
 }
 
+// 삭제 이력(Tombstone) 조회: 다른 기기/백업 병합 시 삭제된 라운드·마스터 재부활 차단
 export function getTombstones() {
   const parsed = safeParseJSON(localStorage.getItem(TOMBSTONES_KEY), {});
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? sanitizePlainObject(parsed) : {};
@@ -259,6 +264,7 @@ export function clearDeletedCoursesLog() {
   } catch (_) {}
 }
 
+// 기기 간 ID 충돌을 피하기 위한 라운드 고유 식별자(round_uid) 생성/보장
 export function ensureRoundUid(round) {
   if (round && round.round_uid) return round.round_uid;
   const datePart = String(round?.round_date || 'nodate').replace(/[^0-9a-zA-Z_-]/g, '');
@@ -278,6 +284,7 @@ export function stampUpdatedAt(record, ts = new Date().toISOString()) {
   return record;
 }
 
+// IndexedDB 싱글턴 오픈 및 onupgradeneeded 인덱스 생성 (동시 호출 시 dbOpening 공유)
 export function initDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
   if (dbOpening) return dbOpening;
@@ -501,6 +508,7 @@ export async function clearStore(storeName) {
   });
 }
 
+// 최초 실행 시 내 프로필(id=1) 기본 레코드 생성
 export async function seedInitialData() {
   const db = await initDB();
 
@@ -518,6 +526,7 @@ export async function seedInitialData() {
   return db;
 }
 
+// 새 라운드 + round_uid + 18(또는 9)홀 hole_cards 일괄 생성
 export async function createNewRound(roundInput) {
   await initDB();
   const nowIso = new Date().toISOString();
@@ -609,6 +618,7 @@ export async function createNewRound(roundInput) {
   return roundId;
 }
 
+// 드라이브 pending_round_*.json 업로드용 단일 라운드 동기화 패킷 조립
 export async function buildRoundPacket(roundId) {
   await initDB();
   const round = await getById('rounds', roundId);
@@ -698,6 +708,7 @@ function extractPlayerName(rec) {
   return String(rec.name || '').trim();
 }
 
+// 충돌 해결 보조: 입력된 홀 수/샷 수/최신 활동 시각으로 라운드 완성도 산출
 function computeRoundCompleteness(cards = [], shots = []) {
   let scoredHoles = 0;
   let scoreSum = 0;
@@ -723,6 +734,7 @@ function computeRoundCompleteness(cards = [], shots = []) {
   };
 }
 
+// 충돌 해결 핵심: updated_at 기반 LWW + 완료 라운드 빈 카드 보호 + player_info 이름/티 보존
 function pickNewerRecord(localRec, incomingRec, isRound = false, roundMeta = null) {
   const localMs = parseTimeMs(localRec.updated_at || localRec.created_at);
   const incMs = parseTimeMs(incomingRec.updated_at || incomingRec.created_at);
@@ -843,6 +855,7 @@ function normalizeMasterName(val) {
     .replace(/\s+/g, ' ');
 }
 
+// 마스터 데이터(구장/코스/티/홀/선수/가방) 중복 판별 및 병합용 논리 키 생성
 export function getMasterKey(storeName, rec) {
   if (!rec) return null;
   switch (storeName) {
@@ -889,6 +902,7 @@ export function getMasterKey(storeName, rec) {
   }
 }
 
+// 마스터 스토어 중복 레코드 정리 및 참조 ID(club_id, course_id, tee_id) 재매핑
 export async function deduplicateMasterData() {
   const order = ['club_info', 'course_info', 'tee_info', 'hole_info', 'player_info', 'my_bag'];
   const idMaps = {
@@ -977,6 +991,7 @@ export async function deduplicateMasterData() {
   return removedCount;
 }
 
+// 원격 백업/임시 패킷을 로컬 IndexedDB에 비파괴 병합 (Tombstone·ID 재매핑·샷 재연결)
 export async function mergePayloadIntoLocalDB(payload) {
   if (!payload || !payload.tables) {
     throw new Error('병합할 데이터 형식이 올바르지 않습니다.');
@@ -1447,6 +1462,7 @@ function validateBackupPayload(jsonPayload) {
   }
 }
 
+// 백업 JSON 전체 복원: 단일 RW 트랜잭션으로 원자적 교체 (누락 스토어는 기존 값 보존)
 export async function importFullDatabaseJSON(jsonPayload, options = {}) {
   validateBackupPayload(jsonPayload);
   const migratedTables = migrateTeeCodesInTables({ ...jsonPayload.tables }, jsonPayload);

@@ -86,6 +86,7 @@ import {
   restoreFromLocalFile
 } from './drive.js';
 
+// 전역 UI/편집 상태 저장소 (탭, 라운드 목록/상세, 샷 작성 드래프트, 모달 선택값)
 const state = {
   currentTab: 'home',
   roundViewMode: 'list', // 'list' | 'detail' (스코어카드 2단계 흐름)
@@ -175,6 +176,7 @@ function getDeletedCoursesLog() {
   return Array.isArray(list) ? list : [];
 }
 
+// 구장·코스·티박스 중복 등록 사전 탐지 (수정 시 자기 자신 제외)
 function findDuplicateCourseTee({
   clubName,
   courseName,
@@ -319,6 +321,7 @@ function calcDifferential(totalScore, tee) {
  * 공식 WHS (World Handicap System) 기준 핸디캡 인덱스 계산
  * 최근 최대 20라운드 중 유효한 Score Differential 개수의 상위 기록 평균 + 규정 조정치 적용
  */
+// 최근 최대 20개 18홀 Differential 기반 WHS 핸디캡 인덱스 및 규정 조정치 산출
 function calculateWHSHandicapIndex(differentials) {
   const valid = differentials
     .filter((d) => typeof d === 'number' && Number.isFinite(d))
@@ -358,6 +361,7 @@ function formatDateTimeDisplay(roundDate, startTime) {
   return `${dStr} ${tStr}`;
 }
 
+// 통계 포함 여부 판별: 명시적 include_in_stats 우선, 없으면 기본 티박스 일치 여부
 function isRoundIncludedInStats(round, myPlayer) {
   if (!round) return false;
   if (typeof round.include_in_stats === 'boolean') {
@@ -389,6 +393,7 @@ function computeMyAvgHandicap(rounds, holeCards, myPlayer) {
  * - 기존 핸디캡이 0 이하: 첫 라운딩 총 점수
  * - 기존 핸디캡이 0 초과: Math.floor((저장된 핸디캡 + 라운딩 총 점수) / 2)
  */
+// 라운드 완료 시 동반자 핸디캡 누적 평균 갱신
 async function updateCompanionHandicapsOnRoundFinish(round, holeCards, players) {
   const byId = new Map(players.map((p) => [Number(p.id), p]));
   const compSlots = [
@@ -490,6 +495,7 @@ function syncSpotDraftStateFromCode(spotCode) {
   }
 }
 
+// 앱 부팅: 네비게이션/온라인복귀 리스너 바인딩 -> 티 마이그레이션 -> 일일 Pull -> 활성 라운드 복원
 export async function initApp() {
   const navButtons = document.querySelectorAll('.nav-btn');
   navButtons.forEach((btn) => {
@@ -586,6 +592,7 @@ async function renderCurrentTab() {
   }
 }
 
+// 홈 탭: 새 라운딩 생성 폼, 일시 피커, 동반자 중복 선택 방지 및 검증
 async function renderHomeTab(container) {
   const [clubs, courses, tees, players, rounds] = await Promise.all([
     getAll('club_info'),
@@ -1135,8 +1142,8 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
           <strong style="font-size:15px;">${stats.fir.rate ?? '-'}%</strong>
         </div>
         <div>
-          <div style="font-size:11px; color:var(--text-sub);">GIR (P-2 / P-1)</div>
-          <strong style="font-size:14px;">${stats.gir.rate ?? '-'}% / ${stats.girPlusOne.rate ?? '-'}%</strong>
+          <div style="font-size:11px; color:var(--text-sub);">GIR</div>
+          <strong style="font-size:15px;">${stats.gir.rate ?? '-'}%</strong>
         </div>
       </div>
     </div>
@@ -1397,6 +1404,7 @@ async function renderRoundListStep(container) {
   });
 }
 
+// 스코어카드 탭: 18홀 네비게이션, 점수/퍼팅/벌타/FIR/GIR, 좌충우돌, 샷 3종 모달 기록
 async function renderRoundTab(container) {
   if (state.roundViewMode !== 'detail' || !state.activeRoundId) {
     await renderRoundListStep(container);
@@ -3179,6 +3187,7 @@ function buildHoleInputRowsHtml(holesData = [], useEmptyDefaults = false) {
   }).join('');
 }
 
+// 구장/동반자 탭: 내 프로필, 동반자 CRUD, 구장/18홀 마스터 등록·수정·삭제 및 Tombstone 기록
 async function renderCoursesAndPlayersTab(container) {
   const [clubs, courses, tees, holes, players, rounds, allHoleCards] = await Promise.all([
     getAll('club_info'),
@@ -4316,6 +4325,7 @@ async function renderCoursesAndPlayersTab(container) {
   });
 }
 
+// 통계/골프백 탭: WHS 인덱스, 18홀 환산 평균, 스코어 분포, 트러블 컨택, 골프백 구성 관리
 async function renderStatsTab(container) {
   const [rawRounds, rawCards, rawShots, myBag, players, tees] = await Promise.all([
     getAll('rounds'),
@@ -4526,9 +4536,9 @@ async function renderStatsTab(container) {
             <div style="font-size:11px; color:var(--text-sub);">(${overall.fir.hits}/${overall.fir.opportunities})</div>
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
-            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR P-2 / P-1)</div>
-            <strong style="font-size:18px; color:var(--primary);">${overall.gir.rate ?? '-'}% / ${overall.girPlusOne.rate ?? '-'}%</strong>
-            <div style="font-size:11px; color:var(--text-sub);">P-2 (${overall.gir.hits}/${overall.gir.opportunities}) · P-1 (${overall.girPlusOne.hits}/${overall.girPlusOne.opportunities})</div>
+            <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
+            <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
+            <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
           </div>
         </div>
       </div>
@@ -4701,6 +4711,7 @@ async function renderStatsTab(container) {
   });
 }
 
+// 드라이브 탭: 연결/동기화 상태, 대기 큐 경고, 로컬 JSON 백업/복원, 선택형/전체 초기화
 async function renderDriveSyncTab(container) {
   const isLoggedIn = isGoogleDriveLoggedIn();
   const syncMeta = getLocalSyncMeta();

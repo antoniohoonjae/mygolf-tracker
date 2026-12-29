@@ -3,6 +3,7 @@
  * 골프 스코어카드 앱 공통 코드 정의 및 한 줄 요약 단축 맵
  */
 
+// 티박스 색상 코드 맵 (프랑스 표준: 블랙=1, 화이트=2, 옐로우=3, 블루=4, 레드=5)
 export const TEE_CODES = {
   1: { label: '블랙', color: '#1f2937' },
   2: { label: '화이트', color: '#f3f4f6' },
@@ -16,6 +17,7 @@ export const TEE_ORDER = [1, 2, 3, 4, 5];
 export const TEE_CODE_SCHEME_VERSION = 2;
 
 // 구 티박스 코드(블루=2, 옐로우=4) -> 프랑스 표준(화이트=2, 옐로우=3, 블루=4)
+// 구버전 티박스 코드(블루=2, 옐로우=4) -> 현행 프랑스 표준 변환 맵
 export const LEGACY_TEE_CODE_MAP = {
   1: 1,
   2: 4,
@@ -24,6 +26,7 @@ export const LEGACY_TEE_CODE_MAP = {
   5: 5
 };
 
+// 유효한 티박스 코드인지 검증·정규화 (미설정/무효 시 null)
 export function normalizeTeeCode(code) {
   if (code === null || code === undefined || code === '') return null;
   const num = Number(code);
@@ -31,6 +34,7 @@ export function normalizeTeeCode(code) {
   return Object.prototype.hasOwnProperty.call(TEE_CODES, num) ? num : null;
 }
 
+// 구버전 백업·DB 데이터를 현행 티박스 코드로 마이그레이션
 export function migrateLegacyTeeCode(code) {
   if (code === null || code === undefined || code === '') return null;
   const num = Number(code);
@@ -57,6 +61,7 @@ export const WEATHER_CODES = {
   4: '비/소나기 🌧️'
 };
 
+// 클럽 코드 맵 (10=DR, 21~23=우드, 31~36=유틸, 43~50=아이언/PW, 51~60=웨지, 90=퍼터)
 export const CLUB_CODES = {
   10: { short: 'DR', name: '드라이버' },
   21: { short: '3W', name: '3번 우드' },
@@ -85,6 +90,7 @@ export const CLUB_CODES = {
   90: { short: 'PT', name: '퍼터' }
 };
 
+// 샷 출발 라이(Start Spot) 코드 맵 (8=트러블/경사/디봇)
 export const START_SPOT_CODES = {
   1: '티박스 (Tee)',
   2: '페어웨이 (Fairway)',
@@ -119,6 +125,7 @@ export const SHORT_AIMING_CODES = {
   3: '우'
 };
 
+// 볼 컨택 품질 코드 (3,4,7,8,10,11,12는 트러블 컨택으로 분류됨)
 export const CONTACT_CODES = {
   1: '정타',
   2: '어프러치',
@@ -165,6 +172,7 @@ export const SHORT_DIRECTION_CODES = {
   5: '약풀'
 };
 
+// 구질(휘어짐) 코드 (4=악성훅, 7=악성슬라이스, 9=뱀샷은 트러블 구질)
 export const CURVE_CODES = {
   1: '스트레이트',
   5: '페이드',
@@ -224,6 +232,7 @@ export const SHORT_RESULT_SPOT_BASE = {
 };
 
 // GS 러프(90) + 우앞(9) = 99로 홀인(99)과 충돌하던 버그 수정: 홀인은 99 유지, GS 러프 존 코드를 100으로 분리
+// 그린 주변 3x3 존 코드 (GS 러프는 99 홀인 충돌 방지를 위해 100번대 사용)
 export const RESULT_SPOT_ZONES = {
   70: 'On Green (핀 위치 중심)',
   80: '프린지 (Fringe)',
@@ -262,6 +271,7 @@ export const SHORT_GRID_3X3_LABELS = {
   9: '우앞'
 };
 
+// 낙하지점 코드 -> 전체 한글 라벨 변환 (구 90~98 GS 러프 하위호환 포함)
 export function getResultSpotLabel(code) {
   if (code === null || code === undefined || code === '') return '-';
   const num = Number(code);
@@ -313,6 +323,7 @@ export function getShortResultSpotLabel(code) {
   return SHORT_RESULT_SPOT_ZONES[num] || `#${num}`;
 }
 
+// 직전 샷의 낙하지점(result_spot) -> 다음 샷의 출발 라이(start_spot) 자동 연동
 export function spotToStartSpotCode(spotCode) {
   if (spotCode === null || spotCode === undefined || spotCode === '') return null;
   const num = Number(spotCode);
@@ -372,6 +383,7 @@ export const SLOPE_STRENGTH = {
   4: '강한'
 };
 
+// 4자리 경사 코드(d1,s1,d2,s2) 정규화: 평지(방향=1)면 강도도 1로 고정
 export function normalizeSlopeCode(code) {
   const s = String(code ?? '').trim();
   if (!/^[1-3][1-4][1-3][1-4]$/.test(s)) return '1111';

@@ -25,6 +25,7 @@ import {
  * 공식: ((adjustedGrossScore - courseRating) * 113) / slopeRating
  * 계산 불가(CR/SR 누락 또는 유효하지 않은 값, 총타 누락) 시 null 반환
  */
+// WHS Score Differential = ((타수 - CR) * 113) / SR (소수점 첫째 자리 반올림)
 export function calculateScoreDifferential(totalScore, courseRating, slopeRating) {
   const score = Number(totalScore);
   const cr = Number(courseRating);
@@ -46,6 +47,7 @@ export function calculateScoreDifferential(totalScore, courseRating, slopeRating
   return Math.round(diff * 10) / 10;
 }
 
+// 홀카드 배열 기반 총타, 오버파, 평균 퍼팅, FIR/GIR/GIR+1, 스코어 분포 집계
 export function calculateRoundStats(holeCards) {
   let playedHoles = 0;
   let totalScore = 0;
@@ -97,10 +99,7 @@ export function calculateRoundStats(holeCards) {
           : false;
       if (isGir) girHit += 1;
 
-      if (h.gir !== null && h.gir !== undefined) {
-        girPlusOneOpps += 1;
-        if (Number(h.gir) === 1 || Number(h.gir) === 2) girPlusOneHit += 1;
-      } else if (h.putts != null) {
+      if (h.putts != null) {
         girPlusOneOpps += 1;
         if (score - Number(h.putts) <= par - 1) girPlusOneHit += 1;
       }
@@ -149,6 +148,7 @@ export function calculateRoundStats(holeCards) {
   };
 }
 
+// 좌충우돌 파트너 결정: 수동 지정 우선, 미지정 시 6홀 로테이션(1~6:동반자1, 7~12:동반자2, 13~18:동반자3)
 export function resolvePartnerIndex(holeCard) {
   if (holeCard.my_partner != null && [1, 2, 3].includes(Number(holeCard.my_partner))) {
     return Number(holeCard.my_partner);
@@ -159,6 +159,7 @@ export function resolvePartnerIndex(holeCard) {
   return 3;
 }
 
+// 좌충우돌 승점 계산: 동점 이월(carryOver), 구간별(1-6/7-12/13-18) 집계, 공동 순위 강등 처리
 export function calculateJwachongudol(holeCards, playerNames) {
   const sorted = [...holeCards].sort((a, b) => a.hole_no - b.hole_no);
 
@@ -281,6 +282,7 @@ export function calculateJwachongudol(holeCards, playerNames) {
   };
 }
 
+// 샷 로그로부터 홀 점수(샷+벌타), 퍼팅 수(90=PT), FIR, GIR(P-2=1, P-1=2, 실패=0) 자동 산출
 export function deriveHoleMetricsFromShots(par, shots) {
   if (!shots || shots.length === 0) return null;
 
@@ -408,6 +410,7 @@ export function getShotFormattedParts(shot) {
  */
 export const TROUBLE_CONTACT_CODES = [3, 4, 7, 8, 10, 11, 12];
 
+// 퍼터(90) 제외 샷 기준 트러블 컨택 비율(전체 / 최근 10R / 최근 5R) 계산
 export function calculateKeyContactMetrics(
   allShotsRaw,
   recent10ShotsRaw,
@@ -477,6 +480,7 @@ function getGroupedCurve(curveCode) {
   return null;
 }
 
+// 에이밍·컨택·초기 공방향·구질 빈도 및 방향+구질 조합 성향 분석
 export function analyzeShotTendencies(shots, recent10Shots = [], recent5Shots = []) {
   const aimingMap = {};
   const contactMap = {};
@@ -583,6 +587,7 @@ export function analyzeShotTendencies(shots, recent10Shots = [], recent5Shots = 
  * 타수 손실(더블+ 원인 TOP 3, Par별 평균 오버파, 리커버리) 및
  * 3종 만회 지표(벙커 만회, 1벌타 만회, 2벌타+ 만회) 계산
  */
+// 더블+ 원인 TOP 3, Par별 평균 오버파, 리커버리 및 3종 만회(벙커/1벌타/2벌타+) 지표 계산
 export function calculateLossAndRecoveryStats(validHoles = [], allShots = []) {
   const shotsByCardId = new Map();
   for (const s of allShots) {

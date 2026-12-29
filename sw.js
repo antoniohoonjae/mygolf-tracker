@@ -8,6 +8,7 @@
 const CACHE_PREFIX = 'mygolf-pwa-cache-';
 const CACHE_NAME = `${CACHE_PREFIX}v1.1.1.0-261224`;
 
+// 오프라인 실행을 위해 install 시 선캐시할 앱 셸 리소스 목록
 const APP_SHELL_FILES = [
   './',
   './index.html',
@@ -37,6 +38,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+// 동일 접두사(mygolf-pwa-cache-)의 구버전 캐시만 정리
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -52,6 +54,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// GET 요청 Network-first(no-cache) 후 성공 시 캐시 갱신, 실패 시 캐시/index.html 폴백
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 

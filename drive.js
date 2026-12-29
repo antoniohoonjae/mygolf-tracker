@@ -32,6 +32,7 @@ export const GOOGLE_CLIENT_ID =
 export const AUTHORIZED_JS_ORIGIN = 'https://antoniohoonjae.github.io';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Google Drive 백업 폴더/마스터 파일/임시 라운드 패킷 접두사 및 로컬 상태 키
 const BACKUP_FOLDER_NAME = 'MyGolfTracker_Backup';
 const BACKUP_FILE_NAME = 'golf_db_backup.json';
 const PENDING_PREFIX = 'pending_round_';
@@ -87,6 +88,7 @@ function formatBackupTimestamp(date = new Date()) {
   return `${yyyy}${MM}${dd}_${HH}${mm}${ss}`;
 }
 
+// 오프라인/토큰만료로 실패한 라운드 재전송 대기 큐(mygolf_dirty_round_uids) 관리
 export function getDirtyRoundUids() {
   try {
     const raw = localStorage.getItem(DIRTY_ROUNDS_KEY);
@@ -186,6 +188,7 @@ export function isGoogleDriveLoggedIn() {
   return Boolean(meta && meta.loggedIn);
 }
 
+// GIS 토큰 재사용 및 중복 요청 병합(tokenWaiter), 만료 60초 전 갱신 유도
 export async function ensureAccessToken(promptMode = '') {
   if (hasValidAccessToken()) {
     return accessToken;
@@ -244,6 +247,7 @@ export function disconnectGoogleDrive() {
   });
 }
 
+// Drive API 래퍼: 401 수신 시 토큰 초기화 후 1회 자동 재시도
 async function driveFetch(url, options = {}, promptMode = '', retried = false) {
   const token = await ensureAccessToken(promptMode);
   const headers = new Headers(options.headers || {});
@@ -431,6 +435,7 @@ export async function uploadTempRoundPacket(roundId, promptMode = '') {
   return { file: savedTemp, packet };
 }
 
+// 동기화 파이프라인: 복원스냅샷 우선처리 -> 로컬 pending 업로드 -> 원격 Pull/병합 -> 최종 backup PATCH -> pending 삭제
 async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
   // 0) 로컬 복원 직후 아직 클라우드에 강제 푸시되지 않은 플래그가 있으면 Pull/병합을 생략하고 즉시 덮어쓰기
   const pendingPushEpoch = getPendingRestorePushEpoch();
@@ -563,6 +568,7 @@ async function runMergePendingAndSyncBackup(targetRoundId = null, promptMode = '
  * 병합 전 '로컬 pending 업로드 -> 원격 pending & backup 우선 Pull/병합 -> 최종 backup PATCH' 순서 고정
  * - 동시 호출 시 기존 동기화 작업 완료를 대기해 충돌을 방지(mutex)
  */
+// 동시 동기화 충돌 방지용 뮤텍스(activeSyncPromise) 진입점
 export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode = '') {
   if (activeSyncPromise) {
     return activeSyncPromise;
@@ -576,6 +582,7 @@ export async function mergePendingAndSyncBackup(targetRoundId = null, promptMode
 /**
  * 백업 복원 직후 복원 스냅샷을 드라이브에 강제 업로드(병합 대신 덮어쓰기)하고 기존 pending 파일 정리
  */
+// 복원 스냅샷 강제 업로드(Force Push): 이전 pending 삭제 후 restore_epoch로 원격 덮어쓰기
 export async function uploadRestoreSnapshotToDrive(restoreEpoch, promptMode = '') {
   const folderId = await getOrCreateBackupFolderId(promptMode);
   const existingBackup = await findFileInFolder(folderId, BACKUP_FILE_NAME, promptMode);
@@ -612,6 +619,7 @@ export async function uploadRestoreSnapshotToDrive(restoreEpoch, promptMode = ''
   return { ok: true, file: savedBackup, restoreEpoch: normalizedEpoch };
 }
 
+// 앱 시작 시 일 1회 원격 동기화 (대기 큐/복원 푸시 우선 처리)
 export async function runDailyInitialPullIfNeeded() {
   if (!navigator.onLine) return { pulled: false, reason: 'offline' };
   if (!isGoogleDriveLoggedIn()) return { pulled: false, reason: 'not_logged_in' };
@@ -681,6 +689,7 @@ export async function runDailyInitialPullIfNeeded() {
   }
 }
 
+// 라운드 완료 시 즉시 동기화 시도, 실패/오프라인 시 dirty 큐에 적재
 export async function syncOnRoundFinished(roundId) {
   let roundUid = null;
   try {
@@ -765,6 +774,7 @@ export async function downloadLocalBackupFile() {
 
 const MAX_BACKUP_FILE_BYTES = 50 * 1024 * 1024;
 
+// 로컬 JSON 복원: 50MB 제한·파싱 검증 -> 단조 증가 restore_epoch 부여 -> 로컬 복원 및 클라우드 반영 시도
 export async function restoreFromLocalFile(fileObj) {
   if (!fileObj) throw new Error('복원할 파일이 선택되지 않았습니다.');
   if (typeof fileObj.size === 'number' && fileObj.size > MAX_BACKUP_FILE_BYTES) {

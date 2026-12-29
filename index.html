@@ -9,7 +9,8 @@
 
   <meta name="color-scheme" content="light only" />
   <meta name="theme-color" content="#0F5132" />
-  <meta
+    <!-- CSP: Google Identity Services 및 Drive API 도메인만 허용 -->
+<meta
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com; img-src 'self' data: blob: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; frame-src https://accounts.google.com; base-uri 'self'; form-action 'self'; object-src 'none';"
   />
@@ -27,7 +28,8 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="stylesheet" href="./style.css" />
 
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Google Identity Services (OAuth 토큰 클라이언트) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -83,7 +85,8 @@
       });
     }
 
-    function updateNetworkBadge() {
+        // 온라인/오프라인 상태에 따라 헤더 배지 갱신
+function updateNetworkBadge() {
       const badge = document.getElementById('network-status');
       if (!badge) return;
       if (navigator.onLine) {
@@ -97,7 +100,8 @@
     window.addEventListener('online', updateNetworkBadge);
     window.addEventListener('offline', updateNetworkBadge);
 
-    window.addEventListener('DOMContentLoaded', async () => {
+        // DB 오픈 -> 초기 시드 -> 앱 초기화 순차 실행
+window.addEventListener('DOMContentLoaded', async () => {
       updateNetworkBadge();
       try {
         await openDB();
