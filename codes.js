@@ -352,3 +352,65 @@ export function startSpotToResultSpotCode(startSpotCode) {
       return null;
   }
 }
+
+export const SLOPE_DIR_BALL_FEET = {
+  1: '없음',
+  2: '공높음',
+  3: '발높음'
+};
+
+export const SLOPE_DIR_LEFT_RIGHT = {
+  1: '없음',
+  2: '왼발높음',
+  3: '오른발높음'
+};
+
+export const SLOPE_STRENGTH = {
+  1: '없음',
+  2: '약한',
+  3: '중간',
+  4: '강한'
+};
+
+export function normalizeSlopeCode(code) {
+  const s = String(code ?? '').trim();
+  if (!/^[1-3][1-4][1-3][1-4]$/.test(s)) return '1111';
+  let d1 = Number(s[0]);
+  let s1 = Number(s[1]);
+  let d2 = Number(s[2]);
+  let s2 = Number(s[3]);
+
+  if (d1 === 1) s1 = 1;
+  else if (s1 === 1) s1 = 2;
+
+  if (d2 === 1) s2 = 1;
+  else if (s2 === 1) s2 = 2;
+
+  return `${d1}${s1}${d2}${s2}`;
+}
+
+export function parseSlopeCode(code) {
+  const norm = normalizeSlopeCode(code);
+  return {
+    d1: Number(norm[0]),
+    s1: Number(norm[1]),
+    d2: Number(norm[2]),
+    s2: Number(norm[3]),
+    code: norm
+  };
+}
+
+export function getSlopeLabel(code) {
+  const { d1, s1, d2, s2 } = parseSlopeCode(code);
+  if (d1 === 1 && d2 === 1) return '평지';
+  const parts = [];
+  if (d1 !== 1) parts.push(`${SLOPE_STRENGTH[s1]} ${SLOPE_DIR_BALL_FEET[d1]}`);
+  if (d2 !== 1) parts.push(`${SLOPE_STRENGTH[s2]} ${SLOPE_DIR_LEFT_RIGHT[d2]}`);
+  return parts.join(' & ');
+}
+
+export function getShortSlopeLabel(code) {
+  const norm = normalizeSlopeCode(code);
+  if (norm === '1111') return '-';
+  return getSlopeLabel(norm);
+}

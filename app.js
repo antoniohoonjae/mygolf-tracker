@@ -31,7 +31,13 @@ import {
   getResultSpotLabel,
   spotToStartSpotCode,
   startSpotToResultSpotCode,
-  normalizeTeeCode
+  normalizeTeeCode,
+  SLOPE_DIR_BALL_FEET,
+  SLOPE_DIR_LEFT_RIGHT,
+  SLOPE_STRENGTH,
+  normalizeSlopeCode,
+  parseSlopeCode,
+  getSlopeLabel
 } from './codes.js';
 
 import {
@@ -94,11 +100,12 @@ const state = {
   shotDraftZone: null,
   shotDraftGridPos: null,
   draftStartSpot: null,
+  draftSlopeCode: '1111',
   draftSpot: null
 };
 
 const TROUBLE_TEXT_COLOR = '#dc2626';
-const SHOT_FORMAT_GUIDE = '클럽 | 공위치 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
+const SHOT_FORMAT_GUIDE = '클럽 | 라이 | 경사 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
 let onlineListenerBound = false;
 
 export function showToast(message, duration = 2400) {
@@ -212,7 +219,7 @@ function renderColoredShotLineHtml(shot) {
   return `<span style="font-weight:400;"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
     p.startSpot,
     p.isTroubleStartSpot
-  )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
+  )} | ${red(p.slope, p.isTroubleSlope)} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
     p.contact,
     p.isTroubleContact
   )} | ${escapeHtml(p.dir)} | ${red(p.curve, p.isTroubleCurve)} | ${red(
@@ -455,6 +462,7 @@ function resetShotDraft() {
   state.shotDraftZone = null;
   state.shotDraftGridPos = null;
   state.draftStartSpot = null;
+  state.draftSlopeCode = '1111';
   state.draftSpot = null;
 }
 
@@ -1448,11 +1456,13 @@ async function renderRoundTab(container) {
       syncSpotDraftStateFromCode(editingShot.result_spot);
       const rawStartSpot = editingShot.start_spot;
       state.draftStartSpot = rawStartSpot != null && rawStartSpot !== '' ? Number(rawStartSpot) : null;
+      state.draftSlopeCode = normalizeSlopeCode(editingShot.slope_code);
     } else {
       state.draftSpot = null;
       state.shotDraftZone = null;
       state.shotDraftGridPos = null;
       state.draftStartSpot = null;
+      state.draftSlopeCode = '1111';
     }
   }
 
@@ -2045,6 +2055,7 @@ async function renderRoundTab(container) {
         <form id="add-shot-form" style="display:grid; gap:8px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
           <input type="hidden" name="club" id="shot-club-input" value="${selectedClubCode != null ? selectedClubCode : ''}" />
           <input type="hidden" name="start_spot" id="shot-start-spot-input" value="${state.draftStartSpot != null ? state.draftStartSpot : ''}" />
+          <input type="hidden" name="slope_code" id="shot-slope-code-input" value="${normalizeSlopeCode(state.draftSlopeCode)}" />
           <input type="hidden" name="aiming" id="shot-aiming-input" value="${editingShot?.aiming != null ? editingShot.aiming : ''}" />
           <input type="hidden" name="contact" id="shot-contact-input" value="${editingShot?.contact != null ? editingShot.contact : ''}" />
           <input type="hidden" name="target_dir" id="shot-dir-input" value="${editingShot?.target_dir != null ? editingShot.target_dir : ''}" />
@@ -2054,9 +2065,9 @@ async function renderRoundTab(container) {
           <div style="display:grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap:8px; align-items:stretch;">
             <button type="button" id="btn-open-club-start-spot-modal"
               style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1.5px solid var(--primary-light); border-radius:10px; background:#fff; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:2px;">
-              <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 공위치 · 에이밍 <span style="color:var(--danger);">*클럽필수</span></span>
+              <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 라이 · 경사 · 에이밍 <span style="color:var(--danger);">*클럽필수</span></span>
               <strong id="summary-club-start-spot" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftStartSpot != null && START_SPOT_CODES[state.draftStartSpot] ? START_SPOT_CODES[state.draftStartSpot].split(' ')[0] : '공위치 미선택'} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
+                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftStartSpot != null && START_SPOT_CODES[state.draftStartSpot] ? START_SPOT_CODES[state.draftStartSpot].split(' ')[0] : '라이 미선택'} · ${escapeHtml(getSlopeLabel(state.draftSlopeCode))} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
               </strong>
             </button>
             <div style="min-width:0; display:flex; flex-direction:column; justify-content:center;">
@@ -2116,11 +2127,11 @@ async function renderRoundTab(container) {
           </button>
         </form>
 
-        <!-- 모달 1: 클럽 · 공위치 · 에이밍 통합 모달 -->
+        <!-- 모달 1: 클럽 · 라이 · 에이밍 통합 모달 -->
         <div id="shot-club-start-spot-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
           <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 공위치 · 에이밍 선택</h3>
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 라이 · 에이밍 선택</h3>
               <button type="button" id="btn-close-club-start-spot-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
             </div>
             <div>
@@ -2131,7 +2142,7 @@ async function renderRoundTab(container) {
               </select>
             </div>
             <div>
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">2) 현재 공위치 (Start Spot) ${startSpotHintHtml}</label>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">2) 현재 라이 (Start Spot) ${startSpotHintHtml}</label>
               <select id="shot-start-spot-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(START_SPOT_CODES)
@@ -2143,7 +2154,24 @@ async function renderRoundTab(container) {
               </select>
             </div>
             <div>
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">3) 에이밍 방향 (선택)</label>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">3) 공 위치 경사 (Slope)</label>
+              <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;">
+                <select id="shot-slope-d1" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+                  ${Object.entries(SLOPE_DIR_BALL_FEET).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d1 === Number(k) ? 'selected' : ''}>발/공: ${escapeHtml(v)}</option>`).join('')}
+                </select>
+                <select id="shot-slope-s1" ${parseSlopeCode(state.draftSlopeCode).d1 === 1 ? 'disabled' : ''} style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:${parseSlopeCode(state.draftSlopeCode).d1 === 1 ? 'var(--bg)' : '#fff'}; font-size:13px;">
+                  ${Object.entries(SLOPE_STRENGTH).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).s1 === Number(k) ? 'selected' : ''}>강도: ${escapeHtml(v)}</option>`).join('')}
+                </select>
+                <select id="shot-slope-d2" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+                  ${Object.entries(SLOPE_DIR_LEFT_RIGHT).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d2 === Number(k) ? 'selected' : ''}>왼/오: ${escapeHtml(v)}</option>`).join('')}
+                </select>
+                <select id="shot-slope-s2" ${parseSlopeCode(state.draftSlopeCode).d2 === 1 ? 'disabled' : ''} style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:${parseSlopeCode(state.draftSlopeCode).d2 === 1 ? 'var(--bg)' : '#fff'}; font-size:13px;">
+                  ${Object.entries(SLOPE_STRENGTH).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).s2 === Number(k) ? 'selected' : ''}>강도: ${escapeHtml(v)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">4) 에이밍 방향 (선택)</label>
               <select id="shot-aiming-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(AIMING_CODES)
@@ -2589,6 +2617,7 @@ async function renderRoundTab(container) {
 
   const clubHidden = document.getElementById('shot-club-input');
   const startSpotHidden = document.getElementById('shot-start-spot-input');
+  const slopeHidden = document.getElementById('shot-slope-code-input');
   const aimingHidden = document.getElementById('shot-aiming-input');
   const contactHidden = document.getElementById('shot-contact-input');
   const dirHidden = document.getElementById('shot-dir-input');
@@ -2606,27 +2635,59 @@ async function renderRoundTab(container) {
     if (distInput) distInput.placeholder = isPt ? '걸음수' : '남은 m';
   };
 
-  // --- 모달 1: 클럽 · 공위치 · 에이밍 ---
+  // --- 모달 1: 클럽 · 라이 · 에이밍 ---
   const clubStartSpotModal = document.getElementById('shot-club-start-spot-modal');
   const clubSel = document.getElementById('shot-club-select');
   const startSpotSel = document.getElementById('shot-start-spot-select');
+  const slopeD1Sel = document.getElementById('shot-slope-d1');
+  const slopeS1Sel = document.getElementById('shot-slope-s1');
+  const slopeD2Sel = document.getElementById('shot-slope-d2');
+  const slopeS2Sel = document.getElementById('shot-slope-s2');
   const aimingSel = document.getElementById('shot-aiming-select');
   const summaryClubStartSpot = document.getElementById('summary-club-start-spot');
+
+  const applySlopeAxisUI = (dirEl, strEl, isUserChange = false) => {
+    if (!dirEl || !strEl) return;
+    const dVal = Number(dirEl.value || 1);
+    if (dVal === 1) {
+      strEl.value = '1';
+      strEl.disabled = true;
+      strEl.style.background = 'var(--bg)';
+    } else {
+      strEl.disabled = false;
+      strEl.style.background = '#fff';
+      if (isUserChange && Number(strEl.value || 1) === 1) {
+        strEl.value = '2';
+      }
+    }
+  };
+
+  slopeD1Sel?.addEventListener('change', () => applySlopeAxisUI(slopeD1Sel, slopeS1Sel, true));
+  slopeD2Sel?.addEventListener('change', () => applySlopeAxisUI(slopeD2Sel, slopeS2Sel, true));
 
   const syncClubStartSpotSummary = () => {
     const cVal = clubHidden?.value || '';
     const lVal = startSpotHidden?.value || '';
     const aVal = aimingHidden?.value || '';
+    const slVal = normalizeSlopeCode(slopeHidden?.value || '1111');
     const cTxt = cVal && CLUB_CODES[cVal] ? CLUB_CODES[cVal].short : '클럽 미선택';
-    const lTxt = lVal && START_SPOT_CODES[lVal] ? START_SPOT_CODES[lVal].split(' ')[0] : '공위치 미선택';
+    const lTxt = lVal && START_SPOT_CODES[lVal] ? START_SPOT_CODES[lVal].split(' ')[0] : '라이 미선택';
+    const slTxt = getSlopeLabel(slVal);
     const aTxt = aVal && AIMING_CODES[aVal] ? AIMING_CODES[aVal].split(' ')[0] : '에이밍 미선택';
-    if (summaryClubStartSpot) summaryClubStartSpot.textContent = `${cTxt} · ${lTxt} · ${aTxt}`;
+    if (summaryClubStartSpot) summaryClubStartSpot.textContent = `${cTxt} · ${lTxt} · ${slTxt} · ${aTxt}`;
     updateDistanceUnit(cVal);
   };
 
   document.getElementById('btn-open-club-start-spot-modal')?.addEventListener('click', () => {
     if (clubSel) clubSel.value = clubHidden?.value || '';
     if (startSpotSel) startSpotSel.value = startSpotHidden?.value || (autoDefaultStartSpot != null ? String(autoDefaultStartSpot) : '');
+    const curSlope = parseSlopeCode(slopeHidden?.value || state.draftSlopeCode || '1111');
+    if (slopeD1Sel) slopeD1Sel.value = String(curSlope.d1);
+    if (slopeS1Sel) slopeS1Sel.value = String(curSlope.s1);
+    if (slopeD2Sel) slopeD2Sel.value = String(curSlope.d2);
+    if (slopeS2Sel) slopeS2Sel.value = String(curSlope.s2);
+    applySlopeAxisUI(slopeD1Sel, slopeS1Sel, false);
+    applySlopeAxisUI(slopeD2Sel, slopeS2Sel, false);
     if (aimingSel) aimingSel.value = aimingHidden?.value || '';
     if (clubStartSpotModal) clubStartSpotModal.style.display = 'flex';
   });
@@ -2639,6 +2700,12 @@ async function renderRoundTab(container) {
   document.getElementById('btn-reset-club-start-spot-modal')?.addEventListener('click', () => {
     if (clubSel) clubSel.value = '';
     if (startSpotSel) startSpotSel.value = autoDefaultStartSpot != null ? String(autoDefaultStartSpot) : '';
+    if (slopeD1Sel) slopeD1Sel.value = '1';
+    if (slopeS1Sel) slopeS1Sel.value = '1';
+    if (slopeD2Sel) slopeD2Sel.value = '1';
+    if (slopeS2Sel) slopeS2Sel.value = '1';
+    applySlopeAxisUI(slopeD1Sel, slopeS1Sel, false);
+    applySlopeAxisUI(slopeD2Sel, slopeS2Sel, false);
     if (aimingSel) aimingSel.value = '';
   });
   document.getElementById('btn-done-club-start-spot-modal')?.addEventListener('click', () => {
@@ -2650,6 +2717,9 @@ async function renderRoundTab(container) {
     if (clubHidden) clubHidden.value = clubSel.value;
     if (startSpotHidden) startSpotHidden.value = startSpotSel?.value || '';
     state.draftStartSpot = startSpotSel?.value ? Number(startSpotSel.value) : null;
+    const nextSlope = normalizeSlopeCode(`${slopeD1Sel?.value || 1}${slopeS1Sel?.value || 1}${slopeD2Sel?.value || 1}${slopeS2Sel?.value || 1}`);
+    if (slopeHidden) slopeHidden.value = nextSlope;
+    state.draftSlopeCode = nextSlope;
     if (aimingHidden) aimingHidden.value = aimingSel?.value || '';
     syncClubStartSpotSummary();
     if (clubStartSpotModal) clubStartSpotModal.style.display = 'none';
@@ -2916,6 +2986,7 @@ async function renderRoundTab(container) {
       savingShot = true;
       try {
         const startSpotVal = fd.get('start_spot');
+        const slopeCodeVal = normalizeSlopeCode(fd.get('slope_code') || '1111');
         const aimingVal = fd.get('aiming');
         const contactVal = fd.get('contact');
         const dirVal = fd.get('target_dir');
@@ -2930,6 +3001,7 @@ async function renderRoundTab(container) {
           shot_no: editingShot ? editingShot.shot_no : holeShots.length + 1,
           club: Number(clubVal),
           start_spot: startSpotVal ? Number(startSpotVal) : null,
+          slope_code: slopeCodeVal,
           aiming: aimingVal ? Number(aimingVal) : null,
           remain_distance: remainVal,
           distance: remainVal,
