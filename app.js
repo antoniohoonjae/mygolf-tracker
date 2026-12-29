@@ -2065,9 +2065,9 @@ async function renderRoundTab(container) {
           <div style="display:grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap:8px; align-items:stretch;">
             <button type="button" id="btn-open-club-start-spot-modal"
               style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1.5px solid var(--primary-light); border-radius:10px; background:#fff; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:2px;">
-              <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 라이 · 경사 · 에이밍 <span style="color:var(--danger);">*클럽필수</span></span>
+              <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 라이 · 경사 <span style="color:var(--danger);">*클럽필수</span></span>
               <strong id="summary-club-start-spot" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftStartSpot != null && START_SPOT_CODES[state.draftStartSpot] ? START_SPOT_CODES[state.draftStartSpot].split(' ')[0] : '라이 미선택'} · ${escapeHtml(getSlopeLabel(state.draftSlopeCode))} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
+                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftStartSpot != null && START_SPOT_CODES[state.draftStartSpot] ? START_SPOT_CODES[state.draftStartSpot].split(' ')[0] : '라이 미선택'} · ${escapeHtml(getSlopeLabel(state.draftSlopeCode))}
               </strong>
             </button>
             <div style="min-width:0; display:flex; flex-direction:column; justify-content:center;">
@@ -2083,9 +2083,10 @@ async function renderRoundTab(container) {
           <button type="button" id="btn-open-ballflight-modal"
             style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div style="min-width:0;">
-              <div style="font-size:11px; font-weight:700; color:var(--text-sub);">컨택 · 공방향(출발) · 구질(휘어짐) (선택)</div>
+              <div style="font-size:11px; font-weight:700; color:var(--text-sub);">에이밍 · 컨택 · 공방향(출발) · 구질(휘어짐) (선택)</div>
               <strong id="summary-ballflight" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block;">
                 ${[
+                  editingShot?.aiming && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : null,
                   editingShot?.contact && CONTACT_CODES[editingShot.contact] ? CONTACT_CODES[editingShot.contact] : null,
                   editingShot?.target_dir && DIRECTION_CODES[editingShot.target_dir] ? DIRECTION_CODES[editingShot.target_dir] : null,
                   (editingShot?.curve || editingShot?.miss_shape) && CURVE_CODES[editingShot.curve || editingShot.miss_shape] ? CURVE_CODES[editingShot.curve || editingShot.miss_shape] : null
@@ -2127,11 +2128,11 @@ async function renderRoundTab(container) {
           </button>
         </form>
 
-        <!-- 모달 1: 클럽 · 라이 · 에이밍 통합 모달 -->
+        <!-- 모달 1: 클럽 · 라이 · 경사 통합 모달 -->
         <div id="shot-club-start-spot-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
           <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 라이 · 에이밍 선택</h3>
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 라이 · 경사 선택</h3>
               <button type="button" id="btn-close-club-start-spot-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
             </div>
             <div>
@@ -2157,21 +2158,35 @@ async function renderRoundTab(container) {
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">3) 공 위치 경사 (Slope)</label>
               <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;">
                 <select id="shot-slope-d1" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
-                  ${Object.entries(SLOPE_DIR_BALL_FEET).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d1 === Number(k) ? 'selected' : ''}>발/공: ${escapeHtml(v)}</option>`).join('')}
+                  ${Object.entries(SLOPE_DIR_BALL_FEET).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d1 === Number(k) ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
                 </select>
                 <select id="shot-slope-s1" ${parseSlopeCode(state.draftSlopeCode).d1 === 1 ? 'disabled' : ''} style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:${parseSlopeCode(state.draftSlopeCode).d1 === 1 ? 'var(--bg)' : '#fff'}; font-size:13px;">
                   ${Object.entries(SLOPE_STRENGTH).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).s1 === Number(k) ? 'selected' : ''}>강도: ${escapeHtml(v)}</option>`).join('')}
                 </select>
                 <select id="shot-slope-d2" style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
-                  ${Object.entries(SLOPE_DIR_LEFT_RIGHT).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d2 === Number(k) ? 'selected' : ''}>왼/오: ${escapeHtml(v)}</option>`).join('')}
+                  ${Object.entries(SLOPE_DIR_LEFT_RIGHT).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).d2 === Number(k) ? 'selected' : ''}>${escapeHtml(v)}</option>`).join('')}
                 </select>
                 <select id="shot-slope-s2" ${parseSlopeCode(state.draftSlopeCode).d2 === 1 ? 'disabled' : ''} style="width:100%; padding:8px; border:1px solid var(--border); border-radius:8px; background:${parseSlopeCode(state.draftSlopeCode).d2 === 1 ? 'var(--bg)' : '#fff'}; font-size:13px;">
                   ${Object.entries(SLOPE_STRENGTH).map(([k, v]) => `<option value="${k}" ${parseSlopeCode(state.draftSlopeCode).s2 === Number(k) ? 'selected' : ''}>강도: ${escapeHtml(v)}</option>`).join('')}
                 </select>
               </div>
             </div>
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button type="button" id="btn-reset-club-start-spot-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
+              <button type="button" id="btn-done-club-start-spot-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 모달 2: 에이밍 · 컨택 · 공방향 · 구질 통합 모달 -->
+        <div id="shot-ballflight-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
+          <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">에이밍 · 컨택 · 공방향 · 구질 (선택)</h3>
+              <button type="button" id="btn-close-ballflight-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+            </div>
             <div>
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">4) 에이밍 방향 (선택)</label>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">에이밍 방향 (Aiming)</label>
               <select id="shot-aiming-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(AIMING_CODES)
@@ -2181,20 +2196,6 @@ async function renderRoundTab(container) {
                   })
                   .join('')}
               </select>
-            </div>
-            <div style="display:flex; gap:8px; margin-top:4px;">
-              <button type="button" id="btn-reset-club-start-spot-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
-              <button type="button" id="btn-done-club-start-spot-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 모달 2: 컨택 · 공방향 · 구질 통합 모달 -->
-        <div id="shot-ballflight-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
-          <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">컨택 · 공방향 · 구질 (선택)</h3>
-              <button type="button" id="btn-close-ballflight-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
             </div>
             <div>
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">컨택 (Contact)</label>
@@ -2668,13 +2669,11 @@ async function renderRoundTab(container) {
   const syncClubStartSpotSummary = () => {
     const cVal = clubHidden?.value || '';
     const lVal = startSpotHidden?.value || '';
-    const aVal = aimingHidden?.value || '';
     const slVal = normalizeSlopeCode(slopeHidden?.value || '1111');
     const cTxt = cVal && CLUB_CODES[cVal] ? CLUB_CODES[cVal].short : '클럽 미선택';
     const lTxt = lVal && START_SPOT_CODES[lVal] ? START_SPOT_CODES[lVal].split(' ')[0] : '라이 미선택';
     const slTxt = getSlopeLabel(slVal);
-    const aTxt = aVal && AIMING_CODES[aVal] ? AIMING_CODES[aVal].split(' ')[0] : '에이밍 미선택';
-    if (summaryClubStartSpot) summaryClubStartSpot.textContent = `${cTxt} · ${lTxt} · ${slTxt} · ${aTxt}`;
+    if (summaryClubStartSpot) summaryClubStartSpot.textContent = `${cTxt} · ${lTxt} · ${slTxt}`;
     updateDistanceUnit(cVal);
   };
 
@@ -2688,7 +2687,6 @@ async function renderRoundTab(container) {
     if (slopeS2Sel) slopeS2Sel.value = String(curSlope.s2);
     applySlopeAxisUI(slopeD1Sel, slopeS1Sel, false);
     applySlopeAxisUI(slopeD2Sel, slopeS2Sel, false);
-    if (aimingSel) aimingSel.value = aimingHidden?.value || '';
     if (clubStartSpotModal) clubStartSpotModal.style.display = 'flex';
   });
   document.getElementById('btn-close-club-start-spot-modal')?.addEventListener('click', () => {
@@ -2706,7 +2704,6 @@ async function renderRoundTab(container) {
     if (slopeS2Sel) slopeS2Sel.value = '1';
     applySlopeAxisUI(slopeD1Sel, slopeS1Sel, false);
     applySlopeAxisUI(slopeD2Sel, slopeS2Sel, false);
-    if (aimingSel) aimingSel.value = '';
   });
   document.getElementById('btn-done-club-start-spot-modal')?.addEventListener('click', () => {
     if (!clubSel || !clubSel.value) {
@@ -2720,7 +2717,6 @@ async function renderRoundTab(container) {
     const nextSlope = normalizeSlopeCode(`${slopeD1Sel?.value || 1}${slopeS1Sel?.value || 1}${slopeD2Sel?.value || 1}${slopeS2Sel?.value || 1}`);
     if (slopeHidden) slopeHidden.value = nextSlope;
     state.draftSlopeCode = nextSlope;
-    if (aimingHidden) aimingHidden.value = aimingSel?.value || '';
     syncClubStartSpotSummary();
     if (clubStartSpotModal) clubStartSpotModal.style.display = 'none';
   });
@@ -2734,6 +2730,7 @@ async function renderRoundTab(container) {
 
   const syncBfSummary = () => {
     const parts = [
+      aimingHidden?.value && AIMING_CODES[aimingHidden.value] ? AIMING_CODES[aimingHidden.value].split(' ')[0] : null,
       contactHidden?.value && CONTACT_CODES[contactHidden.value] ? CONTACT_CODES[contactHidden.value] : null,
       dirHidden?.value && DIRECTION_CODES[dirHidden.value] ? DIRECTION_CODES[dirHidden.value] : null,
       curveHidden?.value && CURVE_CODES[curveHidden.value] ? CURVE_CODES[curveHidden.value] : null
@@ -2742,6 +2739,7 @@ async function renderRoundTab(container) {
   };
 
   document.getElementById('btn-open-ballflight-modal')?.addEventListener('click', () => {
+    if (aimingSel) aimingSel.value = aimingHidden?.value || '';
     if (contactSel) contactSel.value = contactHidden?.value || '';
     if (dirSel) dirSel.value = dirHidden?.value || '';
     if (curveSel) curveSel.value = curveHidden?.value || '';
@@ -2754,11 +2752,13 @@ async function renderRoundTab(container) {
     if (e.target === bfModal) bfModal.style.display = 'none';
   });
   document.getElementById('btn-reset-ballflight-modal')?.addEventListener('click', () => {
+    if (aimingSel) aimingSel.value = '';
     if (contactSel) contactSel.value = '';
     if (dirSel) dirSel.value = '';
     if (curveSel) curveSel.value = '';
   });
   document.getElementById('btn-done-ballflight-modal')?.addEventListener('click', () => {
+    if (aimingHidden) aimingHidden.value = aimingSel?.value || '';
     if (contactHidden) contactHidden.value = contactSel?.value || '';
     if (dirHidden) dirHidden.value = dirSel?.value || '';
     if (curveHidden) curveHidden.value = curveSel?.value || '';

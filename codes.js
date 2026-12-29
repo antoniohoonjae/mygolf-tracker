@@ -354,15 +354,15 @@ export function startSpotToResultSpotCode(startSpotCode) {
 }
 
 export const SLOPE_DIR_BALL_FEET = {
-  1: '없음',
-  2: '공높음',
+  1: '앞뒤없음',
+  2: '발낮음',
   3: '발높음'
 };
 
 export const SLOPE_DIR_LEFT_RIGHT = {
-  1: '없음',
-  2: '왼발높음',
-  3: '오른발높음'
+  1: '좌우없음',
+  2: '좌높음',
+  3: '우높음'
 };
 
 export const SLOPE_STRENGTH = {
