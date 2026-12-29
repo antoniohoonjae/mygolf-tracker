@@ -97,7 +97,7 @@ const state = {
   draftSpot: null
 };
 
-const TROUBLE_TEXT_COLOR = '#8b3a2b';
+const TROUBLE_TEXT_COLOR = '#dc2626';
 const SHOT_FORMAT_GUIDE = '클럽 | 라이 | 에이밍 | 남은거리 | 컨택 | 공방향 | 구질 | 낙하지점 | 벌타';
 let onlineListenerBound = false;
 
@@ -204,15 +204,12 @@ function findDuplicateCourseTee({
 
 function renderColoredShotLineHtml(shot) {
   const p = getShotFormattedParts(shot);
-  const isAnyTrouble =
-    p.isTroubleLie || p.isTroubleContact || p.isTroubleCurve || p.isTroubleSpot || p.isTroublePenalty;
   const red = (text, active) =>
     active
       ? `<span style="color:${TROUBLE_TEXT_COLOR}; font-weight:800;">${escapeHtml(text)}</span>`
       : escapeHtml(text);
 
-  const wrapWeight = isAnyTrouble ? '700' : '400';
-  return `<span style="font-weight:${wrapWeight};"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
+  return `<span style="font-weight:400;"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
     p.lie,
     p.isTroubleLie
   )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
@@ -1202,7 +1199,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     <div class="card">
       <h2 class="card-title"><span>🎯 전 홀 샷 기록 (탭하여 수정)</span></h2>
       <div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">
-        형식: ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+        형식: ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은색 글자 = 트러블/마이너스</span>
       </div>
       <div style="display:grid; gap:10px;">
         ${holeCards
@@ -1984,7 +1981,7 @@ async function renderRoundTab(container) {
         holeShots.length > 0
           ? `
         <div style="font-size:11px; color:var(--text-sub); margin-bottom:6px;">
-          ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은 갈색 글자 = 트러블/마이너스</span>
+          ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은색 글자 = 트러블/마이너스</span>
         </div>
         <div style="display:grid; gap:6px; margin-bottom:${showShotForm ? '14px' : '8px'};">
           ${holeShots
