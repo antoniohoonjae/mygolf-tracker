@@ -1860,20 +1860,30 @@ async function renderRoundTab(container) {
 
         <button type="button" id="btn-toggle-gir"
           style="width:100%; min-width:0; min-height:42px; border-radius:10px; border:1.5px solid ${
-            Number(currentCard.gir) === 1 ? 'var(--primary)' : 'var(--border)'
+            Number(currentCard.gir) === 1
+              ? 'var(--primary)'
+              : Number(currentCard.gir) === 2
+              ? '#f59e0b'
+              : 'var(--border)'
           }; background:${
             Number(currentCard.gir) === 1
               ? 'var(--primary-soft)'
+              : Number(currentCard.gir) === 2
+              ? '#fef3c7'
               : Number(currentCard.gir) === 0
               ? '#fee2e2'
               : '#fff'
+          }; color:${
+            Number(currentCard.gir) === 2 ? '#92400e' : 'inherit'
           }; font-size:13px; font-weight:700; cursor:pointer;">
-          GIR: ${
+          ${
             Number(currentCard.gir) === 1
-              ? '✅ 온그린'
+              ? 'P -2: ✅ 온그린'
+              : Number(currentCard.gir) === 2
+              ? 'P -3: ✅ 안착'
               : Number(currentCard.gir) === 0
-              ? '❌ 실패'
-              : '미입력'
+              ? 'P -2: ❌ 실패'
+              : 'P -2: 미입력'
           }
         </button>
       </div>
@@ -2580,6 +2590,8 @@ async function renderRoundTab(container) {
       currentCard.gir === null || currentCard.gir === undefined
         ? 1
         : Number(currentCard.gir) === 1
+        ? 2
+        : Number(currentCard.gir) === 2
         ? 0
         : null;
     await putRecord('hole_cards', currentCard);
