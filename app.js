@@ -366,6 +366,58 @@ function isRoundIncludedInStats(round, myPlayer) {
   return true;
 }
 
+/**
+ * 통계 기준(include_in_stats)에 포함된 전체 홀 기록으로
+ * 내 18홀 환산 평균 타수(소수점 이하 버림) 계산
+ */
+function computeMyAvgHandicap(rounds, holeCards, myPlayer) {
+  const includedRounds = (rounds || []).filter((r) => isRoundIncludedInStats(r, myPlayer));
+  const includedRoundIds = new Set(includedRounds.map((r) => Number(r.id)));
+  const includedCards = (holeCards || []).filter((hc) => includedRoundIds.has(Number(hc.round_id)));
+  const overall = calculateRoundStats(includedCards);
+  if (overall.playedHoles <= 0) return 0;
+  return Math.floor((overall.totalScore / overall.playedHoles) * 18);
+}
+
+/**
+ * 라운딩 완료 시 동반자 핸디캡 자동 갱신
+ * - 기존 핸디캡이 0 이하: 첫 라운딩 총 점수
+ * - 기존 핸디캡이 0 초과: Math.floor((저장된 핸디캡 + 라운딩 총 점수) / 2)
+ */
+async function updateCompanionHandicapsOnRoundFinish(round, holeCards, players) {
+  const byId = new Map(players.map((p) => [Number(p.id), p]));
+  const compSlots = [
+    { idKey: 'comp1_id', scoreKey: 'comp1_score' },
+    { idKey: 'comp2_id', scoreKey: 'comp2_score' },
+    { idKey: 'comp3_id', scoreKey: 'comp3_score' }
+  ];
+
+  for (const slot of compSlots) {
+    const compId = round[slot.idKey] ? Number(round[slot.idKey]) : null;
+    if (!compId) continue;
+    const player = byId.get(compId);
+    if (!player) continue;
+
+    const playedScores = holeCards
+      .map((h) => h[slot.scoreKey])
+      .filter((v) => v !== null && v !== undefined && v !== '')
+      .map((v) => Number(v))
+      .filter((v) => Number.isFinite(v));
+
+    if (playedScores.length === 0) continue;
+    const totalScore = playedScores.reduce((sum, v) => sum + v, 0);
+    const savedHc = Number(player.handicap ?? 0);
+
+    const nextHc =
+      !Number.isFinite(savedHc) || savedHc <= 0
+        ? Math.floor(totalScore)
+        : Math.floor((savedHc + totalScore) / 2);
+
+    player.handicap = nextHc;
+    await putRecord('player_info', player);
+  }
+}
+
 async function finalizeRoundTeeSettings(round, players) {
   const byId = new Map(players.map((p) => [Number(p.id), p]));
   const slots = [
@@ -561,7 +613,7 @@ async function renderHomeTab(container) {
   const companionSelectOptions = companions
     .map((p) => {
       const gMark = p.gender === 'M' ? ' ♂' : p.gender === 'F' ? ' ♀' : '';
-      return `<option value="${p.id}" data-handi="${p.handicap ?? 18}" data-tee="${normalizeTeeCode(p.default_tee) ?? ''}">${escapeHtml(
+      return `<option value="${p.id}" data-handi="${p.handicap ?? 0}" data-tee="${normalizeTeeCode(p.default_tee) ?? ''}">${escapeHtml(
         formatPlayerName(p)
       )}${gMark}</option>`;
     })
@@ -732,7 +784,6 @@ async function renderHomeTab(container) {
   homeTeeSelect?.addEventListener('change', syncStartRoundBtnState);
   syncStartRoundBtnState();
 
-  // const homeTeeSelect = document.getElementById('home-tee-id-select');
   homeTeeSelect?.addEventListener('change', (e) => {
     const dateInp = document.getElementById('round-date-input');
     const timeInp = document.getElementById('round-time-input');
@@ -1338,8 +1389,6 @@ async function renderRoundListStep(container) {
       await renderCurrentTab();
     });
   });
-
-
 }
 
 async function renderRoundTab(container) {
@@ -2325,6 +2374,7 @@ async function renderRoundTab(container) {
         }
       }
       await finalizeRoundTeeSettings(round, players);
+      await updateCompanionHandicapsOnRoundFinish(round, holeCards, players);
 
       const roundTee = tees.find((t) => Number(t.id) === Number(round.tee_id));
       const diffVal = calcDifferential(stats.totalScore, roundTee);
@@ -2757,13 +2807,13 @@ async function renderRoundTab(container) {
   });
 }
 
-function buildHoleInputRowsHtml(holesData = []) {
+function buildHoleInputRowsHtml(holesData = [], useEmptyDefaults = false) {
   return Array.from({ length: 18 }, (_, i) => {
     const holeNo = i + 1;
     const existingHole = holesData.find((h) => Number(h.hole_no) === holeNo);
     const parVal = Number(existingHole?.par ?? 4);
-    const hcpVal = Number(existingHole?.handicap ?? holeNo);
-    const distVal = Number(existingHole?.distance ?? 350);
+    const hcpVal = existingHole?.handicap ?? (useEmptyDefaults ? '' : holeNo);
+    const distVal = existingHole?.distance ?? (useEmptyDefaults ? '' : 350);
 
     return `
       <tr>
@@ -2776,11 +2826,11 @@ function buildHoleInputRowsHtml(holesData = []) {
           </select>
         </td>
         <td style="padding:4px;">
-          <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${hcpVal}" required
+          <input type="number" name="hcp_${holeNo}" min="1" max="18" value="${hcpVal}" placeholder="${holeNo}" required
             style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
         <td style="padding:4px;">
-          <input type="number" name="dist_${holeNo}" min="50" max="700" value="${distVal}" required
+          <input type="number" name="dist_${holeNo}" min="50" max="700" value="${distVal}" placeholder="350" required
             style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; text-align:center;" />
         </td>
       </tr>
@@ -2789,16 +2839,18 @@ function buildHoleInputRowsHtml(holesData = []) {
 }
 
 async function renderCoursesAndPlayersTab(container) {
-  const [clubs, courses, tees, holes, players, rounds] = await Promise.all([
+  const [clubs, courses, tees, holes, players, rounds, allHoleCards] = await Promise.all([
     getAll('club_info'),
     getAll('course_info'),
     getAll('tee_info'),
     getAll('hole_info'),
     getAll('player_info'),
-    getAll('rounds')
+    getAll('rounds'),
+    getAll('hole_cards')
   ]);
 
   const me = players.find((p) => Number(p.id) === 1);
+  const myAvgHandicap = computeMyAvgHandicap(rounds, allHoleCards, me);
   const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
 
   const editingPlayer =
@@ -2837,7 +2889,7 @@ async function renderCoursesAndPlayersTab(container) {
       : [];
   const activeEditingHoles = editingTeeHoles.length > 0 ? editingTeeHoles : fallbackCourseHoles;
 
-  const holeInputRows = buildHoleInputRowsHtml([]);
+  const holeInputRows = buildHoleInputRowsHtml([], true);
 
   container.innerHTML = `
     <div class="card">
@@ -2845,7 +2897,7 @@ async function renderCoursesAndPlayersTab(container) {
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
         <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="number" step="1" name="handicap" value="${me?.handicap ?? 0}" placeholder="핸디" required
+        <input type="number" step="1" name="handicap" value="${myAvgHandicap}" placeholder="평균 타수" required
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <select name="default_tee" aria-label="출발 티박스"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
@@ -2882,7 +2934,7 @@ async function renderCoursesAndPlayersTab(container) {
       <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
         <input type="text" name="player_name" id="add-player-name-input" placeholder="동반자 이름 (최대 5자 권장)" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="number" step="1" name="handicap" placeholder="핸디캡" value="0" required
+        <input type="number" step="1" name="handicap" placeholder="0"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
         <select name="default_tee" aria-label="출발 티박스"
           style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
@@ -3066,7 +3118,7 @@ async function renderCoursesAndPlayersTab(container) {
                 </tr>
               </thead>
               <tbody>
-                ${buildHoleInputRowsHtml(activeEditingHoles)}
+                ${buildHoleInputRowsHtml(activeEditingHoles, false)}
               </tbody>
             </table>
           </div>
@@ -3104,7 +3156,7 @@ async function renderCoursesAndPlayersTab(container) {
             <label style="display:block; font-size:11px; font-weight:600; margin-bottom:3px; color:var(--text-sub); white-space:nowrap;">
               코스파<span id="add-course-par-mismatch" style="color:var(--danger); font-weight:800; display:none;"></span>
             </label>
-            <input type="number" name="manual_par" id="add-course-manual-par" value="72" min="27" max="90" required
+            <input type="number" name="manual_par" id="add-course-manual-par" placeholder="72" min="27" max="90" required
               style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
@@ -3132,12 +3184,12 @@ async function renderCoursesAndPlayersTab(container) {
         <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Course Rating</label>
-            <input type="number" step="0.1" name="course_rating" value="72.0" required
+            <input type="number" step="0.1" name="course_rating" placeholder="72.0" required
               style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
           <div style="min-width:0;">
             <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Slope Rating</label>
-            <input type="number" name="slope_rating" value="125" required
+            <input type="number" name="slope_rating" placeholder="125" required
               style="width:100%; min-width:0; padding:9px 6px; border:1px solid var(--border); border-radius:8px;" />
           </div>
         </div>
@@ -3273,9 +3325,12 @@ async function renderCoursesAndPlayersTab(container) {
     const fullName = String(fd.get('player_name') || '').trim();
     if (!fullName) return;
 
+    const rawHc = String(fd.get('handicap') ?? '').trim();
+    const parsedHc = rawHc === '' ? 0 : Number(rawHc);
+
     await addRecord('player_info', {
       player_name: fullName,
-      handicap: Number(fd.get('handicap')),
+      handicap: Number.isFinite(parsedHc) ? parsedHc : 0,
       default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
       gender: String(fd.get('gender') || '')
     });
@@ -3424,7 +3479,7 @@ async function renderCoursesAndPlayersTab(container) {
   };
   holeCountSel?.addEventListener('change', () => {
     const hc = Number(holeCountSel.value || 18);
-    if (manualParInp) manualParInp.value = hc === 9 ? '36' : '72';
+    if (manualParInp) manualParInp.placeholder = hc === 9 ? '36' : '72';
     document.querySelectorAll('#add-course-master-form tbody tr').forEach((tr, idx) => {
       tr.style.display = idx < hc ? '' : 'none';
     });
