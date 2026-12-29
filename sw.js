@@ -26,15 +26,17 @@ const APP_SHELL_FILES = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        APP_SHELL_FILES.map((file) =>
-          cache.add(new Request(file, { cache: 'reload' })).catch((err) => console.warn('[SW] 캐시 추가 실패:', file, err))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(
+          APP_SHELL_FILES.map((file) =>
+            cache.add(new Request(file, { cache: 'reload' })).catch((err) => console.warn('[SW] 캐시 추가 실패:', file, err))
+          )
         )
       )
-    )
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
