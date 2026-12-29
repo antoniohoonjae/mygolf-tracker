@@ -2043,22 +2043,97 @@ async function renderRoundTab(container) {
             : ''
         }
 
-        <form id="add-shot-form" style="display:grid; gap:10px; border-top:1px solid var(--border); padding-top:12px; min-width:0;">
-          <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px;">
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">
-                #${editingShot ? editingShot.shot_no : holeShots.length + 1}샷 사용 클럽 <span style="color:var(--danger);">*필수</span>
+        <form id="add-shot-form" style="display:grid; gap:8px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+          <input type="hidden" name="club" id="shot-club-input" value="${selectedClubCode != null ? selectedClubCode : ''}" />
+          <input type="hidden" name="lie" id="shot-lie-input" value="${state.draftLie != null ? state.draftLie : ''}" />
+          <input type="hidden" name="aiming" id="shot-aiming-input" value="${editingShot?.aiming != null ? editingShot.aiming : ''}" />
+          <input type="hidden" name="contact" id="shot-contact-input" value="${editingShot?.contact != null ? editingShot.contact : ''}" />
+          <input type="hidden" name="target_dir" id="shot-dir-input" value="${editingShot?.target_dir != null ? editingShot.target_dir : ''}" />
+          <input type="hidden" name="curve" id="shot-curve-input" value="${(editingShot?.curve ?? editingShot?.miss_shape) != null ? (editingShot.curve ?? editingShot.miss_shape) : ''}" />
+          <input type="hidden" name="result_spot" id="shot-result-spot-input" value="${initialSpot}" />
+
+          <div style="display:grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap:8px; align-items:stretch;">
+            <button type="button" id="btn-open-club-lie-modal"
+              style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1.5px solid var(--primary-light); border-radius:10px; background:#fff; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:2px;">
+              <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 라이 · 에이밍 <span style="color:var(--danger);">*클럽필수</span></span>
+              <strong id="summary-club-lie" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftLie != null && LIE_CODES[state.draftLie] ? LIE_CODES[state.draftLie].split(' ')[0] : '라이 미선택'} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
+              </strong>
+            </button>
+            <div style="min-width:0; display:flex; flex-direction:column; justify-content:center;">
+              <label id="shot-distance-label" style="display:block; font-size:11px; font-weight:700; color:var(--text-sub); margin-bottom:3px;">
+                ${isPutterSelected ? '남은거리(걸음)' : '남은거리(m)'}
               </label>
-              <select name="club" id="shot-club-select" style="width:100%; min-width:0; padding:9px; border:1.5px solid var(--primary-light); border-radius:8px; background:#fff;">
+              <input type="number" name="remain_distance" id="shot-distance-input" value="${escapeHtml(editingRemainVal)}"
+                placeholder="${isPutterSelected ? '걸음수' : '남은 m'}"
+                style="width:100%; min-width:0; padding:8px 8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+            </div>
+          </div>
+
+          <button type="button" id="btn-open-ballflight-modal"
+            style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1px solid var(--border); border-radius:10px; background:#fff; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="min-width:0;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-sub);">컨택 · 공방향(출발) · 구질(휘어짐) (선택)</div>
+              <strong id="summary-ballflight" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block;">
+                ${[
+                  editingShot?.contact && CONTACT_CODES[editingShot.contact] ? CONTACT_CODES[editingShot.contact] : null,
+                  editingShot?.target_dir && DIRECTION_CODES[editingShot.target_dir] ? DIRECTION_CODES[editingShot.target_dir] : null,
+                  (editingShot?.curve || editingShot?.miss_shape) && CURVE_CODES[editingShot.curve || editingShot.miss_shape] ? CURVE_CODES[editingShot.curve || editingShot.miss_shape] : null
+                ].filter(Boolean).join(' · ') || '선택 안 함'}
+              </strong>
+            </div>
+            <span style="font-size:12px; color:var(--primary); font-weight:700; flex-shrink:0;">선택 ▸</span>
+          </button>
+
+          <button type="button" id="btn-open-spot-modal"
+            style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1.5px solid ${initialSpot ? 'var(--primary)' : 'var(--border)'}; border-radius:10px; background:${initialSpot ? 'var(--primary-soft)' : '#fff'}; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="min-width:0;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-sub);">낙하 위치 (일반 구역 / 그린 주변) <span style="color:var(--danger);">*필수</span></div>
+              <strong id="shot-result-spot-preview" style="font-size:13px; color:${initialSpot ? ([40, 50, 55].includes(Number(initialSpot)) ? TROUBLE_TEXT_COLOR : 'var(--primary)') : 'var(--text-sub)'}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block;">
+                ${initialSpot ? escapeHtml(getResultSpotLabel(initialSpot)) : '낙하 위치를 선택해 주세요'}
+              </strong>
+            </div>
+            <span style="font-size:12px; color:var(--primary); font-weight:700; flex-shrink:0;">선택 ▸</span>
+          </button>
+
+          <div style="min-width:0;">
+            <label style="display:block; font-size:11px; font-weight:700; margin-bottom:3px; color:var(--text-sub);">벌타 (선택 · 해저드/OB 아래)</label>
+            <select name="penalty" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+              ${Object.entries(PENALTY_CODES)
+                .map(([k, v]) => {
+                  const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
+                  return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+                })
+                .join('')}
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" style="min-height:44px;">
+            ${
+              editingShot
+                ? `💾 #${editingShot.shot_no}번 샷 수정 저장`
+                : `+ #${holeShots.length + 1}번 샷 저장`
+            }
+          </button>
+        </form>
+
+        <!-- 모달 1: 클럽 · 라이 · 에이밍 통합 모달 -->
+        <div id="shot-club-lie-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
+          <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 라이 · 에이밍 선택</h3>
+              <button type="button" id="btn-close-club-lie-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">1) 사용 클럽 <span style="color:var(--danger);">*필수</span></label>
+              <select id="shot-club-select" style="width:100%; padding:10px; border:1.5px solid var(--primary-light); border-radius:8px; background:#fff;">
                 <option value="" ${!editingShot ? 'selected' : ''}>선택 안 함 (필수선택)</option>
                 ${clubSelectHtml}
               </select>
             </div>
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
-                현재 라이 (Lie) ${lieHintHtml}
-              </label>
-              <select name="lie" id="shot-lie-select" style="width:100%; min-width:0; padding:9px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">2) 현재 라이 (Lie) ${lieHintHtml}</label>
+              <select id="shot-lie-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(LIE_CODES)
                   .map(([k, v]) => {
@@ -2068,12 +2143,9 @@ async function renderRoundTab(container) {
                   .join('')}
               </select>
             </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap:8px;">
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">에이밍 방향</label>
-              <select name="aiming" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">3) 에이밍 방향 (선택)</label>
+              <select id="shot-aiming-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${Object.entries(AIMING_CODES)
                   .map(([k, v]) => {
@@ -2083,143 +2155,121 @@ async function renderRoundTab(container) {
                   .join('')}
               </select>
             </div>
-            <div style="min-width:0;">
-              <label id="shot-distance-label" style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">
-                ${isPutterSelected ? '남은거리(걸음)' : '남은거리(m)'}
-              </label>
-              <input type="number" name="remain_distance" id="shot-distance-input" value="${escapeHtml(editingRemainVal)}"
-                placeholder="${isPutterSelected ? '걸음수' : '남은 m'}"
-                style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; font-size:12px;" />
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button type="button" id="btn-reset-club-lie-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
+              <button type="button" id="btn-done-club-lie-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
             </div>
           </div>
+        </div>
 
-          <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px;">
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">컨택 (Contact)</label>
-              <select name="contact" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+        <!-- 모달 2: 컨택 · 공방향 · 구질 통합 모달 -->
+        <div id="shot-ballflight-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
+          <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">컨택 · 공방향 · 구질 (선택)</h3>
+              <button type="button" id="btn-close-ballflight-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+            </div>
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">컨택 (Contact)</label>
+              <select id="shot-contact-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${orderedContactOptions}
               </select>
             </div>
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">공방향 (출발)</label>
-              <select name="target_dir" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">공방향 (출발)</label>
+              <select id="shot-dir-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${orderedDirectionOptions}
               </select>
             </div>
-            <div style="min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">구질 (휘어짐)</label>
-              <select name="curve" style="width:100%; min-width:0; padding:8px 6px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:12px;">
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">구질 (휘어짐)</label>
+              <select id="shot-curve-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
                 ${orderedCurveOptions}
               </select>
             </div>
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button type="button" id="btn-reset-ballflight-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
+              <button type="button" id="btn-done-ballflight-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
+            </div>
           </div>
+        </div>
 
-          <div style="background:var(--bg); padding:10px; border-radius:10px; min-width:0;">
-            <div style="font-size:12px; font-weight:700; margin-bottom:8px;">
-              1) 일반 구역 낙하 위치 (선택)
+        <!-- 모달 3: 낙하 위치 통합 모달 (일반 구역 select + 그린/그린 주변 3x3) -->
+        <div id="shot-spot-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
+          <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">낙하 위치 선택 <span style="color:var(--danger); font-size:12px;">*필수</span></h3>
+              <button type="button" id="btn-close-spot-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
             </div>
 
-            <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
-              ${Object.entries(RESULT_SPOT_BASE)
-                .map(([code, label]) => {
-                  const isBaseActive = initialSpot !== '' && Number(initialSpot) === Number(code);
-                  const isMinusSpot = [40, 50, 55].includes(Number(code));
-                  return `
-                    <button type="button" class="btn-spot-base" data-code="${code}"
-                      style="padding:6px 10px; border-radius:8px; border:1.5px solid ${
-                        isBaseActive
-                          ? isMinusSpot
-                            ? TROUBLE_TEXT_COLOR
-                            : 'var(--primary)'
-                          : 'var(--border)'
-                      }; background:${
-                    isBaseActive ? 'var(--primary-soft)' : '#fff'
-                  }; color:${
-                    isMinusSpot ? TROUBLE_TEXT_COLOR : isBaseActive ? 'var(--primary)' : 'var(--text-main)'
-                  }; font-size:12px; font-weight:${isMinusSpot || isBaseActive ? '700' : '600'}; cursor:pointer;">
-                      ${escapeHtml(label)}
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-
-            <div style="margin-bottom:12px; min-width:0;">
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:var(--text-sub);">벌타 (선택 · 해저드/OB 아래)</label>
-              <select name="penalty" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
-                ${Object.entries(PENALTY_CODES)
-                  .map(([k, v]) => {
-                    const sel = editingShot && Number(editingShot.penalty || 0) === Number(k) ? 'selected' : '';
-                    return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
+            <div>
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">1) 일반 구역 낙하 위치</label>
+              <select id="shot-spot-base-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                <option value="">선택 안 함</option>
+                ${Object.entries(RESULT_SPOT_BASE)
+                  .map(([code, label]) => {
+                    const sel = initialSpot !== '' && Number(initialSpot) === Number(code) ? 'selected' : '';
+                    return `<option value="${code}" ${sel}>${escapeHtml(label)}</option>`;
                   })
                   .join('')}
               </select>
             </div>
 
-            <div style="font-size:12px; font-weight:700; margin-bottom:6px; border-top:1px solid var(--border); padding-top:8px;">
-              2) 그린 및 그린 주변 30m 이내 위치 (GS 벙커·GS 러프는 그린 주변 30m 내 위치)
+            <div style="border-top:1px solid var(--border); padding-top:10px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:6px;">
+                2) 그린 및 그린 주변 30m 이내 위치 (GS 벙커·GS 러프는 그린 주변 30m 내 위치)
+              </div>
+              <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:4px; margin-bottom:8px;">
+                ${Object.entries(RESULT_SPOT_ZONES)
+                  .map(([zCode, zLabel]) => {
+                    const isZoneActive = state.shotDraftZone != null && Number(state.shotDraftZone) === Number(zCode);
+                    return `
+                      <button type="button" class="btn-zone-tab" data-zone="${zCode}"
+                        style="width:100%; min-width:0; padding:6px 2px; border-radius:6px; border:1.5px solid ${
+                          isZoneActive ? 'var(--primary)' : 'var(--border)'
+                        }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
+                      isZoneActive ? '#fff' : 'var(--text-main)'
+                    }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
+                        ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀 위치 중심)', '\n(핀 위치 중심)')).replace('\n', '<br>')}
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
+
+              <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:5px; max-width:280px; margin:0 auto;">
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+                  .map((pos) => {
+                    const isActive = state.shotDraftGridPos != null && Number(state.shotDraftGridPos) === pos;
+                    const posName = GRID_3X3_LABELS[pos].split(' ')[0];
+                    return `
+                      <button type="button" class="btn-grid-cell" data-pos="${pos}"
+                        style="width:100%; min-width:0; height:42px; border-radius:8px; border:1.5px solid ${
+                          isActive ? 'var(--primary)' : 'var(--border)'
+                        }; background:${isActive ? 'var(--primary-soft)' : '#fff'}; color:${
+                          isActive ? 'var(--primary)' : 'var(--text-main)'
+                        }; font-size:12px; font-weight:700; cursor:pointer;">
+                        ${pos === 5 ? '🎯 ' + posName : posName}
+                      </button>
+                    `;
+                  })
+                  .join('')}
+              </div>
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:4px; margin-bottom:8px;">
-              ${Object.entries(RESULT_SPOT_ZONES)
-                .map(([zCode, zLabel]) => {
-                  const isZoneActive = state.shotDraftZone != null && Number(state.shotDraftZone) === Number(zCode);
-                  return `
-                    <button type="button" class="btn-zone-tab" data-zone="${zCode}"
-                      style="width:100%; min-width:0; padding:6px 2px; border-radius:6px; border:1.5px solid ${
-                        isZoneActive ? 'var(--primary)' : 'var(--border)'
-                      }; background:${isZoneActive ? 'var(--primary)' : '#fff'}; color:${
-                    isZoneActive ? '#fff' : 'var(--text-main)'
-                  }; font-size:11px; font-weight:700; cursor:pointer; line-height:1.25;">
-                      ${escapeHtml(zLabel.replace(' (30m내)', '\n(30m내)').replace(' (핀 위치 중심)', '\n(핀 위치 중심)')).replace('\n', '<br>')}
-                    </button>
-                  `;
-                })
-                .join('')}
+            <div id="shot-spot-modal-preview" style="text-align:center; font-size:12px; font-weight:700; color:${initialSpot ? 'var(--primary)' : 'var(--text-sub)'};">
+              ${initialSpot ? `선택됨: ${escapeHtml(getResultSpotLabel(initialSpot))}` : '일반 구역 또는 그린 주변 위치를 선택해 주세요.'}
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:5px; max-width:280px; margin:0 auto 8px auto;">
-              ${[1, 2, 3, 4, 5, 6, 7, 8, 9]
-                .map((pos) => {
-                  const isActive = state.shotDraftGridPos != null && Number(state.shotDraftGridPos) === pos;
-                  const posName = GRID_3X3_LABELS[pos].split(' ')[0];
-                  return `
-                    <button type="button" class="btn-grid-cell" data-pos="${pos}"
-                      style="width:100%; min-width:0; height:42px; border-radius:8px; border:1.5px solid ${
-                        isActive ? 'var(--primary)' : 'var(--border)'
-                      }; background:${isActive ? 'var(--primary-soft)' : '#fff'}; color:${
-                        isActive ? 'var(--primary)' : 'var(--text-main)'
-                      }; font-size:12px; font-weight:700; cursor:pointer;">
-                      ${pos === 5 ? '🎯 ' + posName : posName}
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-
-            <input type="hidden" name="result_spot" id="shot-result-spot-input" value="${initialSpot}" />
-            <div id="shot-result-spot-preview" style="text-align:center; font-size:12px; font-weight:700; color:${
-              initialSpot ? 'var(--primary)' : 'var(--text-sub)'
-            };">
-              ${
-                initialSpot
-                  ? `선택됨: ${escapeHtml(getResultSpotLabel(initialSpot))}`
-                  : '낙하 위치를 선택해 주세요 (선택 사항)'
-              }
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button type="button" id="btn-reset-spot-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
+              <button type="button" id="btn-done-spot-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
             </div>
           </div>
-
-          <button type="submit" class="btn btn-primary btn-block">
-            ${
-              editingShot
-                ? `💾 #${editingShot.shot_no}번 샷 수정 저장`
-                : `+ #${holeShots.length + 1}번 샷 저장`
-            }
-          </button>
-        </form>
+        </div>
       `
       }
     </div>
@@ -2534,41 +2584,124 @@ async function renderRoundTab(container) {
     await renderCurrentTab();
   });
 
-  document.getElementById('shot-club-select')?.addEventListener('change', (e) => {
-    const isPt = Number(e.target.value) === 90;
+  const autoDefaultLie = isFirstNewShot
+    ? 1
+    : (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '' ? spotToLieCode(prevShot.result_spot) : null);
+
+  const clubHidden = document.getElementById('shot-club-input');
+  const lieHidden = document.getElementById('shot-lie-input');
+  const aimingHidden = document.getElementById('shot-aiming-input');
+  const contactHidden = document.getElementById('shot-contact-input');
+  const dirHidden = document.getElementById('shot-dir-input');
+  const curveHidden = document.getElementById('shot-curve-input');
+  const spotInput = document.getElementById('shot-result-spot-input');
+  const spotPreview = document.getElementById('shot-result-spot-preview');
+  const spotModalPreview = document.getElementById('shot-spot-modal-preview');
+  const btnOpenSpotModal = document.getElementById('btn-open-spot-modal');
+
+  const updateDistanceUnit = (clubVal) => {
+    const isPt = Number(clubVal) === 90;
     const distLabel = document.getElementById('shot-distance-label');
     const distInput = document.getElementById('shot-distance-input');
     if (distLabel) distLabel.textContent = isPt ? '남은거리(걸음)' : '남은거리(m)';
     if (distInput) distInput.placeholder = isPt ? '걸음수' : '남은 m';
+  };
+
+  // --- 모달 1: 클럽 · 라이 · 에이밍 ---
+  const clubLieModal = document.getElementById('shot-club-lie-modal');
+  const clubSel = document.getElementById('shot-club-select');
+  const lieSel = document.getElementById('shot-lie-select');
+  const aimingSel = document.getElementById('shot-aiming-select');
+  const summaryClubLie = document.getElementById('summary-club-lie');
+
+  const syncClubLieSummary = () => {
+    const cVal = clubHidden?.value || '';
+    const lVal = lieHidden?.value || '';
+    const aVal = aimingHidden?.value || '';
+    const cTxt = cVal && CLUB_CODES[cVal] ? CLUB_CODES[cVal].short : '클럽 미선택';
+    const lTxt = lVal && LIE_CODES[lVal] ? LIE_CODES[lVal].split(' ')[0] : '라이 미선택';
+    const aTxt = aVal && AIMING_CODES[aVal] ? AIMING_CODES[aVal].split(' ')[0] : '에이밍 미선택';
+    if (summaryClubLie) summaryClubLie.textContent = `${cTxt} · ${lTxt} · ${aTxt}`;
+    updateDistanceUnit(cVal);
+  };
+
+  document.getElementById('btn-open-club-lie-modal')?.addEventListener('click', () => {
+    if (clubSel) clubSel.value = clubHidden?.value || '';
+    if (lieSel) lieSel.value = lieHidden?.value || (autoDefaultLie != null ? String(autoDefaultLie) : '');
+    if (aimingSel) aimingSel.value = aimingHidden?.value || '';
+    if (clubLieModal) clubLieModal.style.display = 'flex';
+  });
+  document.getElementById('btn-close-club-lie-modal')?.addEventListener('click', () => {
+    if (clubLieModal) clubLieModal.style.display = 'none';
+  });
+  clubLieModal?.addEventListener('click', (e) => {
+    if (e.target === clubLieModal) clubLieModal.style.display = 'none';
+  });
+  document.getElementById('btn-reset-club-lie-modal')?.addEventListener('click', () => {
+    if (clubSel) clubSel.value = '';
+    if (lieSel) lieSel.value = autoDefaultLie != null ? String(autoDefaultLie) : '';
+    if (aimingSel) aimingSel.value = '';
+  });
+  document.getElementById('btn-done-club-lie-modal')?.addEventListener('click', () => {
+    if (!clubSel || !clubSel.value) {
+      showToast('사용 클럽은 반드시 선택해야 합니다.');
+      clubSel?.focus();
+      return;
+    }
+    if (clubHidden) clubHidden.value = clubSel.value;
+    if (lieHidden) lieHidden.value = lieSel?.value || '';
+    state.draftLie = lieSel?.value ? Number(lieSel.value) : null;
+    if (aimingHidden) aimingHidden.value = aimingSel?.value || '';
+    syncClubLieSummary();
+    if (clubLieModal) clubLieModal.style.display = 'none';
   });
 
-  document.getElementById('shot-lie-select')?.addEventListener('change', (e) => {
-    const val = e.target.value;
-    state.draftLie = val ? Number(val) : null;
+  // --- 모달 2: 컨택 · 공방향 · 구질 ---
+  const bfModal = document.getElementById('shot-ballflight-modal');
+  const contactSel = document.getElementById('shot-contact-select');
+  const dirSel = document.getElementById('shot-dir-select');
+  const curveSel = document.getElementById('shot-curve-select');
+  const summaryBf = document.getElementById('summary-ballflight');
+
+  const syncBfSummary = () => {
+    const parts = [
+      contactHidden?.value && CONTACT_CODES[contactHidden.value] ? CONTACT_CODES[contactHidden.value] : null,
+      dirHidden?.value && DIRECTION_CODES[dirHidden.value] ? DIRECTION_CODES[dirHidden.value] : null,
+      curveHidden?.value && CURVE_CODES[curveHidden.value] ? CURVE_CODES[curveHidden.value] : null
+    ].filter(Boolean);
+    if (summaryBf) summaryBf.textContent = parts.length > 0 ? parts.join(' · ') : '선택 안 함';
+  };
+
+  document.getElementById('btn-open-ballflight-modal')?.addEventListener('click', () => {
+    if (contactSel) contactSel.value = contactHidden?.value || '';
+    if (dirSel) dirSel.value = dirHidden?.value || '';
+    if (curveSel) curveSel.value = curveHidden?.value || '';
+    if (bfModal) bfModal.style.display = 'flex';
+  });
+  document.getElementById('btn-close-ballflight-modal')?.addEventListener('click', () => {
+    if (bfModal) bfModal.style.display = 'none';
+  });
+  bfModal?.addEventListener('click', (e) => {
+    if (e.target === bfModal) bfModal.style.display = 'none';
+  });
+  document.getElementById('btn-reset-ballflight-modal')?.addEventListener('click', () => {
+    if (contactSel) contactSel.value = '';
+    if (dirSel) dirSel.value = '';
+    if (curveSel) curveSel.value = '';
+  });
+  document.getElementById('btn-done-ballflight-modal')?.addEventListener('click', () => {
+    if (contactHidden) contactHidden.value = contactSel?.value || '';
+    if (dirHidden) dirHidden.value = dirSel?.value || '';
+    if (curveHidden) curveHidden.value = curveSel?.value || '';
+    syncBfSummary();
+    if (bfModal) bfModal.style.display = 'none';
   });
 
-  const spotInput = document.getElementById('shot-result-spot-input');
-  const spotPreview = document.getElementById('shot-result-spot-preview');
+  // --- 모달 3: 낙하 위치 통합 모달 ---
+  const spotModal = document.getElementById('shot-spot-modal');
+  const spotBaseSel = document.getElementById('shot-spot-base-select');
 
-  const syncSpotHighlight = (selectedCode) => {
-    container.querySelectorAll('.btn-spot-base').forEach((b) => {
-      const codeNum = Number(b.dataset.code);
-      const active = selectedCode !== '' && codeNum === Number(selectedCode);
-      const isMinusSpot = [40, 50, 55].includes(codeNum);
-      b.style.borderColor = active
-        ? isMinusSpot
-          ? TROUBLE_TEXT_COLOR
-          : 'var(--primary)'
-        : 'var(--border)';
-      b.style.background = active ? 'var(--primary-soft)' : '#fff';
-      b.style.color = isMinusSpot
-        ? TROUBLE_TEXT_COLOR
-        : active
-        ? 'var(--primary)'
-        : 'var(--text-main)';
-      b.style.fontWeight = isMinusSpot || active ? '700' : '600';
-    });
-
+  const syncSpotHighlight = () => {
     container.querySelectorAll('.btn-zone-tab').forEach((b) => {
       const active = state.shotDraftZone != null && Number(b.dataset.zone) === Number(state.shotDraftZone);
       b.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
@@ -2584,97 +2717,174 @@ async function renderRoundTab(container) {
     });
   };
 
-  container.querySelectorAll('.btn-spot-base').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const code = Number(btn.dataset.code);
-      if (state.draftSpot === code) {
-        state.draftSpot = null;
-        state.shotDraftZone = null;
-        state.shotDraftGridPos = null;
-        if (spotInput) spotInput.value = '';
-        if (spotPreview) {
-          spotPreview.style.color = 'var(--text-sub)';
-          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
-        }
-        syncSpotHighlight('');
-        return;
+  const syncSpotSummary = (codeStr) => {
+    const codeNum = codeStr !== '' ? Number(codeStr) : null;
+    if (spotPreview) {
+      if (codeNum != null) {
+        spotPreview.style.color = [40, 50, 55].includes(codeNum) ? TROUBLE_TEXT_COLOR : 'var(--primary)';
+        spotPreview.textContent = getResultSpotLabel(codeNum);
+      } else {
+        spotPreview.style.color = 'var(--text-sub)';
+        spotPreview.textContent = '낙하 위치를 선택해 주세요';
       }
-      state.draftSpot = code;
+    }
+    if (btnOpenSpotModal) {
+      btnOpenSpotModal.style.borderColor = codeNum != null ? 'var(--primary)' : 'var(--border)';
+      btnOpenSpotModal.style.background = codeNum != null ? 'var(--primary-soft)' : '#fff';
+    }
+  };
+
+  document.getElementById('btn-open-spot-modal')?.addEventListener('click', () => {
+    const curSpot = spotInput?.value || '';
+    if (curSpot && RESULT_SPOT_BASE[Number(curSpot)]) {
+      if (spotBaseSel) spotBaseSel.value = curSpot;
       state.shotDraftZone = null;
       state.shotDraftGridPos = null;
-      if (spotInput) spotInput.value = String(code);
-      if (spotPreview) {
-        spotPreview.style.color = [40, 50, 55].includes(code) ? TROUBLE_TEXT_COLOR : 'var(--primary)';
-        spotPreview.textContent = `선택됨: ${getResultSpotLabel(code)}`;
+      if (spotModalPreview) {
+        spotModalPreview.style.color = [40, 50, 55].includes(Number(curSpot)) ? TROUBLE_TEXT_COLOR : 'var(--primary)';
+        spotModalPreview.textContent = `선택됨: ${getResultSpotLabel(curSpot)}`;
       }
-      syncSpotHighlight(code);
-    });
+    } else if (curSpot) {
+      if (spotBaseSel) spotBaseSel.value = '';
+      syncSpotDraftStateFromCode(curSpot);
+      if (spotModalPreview) {
+        spotModalPreview.style.color = 'var(--primary)';
+        spotModalPreview.textContent = `선택됨: ${getResultSpotLabel(curSpot)}`;
+      }
+    } else {
+      if (spotBaseSel) spotBaseSel.value = '';
+      if (spotModalPreview) {
+        spotModalPreview.style.color = 'var(--text-sub)';
+        spotModalPreview.textContent = '일반 구역 또는 그린 주변 위치를 선택해 주세요.';
+      }
+    }
+    syncSpotHighlight();
+    if (spotModal) spotModal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-close-spot-modal')?.addEventListener('click', () => {
+    if (spotModal) spotModal.style.display = 'none';
+  });
+  spotModal?.addEventListener('click', (e) => {
+    if (e.target === spotModal) spotModal.style.display = 'none';
+  });
+
+  spotBaseSel?.addEventListener('change', () => {
+    const val = spotBaseSel.value;
+    if (val) {
+      state.shotDraftZone = null;
+      state.shotDraftGridPos = null;
+      state.draftSpot = Number(val);
+      if (spotModalPreview) {
+        spotModalPreview.style.color = [40, 50, 55].includes(Number(val)) ? TROUBLE_TEXT_COLOR : 'var(--primary)';
+        spotModalPreview.textContent = `선택됨: ${getResultSpotLabel(val)}`;
+      }
+    } else {
+      state.draftSpot = null;
+      if (spotModalPreview) {
+        spotModalPreview.style.color = 'var(--text-sub)';
+        spotModalPreview.textContent = '일반 구역 또는 그린 주변 위치를 선택해 주세요.';
+      }
+    }
+    syncSpotHighlight();
   });
 
   container.querySelectorAll('.btn-zone-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       const zCode = Number(btn.dataset.zone);
+      if (spotBaseSel) spotBaseSel.value = '';
       state.shotDraftZone = state.shotDraftZone === zCode ? null : zCode;
       if (state.shotDraftZone != null && state.shotDraftGridPos != null) {
         const combined = state.shotDraftZone + state.shotDraftGridPos;
         state.draftSpot = combined;
-        if (spotInput) spotInput.value = String(combined);
-        if (spotPreview) {
-          spotPreview.style.color = 'var(--primary)';
-          spotPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
+        if (spotModalPreview) {
+          spotModalPreview.style.color = 'var(--primary)';
+          spotModalPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
         }
-        syncSpotHighlight(combined);
       } else if (state.shotDraftZone != null) {
         state.draftSpot = null;
-        if (spotInput) spotInput.value = '';
-        if (spotPreview) {
-          spotPreview.style.color = '#d97706';
-          spotPreview.textContent = `${RESULT_SPOT_ZONES[state.shotDraftZone]} 선택됨 → 아래 3x3 세부 위치를 눌러주세요`;
+        if (spotModalPreview) {
+          spotModalPreview.style.color = '#d97706';
+          spotModalPreview.textContent = `${RESULT_SPOT_ZONES[state.shotDraftZone]} 선택됨 → 아래 3x3 세부 위치를 눌러주세요`;
         }
-        syncSpotHighlight('');
       } else {
         state.draftSpot = null;
-        if (spotInput) spotInput.value = '';
-        if (spotPreview) {
-          spotPreview.style.color = 'var(--text-sub)';
-          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
+        if (spotModalPreview) {
+          spotModalPreview.style.color = 'var(--text-sub)';
+          spotModalPreview.textContent = '일반 구역 또는 그린 주변 위치를 선택해 주세요.';
         }
-        syncSpotHighlight('');
       }
+      syncSpotHighlight();
     });
   });
 
   container.querySelectorAll('.btn-grid-cell').forEach((btn) => {
     btn.addEventListener('click', () => {
       const pos = Number(btn.dataset.pos);
+      if (spotBaseSel) spotBaseSel.value = '';
       state.shotDraftGridPos = state.shotDraftGridPos === pos ? null : pos;
       if (state.shotDraftZone != null && state.shotDraftGridPos != null) {
         const combined = state.shotDraftZone + state.shotDraftGridPos;
         state.draftSpot = combined;
-        if (spotInput) spotInput.value = String(combined);
-        if (spotPreview) {
-          spotPreview.style.color = 'var(--primary)';
-          spotPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
+        if (spotModalPreview) {
+          spotModalPreview.style.color = 'var(--primary)';
+          spotModalPreview.textContent = `선택됨: ${getResultSpotLabel(combined)}`;
         }
-        syncSpotHighlight(combined);
       } else if (state.shotDraftGridPos != null) {
         state.draftSpot = null;
-        if (spotInput) spotInput.value = '';
-        if (spotPreview) {
-          spotPreview.style.color = TROUBLE_TEXT_COLOR;
-          spotPreview.textContent = `${GRID_3X3_LABELS[state.shotDraftGridPos].split(' ')[0]} 선택됨 → GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요!`;
+        if (spotModalPreview) {
+          spotModalPreview.style.color = TROUBLE_TEXT_COLOR;
+          spotModalPreview.textContent = `${GRID_3X3_LABELS[state.shotDraftGridPos].split(' ')[0]} 선택됨 → GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요!`;
         }
-        syncSpotHighlight('');
       } else {
         state.draftSpot = null;
-        if (spotInput) spotInput.value = '';
-        if (spotPreview) {
-          spotPreview.style.color = 'var(--text-sub)';
-          spotPreview.textContent = '낙하 위치를 선택해 주세요 (선택 사항)';
+        if (spotModalPreview) {
+          spotModalPreview.style.color = 'var(--text-sub)';
+          spotModalPreview.textContent = '일반 구역 또는 그린 주변 위치를 선택해 주세요.';
         }
-        syncSpotHighlight('');
       }
+      syncSpotHighlight();
     });
+  });
+
+  document.getElementById('btn-reset-spot-modal')?.addEventListener('click', () => {
+    if (spotBaseSel) spotBaseSel.value = '';
+    state.shotDraftZone = null;
+    state.shotDraftGridPos = null;
+    state.draftSpot = null;
+    if (spotModalPreview) {
+      spotModalPreview.style.color = 'var(--text-sub)';
+      spotModalPreview.textContent = '일반 구역 또는 그린 주변 위치를 선택해 주세요.';
+    }
+    syncSpotHighlight();
+  });
+
+  document.getElementById('btn-done-spot-modal')?.addEventListener('click', () => {
+    const baseVal = spotBaseSel?.value || '';
+    if (baseVal) {
+      state.draftSpot = Number(baseVal);
+      if (spotInput) spotInput.value = baseVal;
+      syncSpotSummary(baseVal);
+      if (spotModal) spotModal.style.display = 'none';
+      return;
+    }
+    if (state.shotDraftGridPos != null && state.shotDraftZone == null) {
+      showToast('GS 벙커·그린·프린지·GS 러프 중 구역을 선택해 주세요.');
+      return;
+    }
+    if (state.shotDraftZone != null && state.shotDraftGridPos == null) {
+      showToast('아래 3x3 세부 위치를 선택해 주세요.');
+      return;
+    }
+    if (state.shotDraftZone != null && state.shotDraftGridPos != null) {
+      const combined = String(state.shotDraftZone + state.shotDraftGridPos);
+      state.draftSpot = Number(combined);
+      if (spotInput) spotInput.value = combined;
+      syncSpotSummary(combined);
+      if (spotModal) spotModal.style.display = 'none';
+      return;
+    }
+    showToast('낙하 위치는 반드시 1개 이상 선택해야 합니다.');
   });
 
   const addShotForm = document.getElementById('add-shot-form');
@@ -2688,7 +2898,14 @@ async function renderRoundTab(container) {
       const clubVal = fd.get('club');
       if (!clubVal) {
         showToast('사용 클럽은 반드시 선택해야 저장됩니다.');
-        document.getElementById('shot-club-select')?.focus();
+        document.getElementById('btn-open-club-lie-modal')?.click();
+        return;
+      }
+
+      const spotRaw = fd.get('result_spot');
+      if (!spotRaw) {
+        showToast('낙하 위치는 반드시 1개 이상 선택해야 저장됩니다.');
+        document.getElementById('btn-open-spot-modal')?.click();
         return;
       }
 
@@ -2699,13 +2916,12 @@ async function renderRoundTab(container) {
 
       savingShot = true;
       try {
-        const spotRaw = fd.get('result_spot');
         const lieVal = fd.get('lie');
         const aimingVal = fd.get('aiming');
         const contactVal = fd.get('contact');
         const dirVal = fd.get('target_dir');
         const curveVal = fd.get('curve');
-        const spotVal = spotRaw ? Number(spotRaw) : null;
+        const spotVal = Number(spotRaw);
         const remainVal = fd.get('remain_distance') ? Number(fd.get('remain_distance')) : null;
 
         const payload = {
