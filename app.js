@@ -1847,14 +1847,16 @@ async function renderRoundTab(container) {
           }; font-size:13px; font-weight:700; cursor:pointer; opacity:${
             Number(currentCard.par) < 4 ? '0.45' : '1'
           };">
-          FIR: ${
+          ${
             Number(currentCard.par) < 4
-              ? '해당없음(Par3)'
+              ? 'FIR: 해당없음(Par3)'
+              : currentCard.fir === null || currentCard.fir === undefined
+              ? 'FIR'
               : Number(currentCard.fir) === 1
-              ? '✅ 안착'
+              ? 'FIR 성공'
               : Number(currentCard.fir) === 0
-              ? '❌ 미스'
-              : '미입력'
+              ? 'FIR 실패'
+              : 'FIR'
           }
         </button>
 
@@ -1877,13 +1879,15 @@ async function renderRoundTab(container) {
             Number(currentCard.gir) === 2 ? '#92400e' : 'inherit'
           }; font-size:12px; font-weight:700; cursor:pointer; padding:4px 6px;">
           ${
-            Number(currentCard.gir) === 1
-              ? 'GIR (P -2 : O 성공 | P -1 : -)'
+            currentCard.gir === null || currentCard.gir === undefined
+              ? 'GIR'
+              : Number(currentCard.gir) === 1
+              ? 'GIR P -2 성공'
               : Number(currentCard.gir) === 2
-              ? 'GIR (P -2 : X 실패 | P -1 : O 성공)'
+              ? 'GIR P-1 성공'
               : Number(currentCard.gir) === 0
-              ? 'GIR (P -2 : X 실패 | P -1 : X 실패)'
-              : 'GIR (P -2 : 미입력 | P -1 : 미입력)'
+              ? 'GIR 실패'
+              : 'GIR'
           }
         </button>
       </div>

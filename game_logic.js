@@ -293,12 +293,14 @@ export function deriveHoleMetricsFromShots(par, shots) {
 
   const targetOnGreenShotNo = Number(par) - 2;
   const targetGirPlusOneShotNo = Number(par) - 1;
-  let gir = 0;
+  let gir = null;
+  let maxStrokeSoFar = 0;
   for (let i = 0; i < sorted.length; i++) {
     const spot = Number(sorted[i].result_spot || 0);
     const isGreen = (spot >= 70 && spot <= 79) || spot === 99;
     const strokeCountAtMoment =
       i + 1 + sorted.slice(0, i + 1).reduce((acc, s) => acc + Number(s.penalty || 0), 0);
+    maxStrokeSoFar = strokeCountAtMoment;
     if (isGreen && strokeCountAtMoment <= targetOnGreenShotNo) {
       gir = 1;
       break;
@@ -306,6 +308,9 @@ export function deriveHoleMetricsFromShots(par, shots) {
     if (isGreen && strokeCountAtMoment <= targetGirPlusOneShotNo) {
       gir = 2;
     }
+  }
+  if (gir === null && maxStrokeSoFar >= targetGirPlusOneShotNo) {
+    gir = 0;
   }
 
   return {
