@@ -85,7 +85,7 @@ export const CLUB_CODES = {
   90: { short: 'PT', name: '퍼터' }
 };
 
-export const LIE_CODES = {
+export const START_SPOT_CODES = {
   1: '티박스 (Tee)',
   2: '페어웨이 (Fairway)',
   3: '러프 (Rough)',
@@ -96,7 +96,7 @@ export const LIE_CODES = {
   8: '트러블 / 경사 / 디봇'
 };
 
-export const SHORT_LIE_CODES = {
+export const SHORT_START_SPOT_CODES = {
   1: 'TEE',
   2: 'FW',
   3: 'RF',
@@ -313,7 +313,7 @@ export function getShortResultSpotLabel(code) {
   return SHORT_RESULT_SPOT_ZONES[num] || `#${num}`;
 }
 
-export function spotToLieCode(spotCode) {
+export function spotToStartSpotCode(spotCode) {
   if (spotCode === null || spotCode === undefined || spotCode === '') return null;
   const num = Number(spotCode);
   if (Number.isNaN(num)) return null;
@@ -328,9 +328,9 @@ export function spotToLieCode(spotCode) {
   return null;
 }
 
-export function lieToSpotCode(lieCode) {
-  if (lieCode === null || lieCode === undefined || lieCode === '') return null;
-  const num = Number(lieCode);
+export function startSpotToResultSpotCode(startSpotCode) {
+  if (startSpotCode === null || startSpotCode === undefined || startSpotCode === '') return null;
+  const num = Number(startSpotCode);
   switch (num) {
     case 1:
       return 10;

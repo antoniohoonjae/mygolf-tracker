@@ -7,7 +7,7 @@
 
 import {
   CLUB_CODES,
-  SHORT_LIE_CODES,
+  SHORT_START_SPOT_CODES,
   SHORT_AIMING_CODES,
   SHORT_CONTACT_CODES,
   SHORT_DIRECTION_CODES,
@@ -315,7 +315,7 @@ export function deriveHoleMetricsFromShots(par, shots) {
 
 export function formatShotSingleLine(shot) {
   const p = getShotFormattedParts(shot);
-  return `${p.club} | ${p.lie} | ${p.aiming} | ${p.remainDist} | ${p.contact} | ${p.dir} | ${p.curve} | ${p.spot} | ${p.penalty}`;
+  return `${p.club} | ${p.startSpot} | ${p.aiming} | ${p.remainDist} | ${p.contact} | ${p.dir} | ${p.curve} | ${p.spot} | ${p.penalty}`;
 }
 
 export function getShotFormattedParts(shot) {
@@ -323,10 +323,10 @@ export function getShotFormattedParts(shot) {
   const clubCode = shot?.club ? Number(shot.club) : null;
   const club = clubCode && CLUB_CODES[clubCode] ? CLUB_CODES[clubCode].short : dash;
 
-  const rawStartSpot = shot?.start_spot ?? shot?.lie;
-  const lieCode = rawStartSpot ? Number(rawStartSpot) : null;
-  const lie = lieCode && SHORT_LIE_CODES[lieCode] ? SHORT_LIE_CODES[lieCode] : dash;
-  const isTroubleLie = lieCode === 8;
+  const rawStartSpot = shot?.start_spot;
+  const startSpotCode = rawStartSpot ? Number(rawStartSpot) : null;
+  const startSpot = startSpotCode && SHORT_START_SPOT_CODES[startSpotCode] ? SHORT_START_SPOT_CODES[startSpotCode] : dash;
+  const isTroubleStartSpot = startSpotCode === 8;
 
   const aimingCode = shot?.aiming ? Number(shot.aiming) : null;
   const aiming =
@@ -374,8 +374,8 @@ export function getShotFormattedParts(shot) {
   return {
     shotNo: shot?.shot_no ?? '',
     club,
-    lie,
-    isTroubleLie,
+    startSpot,
+    isTroubleStartSpot,
     aiming,
     remainDist,
     contact,

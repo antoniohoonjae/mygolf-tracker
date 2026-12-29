@@ -16,7 +16,7 @@ import {
   GAME_MODES,
   WEATHER_CODES,
   CLUB_CODES,
-  LIE_CODES,
+  START_SPOT_CODES,
   AIMING_CODES,
   CONTACT_CODES,
   CONTACT_ORDER,
@@ -29,8 +29,8 @@ import {
   GRID_3X3_LABELS,
   PENALTY_CODES,
   getResultSpotLabel,
-  spotToLieCode,
-  lieToSpotCode,
+  spotToStartSpotCode,
+  startSpotToResultSpotCode,
   normalizeTeeCode
 } from './codes.js';
 
@@ -93,7 +93,7 @@ const state = {
   editingPlayerId: null,
   shotDraftZone: null,
   shotDraftGridPos: null,
-  draftLie: null,
+  draftStartSpot: null,
   draftSpot: null
 };
 
@@ -210,8 +210,8 @@ function renderColoredShotLineHtml(shot) {
       : escapeHtml(text);
 
   return `<span style="font-weight:400;"><strong>#${escapeHtml(p.shotNo)}</strong> ${escapeHtml(p.club)} | ${red(
-    p.lie,
-    p.isTroubleLie
+    p.startSpot,
+    p.isTroubleStartSpot
   )} | ${escapeHtml(p.aiming)} | ${escapeHtml(p.remainDist)} | ${red(
     p.contact,
     p.isTroubleContact
@@ -454,7 +454,7 @@ function resetShotDraft() {
   state.lastSyncedEditingShotId = null;
   state.shotDraftZone = null;
   state.shotDraftGridPos = null;
-  state.draftLie = null;
+  state.draftStartSpot = null;
   state.draftSpot = null;
 }
 
@@ -1446,13 +1446,13 @@ async function renderRoundTab(container) {
     state.lastSyncedEditingShotId = currentEditingShotId;
     if (editingShot) {
       syncSpotDraftStateFromCode(editingShot.result_spot);
-      const rawStartSpot = editingShot.start_spot ?? editingShot.lie;
-      state.draftLie = rawStartSpot != null && rawStartSpot !== '' ? Number(rawStartSpot) : null;
+      const rawStartSpot = editingShot.start_spot;
+      state.draftStartSpot = rawStartSpot != null && rawStartSpot !== '' ? Number(rawStartSpot) : null;
     } else {
       state.draftSpot = null;
       state.shotDraftZone = null;
       state.shotDraftGridPos = null;
-      state.draftLie = null;
+      state.draftStartSpot = null;
     }
   }
 
@@ -1462,14 +1462,14 @@ async function renderRoundTab(container) {
     }
   }
 
-  if (state.draftLie == null) {
-    const rawStartSpotFallback = editingShot?.start_spot ?? editingShot?.lie;
+  if (state.draftStartSpot == null) {
+    const rawStartSpotFallback = editingShot?.start_spot;
     if (editingShot && rawStartSpotFallback != null && rawStartSpotFallback !== '') {
-      state.draftLie = Number(rawStartSpotFallback);
+      state.draftStartSpot = Number(rawStartSpotFallback);
     } else if (isFirstNewShot) {
-      state.draftLie = 1;
+      state.draftStartSpot = 1;
     } else if (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '') {
-      state.draftLie = spotToLieCode(prevShot.result_spot);
+      state.draftStartSpot = spotToStartSpotCode(prevShot.result_spot);
     }
   }
 
@@ -1601,7 +1601,7 @@ async function renderRoundTab(container) {
   const frontNineHoles = holeCards.filter((h) => h.hole_no >= 1 && h.hole_no <= 9);
   const backNineHoles = holeCards.filter((h) => h.hole_no >= 10 && h.hole_no <= 18);
 
-  const lieHintHtml = isFirstNewShot
+  const startSpotHintHtml = isFirstNewShot
     ? '<span style="font-size:11px; color:var(--primary);">(첫 샷 자동 티박스)</span>'
     : prevShot
     ? '<span style="font-size:11px; color:var(--primary);">(이전 샷 연동)</span>'
@@ -2044,7 +2044,7 @@ async function renderRoundTab(container) {
 
         <form id="add-shot-form" style="display:grid; gap:8px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
           <input type="hidden" name="club" id="shot-club-input" value="${selectedClubCode != null ? selectedClubCode : ''}" />
-          <input type="hidden" name="start_spot" id="shot-lie-input" value="${state.draftLie != null ? state.draftLie : ''}" />
+          <input type="hidden" name="start_spot" id="shot-start-spot-input" value="${state.draftStartSpot != null ? state.draftStartSpot : ''}" />
           <input type="hidden" name="aiming" id="shot-aiming-input" value="${editingShot?.aiming != null ? editingShot.aiming : ''}" />
           <input type="hidden" name="contact" id="shot-contact-input" value="${editingShot?.contact != null ? editingShot.contact : ''}" />
           <input type="hidden" name="target_dir" id="shot-dir-input" value="${editingShot?.target_dir != null ? editingShot.target_dir : ''}" />
@@ -2052,11 +2052,11 @@ async function renderRoundTab(container) {
           <input type="hidden" name="result_spot" id="shot-result-spot-input" value="${initialSpot}" />
 
           <div style="display:grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap:8px; align-items:stretch;">
-            <button type="button" id="btn-open-club-lie-modal"
+            <button type="button" id="btn-open-club-start-spot-modal"
               style="width:100%; min-width:0; text-align:left; padding:9px 10px; border:1.5px solid var(--primary-light); border-radius:10px; background:#fff; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:2px;">
               <span style="font-size:11px; font-weight:700; color:var(--text-sub);">#${editingShot ? editingShot.shot_no : holeShots.length + 1} 클럽 · 라이 · 에이밍 <span style="color:var(--danger);">*클럽필수</span></span>
-              <strong id="summary-club-lie" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftLie != null && LIE_CODES[state.draftLie] ? LIE_CODES[state.draftLie].split(' ')[0] : '라이 미선택'} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
+              <strong id="summary-club-start-spot" style="font-size:13px; color:var(--text-main); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                ${selectedClubCode != null ? (CLUB_CODES[selectedClubCode]?.short || selectedClubCode) : '클럽 미선택'} · ${state.draftStartSpot != null && START_SPOT_CODES[state.draftStartSpot] ? START_SPOT_CODES[state.draftStartSpot].split(' ')[0] : '라이 미선택'} · ${editingShot?.aiming != null && AIMING_CODES[editingShot.aiming] ? AIMING_CODES[editingShot.aiming].split(' ')[0] : '에이밍 미선택'}
               </strong>
             </button>
             <div style="min-width:0; display:flex; flex-direction:column; justify-content:center;">
@@ -2117,11 +2117,11 @@ async function renderRoundTab(container) {
         </form>
 
         <!-- 모달 1: 클럽 · 라이 · 에이밍 통합 모달 -->
-        <div id="shot-club-lie-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
+        <div id="shot-club-start-spot-modal" style="display:none; position:fixed; inset:0; z-index:320; background:rgba(17,24,39,0.55); align-items:center; justify-content:center; padding:14px;">
           <div style="width:100%; max-width:420px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; padding:16px; box-shadow:0 12px 32px rgba(0,0,0,0.22); border:1px solid var(--border); display:grid; gap:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <h3 style="margin:0; font-size:16px; font-weight:800; color:var(--primary);">클럽 · 라이 · 에이밍 선택</h3>
-              <button type="button" id="btn-close-club-lie-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
+              <button type="button" id="btn-close-club-start-spot-modal" style="background:none; border:none; font-size:20px; font-weight:700; color:var(--text-sub); cursor:pointer;">×</button>
             </div>
             <div>
               <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">1) 사용 클럽 <span style="color:var(--danger);">*필수</span></label>
@@ -2131,12 +2131,12 @@ async function renderRoundTab(container) {
               </select>
             </div>
             <div>
-              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">2) 현재 라이 (Lie) ${lieHintHtml}</label>
-              <select id="shot-lie-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">2) 현재 라이 (Start Spot) ${startSpotHintHtml}</label>
+              <select id="shot-start-spot-select" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
                 <option value="">선택 안 함</option>
-                ${Object.entries(LIE_CODES)
+                ${Object.entries(START_SPOT_CODES)
                   .map(([k, v]) => {
-                    const sel = state.draftLie != null && Number(state.draftLie) === Number(k) ? 'selected' : '';
+                    const sel = state.draftStartSpot != null && Number(state.draftStartSpot) === Number(k) ? 'selected' : '';
                     return `<option value="${k}" ${sel}>${escapeHtml(v)}</option>`;
                   })
                   .join('')}
@@ -2155,8 +2155,8 @@ async function renderRoundTab(container) {
               </select>
             </div>
             <div style="display:flex; gap:8px; margin-top:4px;">
-              <button type="button" id="btn-reset-club-lie-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
-              <button type="button" id="btn-done-club-lie-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
+              <button type="button" id="btn-reset-club-start-spot-modal" class="btn btn-outline" style="flex:1; min-height:42px; font-size:13px;">초기화</button>
+              <button type="button" id="btn-done-club-start-spot-modal" class="btn btn-primary" style="flex:2.5; min-height:42px; font-size:14px; font-weight:800;">완료</button>
             </div>
           </div>
         </div>
@@ -2583,12 +2583,12 @@ async function renderRoundTab(container) {
     await renderCurrentTab();
   });
 
-  const autoDefaultLie = isFirstNewShot
+  const autoDefaultStartSpot = isFirstNewShot
     ? 1
-    : (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '' ? spotToLieCode(prevShot.result_spot) : null);
+    : (prevShot && prevShot.result_spot != null && prevShot.result_spot !== '' ? spotToStartSpotCode(prevShot.result_spot) : null);
 
   const clubHidden = document.getElementById('shot-club-input');
-  const lieHidden = document.getElementById('shot-lie-input');
+  const startSpotHidden = document.getElementById('shot-start-spot-input');
   const aimingHidden = document.getElementById('shot-aiming-input');
   const contactHidden = document.getElementById('shot-contact-input');
   const dirHidden = document.getElementById('shot-dir-input');
@@ -2607,52 +2607,52 @@ async function renderRoundTab(container) {
   };
 
   // --- 모달 1: 클럽 · 라이 · 에이밍 ---
-  const clubLieModal = document.getElementById('shot-club-lie-modal');
+  const clubStartSpotModal = document.getElementById('shot-club-start-spot-modal');
   const clubSel = document.getElementById('shot-club-select');
-  const lieSel = document.getElementById('shot-lie-select');
+  const startSpotSel = document.getElementById('shot-start-spot-select');
   const aimingSel = document.getElementById('shot-aiming-select');
-  const summaryClubLie = document.getElementById('summary-club-lie');
+  const summaryClubStartSpot = document.getElementById('summary-club-start-spot');
 
-  const syncClubLieSummary = () => {
+  const syncClubStartSpotSummary = () => {
     const cVal = clubHidden?.value || '';
-    const lVal = lieHidden?.value || '';
+    const lVal = startSpotHidden?.value || '';
     const aVal = aimingHidden?.value || '';
     const cTxt = cVal && CLUB_CODES[cVal] ? CLUB_CODES[cVal].short : '클럽 미선택';
-    const lTxt = lVal && LIE_CODES[lVal] ? LIE_CODES[lVal].split(' ')[0] : '라이 미선택';
+    const lTxt = lVal && START_SPOT_CODES[lVal] ? START_SPOT_CODES[lVal].split(' ')[0] : '라이 미선택';
     const aTxt = aVal && AIMING_CODES[aVal] ? AIMING_CODES[aVal].split(' ')[0] : '에이밍 미선택';
-    if (summaryClubLie) summaryClubLie.textContent = `${cTxt} · ${lTxt} · ${aTxt}`;
+    if (summaryClubStartSpot) summaryClubStartSpot.textContent = `${cTxt} · ${lTxt} · ${aTxt}`;
     updateDistanceUnit(cVal);
   };
 
-  document.getElementById('btn-open-club-lie-modal')?.addEventListener('click', () => {
+  document.getElementById('btn-open-club-start-spot-modal')?.addEventListener('click', () => {
     if (clubSel) clubSel.value = clubHidden?.value || '';
-    if (lieSel) lieSel.value = lieHidden?.value || (autoDefaultLie != null ? String(autoDefaultLie) : '');
+    if (startSpotSel) startSpotSel.value = startSpotHidden?.value || (autoDefaultStartSpot != null ? String(autoDefaultStartSpot) : '');
     if (aimingSel) aimingSel.value = aimingHidden?.value || '';
-    if (clubLieModal) clubLieModal.style.display = 'flex';
+    if (clubStartSpotModal) clubStartSpotModal.style.display = 'flex';
   });
-  document.getElementById('btn-close-club-lie-modal')?.addEventListener('click', () => {
-    if (clubLieModal) clubLieModal.style.display = 'none';
+  document.getElementById('btn-close-club-start-spot-modal')?.addEventListener('click', () => {
+    if (clubStartSpotModal) clubStartSpotModal.style.display = 'none';
   });
-  clubLieModal?.addEventListener('click', (e) => {
-    if (e.target === clubLieModal) clubLieModal.style.display = 'none';
+  clubStartSpotModal?.addEventListener('click', (e) => {
+    if (e.target === clubStartSpotModal) clubStartSpotModal.style.display = 'none';
   });
-  document.getElementById('btn-reset-club-lie-modal')?.addEventListener('click', () => {
+  document.getElementById('btn-reset-club-start-spot-modal')?.addEventListener('click', () => {
     if (clubSel) clubSel.value = '';
-    if (lieSel) lieSel.value = autoDefaultLie != null ? String(autoDefaultLie) : '';
+    if (startSpotSel) startSpotSel.value = autoDefaultStartSpot != null ? String(autoDefaultStartSpot) : '';
     if (aimingSel) aimingSel.value = '';
   });
-  document.getElementById('btn-done-club-lie-modal')?.addEventListener('click', () => {
+  document.getElementById('btn-done-club-start-spot-modal')?.addEventListener('click', () => {
     if (!clubSel || !clubSel.value) {
       showToast('사용 클럽은 반드시 선택해야 합니다.');
       clubSel?.focus();
       return;
     }
     if (clubHidden) clubHidden.value = clubSel.value;
-    if (lieHidden) lieHidden.value = lieSel?.value || '';
-    state.draftLie = lieSel?.value ? Number(lieSel.value) : null;
+    if (startSpotHidden) startSpotHidden.value = startSpotSel?.value || '';
+    state.draftStartSpot = startSpotSel?.value ? Number(startSpotSel.value) : null;
     if (aimingHidden) aimingHidden.value = aimingSel?.value || '';
-    syncClubLieSummary();
-    if (clubLieModal) clubLieModal.style.display = 'none';
+    syncClubStartSpotSummary();
+    if (clubStartSpotModal) clubStartSpotModal.style.display = 'none';
   });
 
   // --- 모달 2: 컨택 · 공방향 · 구질 ---
@@ -2897,7 +2897,7 @@ async function renderRoundTab(container) {
       const clubVal = fd.get('club');
       if (!clubVal) {
         showToast('사용 클럽은 반드시 선택해야 저장됩니다.');
-        document.getElementById('btn-open-club-lie-modal')?.click();
+        document.getElementById('btn-open-club-start-spot-modal')?.click();
         return;
       }
 
