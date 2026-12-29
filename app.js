@@ -3469,8 +3469,13 @@ async function renderCoursesAndPlayersTab(container) {
                       isEditingTee ? '#fef3c7' : '#fff'
                     }; border-radius:8px; margin-bottom:8px; font-size:14px; min-width:0; cursor:pointer;">
                     <div style="min-width:0;">
-                      <strong>${escapeHtml(club?.name || '')} - ${escapeHtml(course?.name || '')}</strong>
-                      <div style="color:var(--text-sub); font-size:13px;">
+                      <div style="font-weight:800; color:var(--primary); font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        ${escapeHtml(club?.name || '')}
+                      </div>
+                      <div style="color:var(--text-main); font-size:13px; font-weight:600; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        ${escapeHtml(course?.name || 'Main Course')} (${Number(course?.hole_count) || 18}H)
+                      </div>
+                      <div style="color:var(--text-sub); font-size:12px; margin-top:2px;">
                         티: ${TEE_CODES[t.tee_code]?.label || t.tee_code} · Par ${course?.par || 72} · CR ${
                   t.course_rating
                 } / SR ${t.slope_rating}
