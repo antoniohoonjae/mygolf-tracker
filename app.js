@@ -3,16 +3,12 @@
  * MyGolf Tracker 메인 컨트롤러
  * - initApp() 완료 후 초기 홈 화면 렌더링 및 하단 5개 탭(.nav-btn) 전환 핸들러 연결
  * - 완료 라운드 수정 동기화, 동반자/내 HC 자동 계산, 홀 정보 편집, 손실/리커버리 통계 로직 포함
- * - 라운드 기록 목록 카드 클릭 -> 상세 보기 진입 및 상세 보기 내부 삭제 기능 지원
  */
 
-import { GAME_MODES, WEATHER_CODES } from './codes.js';
 import {
   getAll,
   getById,
   putRecord,
-  deleteRecord,
-  recordRoundTombstone,
   updateHoleCardInfo,
   ensureRoundUid,
   initDB,
@@ -49,18 +45,6 @@ export function showToast(message, durationMs = 2400) {
 }
 
 /**
- * HTML 이스케이프 헬퍼 (XSS 방지)
- */
-function escapeHtml(val) {
-  return String(val ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-/**
  * 완료 라운드 수정 후 안전하게 동기화 await 처리
  */
 export async function handleCompletedRoundEdited(roundId) {
@@ -81,39 +65,6 @@ export async function handleCompletedRoundEdited(roundId) {
     return await syncOnRoundFinished(currentAccessToken, round.id);
   }
   return { ok: true, localOnly: true };
-}
-
-/**
- * 라운드 및 하위 hole_cards, shots 삭제 처리 (tombstone 기록 포함)
- */
-export async function deleteRoundWithCascade(roundId) {
-  const targetId = Number(roundId);
-  const round = await getById('rounds', targetId);
-  if (!round) return { ok: false, reason: 'round_not_found' };
-
-  const [holeCards, shots] = await Promise.all([
-    getAll('hole_cards'),
-    getAll('shots')
-  ]);
-
-  const targetCards = holeCards.filter((hc) => Number(hc.round_id) === targetId);
-  const targetCardIds = new Set(targetCards.map((hc) => Number(hc.id)));
-  const targetShots = shots.filter(
-    (s) => Number(s.round_id) === targetId || targetCardIds.has(Number(s.hole_card_id))
-  );
-
-  for (const s of targetShots) {
-    await deleteRecord('shots', s.id);
-  }
-  for (const hc of targetCards) {
-    await deleteRecord('hole_cards', hc.id);
-  }
-
-  const rUid = ensureRoundUid(round);
-  recordRoundTombstone(rUid);
-  await deleteRecord('rounds', targetId);
-
-  return { ok: true, roundUid: rUid };
 }
 
 /**
@@ -272,7 +223,7 @@ async function renderHomeTab(container) {
         데이터베이스가 정상적으로 초기화되었습니다.
       </p>
       <div class="grid-2" style="margin-bottom: 12px;">
-        <div><strong>플레이어</strong>: ${escapeHtml(me && me.player_name ? me.player_name : '미설정')}</div>
+        <div><strong>플레이어</strong>: ${me && me.player_name ? me.player_name : '미설정'}</div>
         <div><strong>핸디캡(HC)</strong>: ${me ? Number(me.handicap ?? 0) : 0}</div>
         <div><strong>등록 구장 수</strong>: ${courses.length}개</div>
         <div><strong>완료 라운드</strong>: ${completedRounds.length}회</div>
@@ -292,259 +243,28 @@ async function renderHomeTab(container) {
 }
 
 /**
- * 라운드 기록 상세 보기 렌더링 (삭제 버튼은 이 화면 내부에만 배치)
- */
-export async function renderRoundDetail(container, roundId) {
-  const targetId = Number(roundId);
-  const [round, courses, clubs, allCards, allShots] = await Promise.all([
-    getById('rounds', targetId),
-    getAll('course_info'),
-    getAll('club_info'),
-    getAll('hole_cards'),
-    getAll('shots')
-  ]);
-
-  if (!round) {
-    showToast('해당 라운드 기록을 찾을 수 없습니다.');
-    await renderRoundTab(container);
-    return;
-  }
-
-  const course = courses.find((c) => Number(c.id) === Number(round.course_id));
-  const club = course ? clubs.find((cl) => Number(cl.id) === Number(course.club_id)) : null;
-  const clubName = club?.club_name || club?.name || course?.course_name || course?.name || '구장 미지정';
-  const courseName = course?.course_name || course?.name || 'Main Course';
-  const statusLabel = Number(round.status) === 2 ? '완료' : '진행 중';
-  const gameModeLabel = GAME_MODES[Number(round.game_mode || 1)] || '일반 스트로크';
-  const weatherLabel = WEATHER_CODES[Number(round.weather || 1)] || '-';
-
-  const cards = allCards
-    .filter((hc) => Number(hc.round_id) === targetId)
-    .sort((a, b) => Number(a.hole_no) - Number(b.hole_no));
-
-  const cardIds = new Set(cards.map((hc) => Number(hc.id)));
-  const roundShots = allShots.filter(
-    (s) => Number(s.round_id) === targetId || cardIds.has(Number(s.hole_card_id))
-  );
-
-  let scoreSum = 0;
-  let parSum = 0;
-  let puttsSum = 0;
-  let playedCount = 0;
-
-  for (const hc of cards) {
-    parSum += Number(hc.par || 0);
-    if (hc.my_score !== null && hc.my_score !== undefined && hc.my_score !== '') {
-      scoreSum += Number(hc.my_score);
-      playedCount += 1;
-    }
-    if (hc.putts !== null && hc.putts !== undefined && hc.putts !== '') {
-      puttsSum += Number(hc.putts);
-    }
-  }
-
-  const overPar = playedCount > 0 ? scoreSum - parSum : null;
-  const overLabel =
-    overPar === null ? '-' : overPar > 0 ? `+${overPar}` : overPar === 0 ? 'E' : `${overPar}`;
-
-  const holeRowsHtml = cards.length
-    ? cards
-        .map((hc) => {
-          const sc =
-            hc.my_score !== null && hc.my_score !== undefined && hc.my_score !== ''
-              ? hc.my_score
-              : '-';
-          const pt =
-            hc.putts !== null && hc.putts !== undefined && hc.putts !== '' ? hc.putts : '-';
-          const fir = hc.par === 3 ? '-' : hc.fir === true ? 'O' : hc.fir === false ? 'X' : '-';
-          const gir = hc.gir === true ? 'O' : hc.gir === false ? 'X' : '-';
-          return `
-            <tr>
-              <td>${Number(hc.hole_no)}</td>
-              <td>${Number(hc.par || 4)}</td>
-              <td><strong>${sc}</strong></td>
-              <td>${pt}</td>
-              <td>${fir}/${gir}</td>
-              <td>${Number(hc.penalty_strokes || 0)}</td>
-            </tr>
-          `;
-        })
-        .join('')
-    : '<tr><td colspan="6" style="color: var(--text-sub);">홀 카드 기록이 없습니다.</td></tr>';
-
-  container.innerHTML = `
-    <div class="card">
-      <div class="detail-header">
-        <button type="button" class="btn btn-outline btn-sm" id="btn-back-to-list">← 목록으로</button>
-        <span class="round-status-badge ${Number(round.status) === 2 ? 'done' : 'active'}">${statusLabel}</span>
-      </div>
-      <h2 class="card-title" style="margin-top: 12px; margin-bottom: 4px;">${escapeHtml(clubName)}</h2>
-      <p style="color: var(--text-sub); margin: 0 0 12px 0; font-size: 14px;">
-        ${escapeHtml(round.round_date || '날짜 미지정')} ${escapeHtml(round.start_time || '')} · ${escapeHtml(courseName)} · ${escapeHtml(gameModeLabel)}
-      </p>
-
-      <div class="grid-3" style="margin-bottom: 12px;">
-        <div class="summary-box">
-          <div class="summary-label">스코어</div>
-          <div class="summary-value">${playedCount > 0 ? scoreSum : '-'}</div>
-        </div>
-        <div class="summary-box">
-          <div class="summary-label">오버파</div>
-          <div class="summary-value">${overLabel}</div>
-        </div>
-        <div class="summary-box">
-          <div class="summary-label">퍼트 / 샷</div>
-          <div class="summary-value">${puttsSum || '-'} / ${roundShots.length}</div>
-        </div>
-      </div>
-
-      <div class="detail-meta">
-        <div><strong>날씨</strong>: ${escapeHtml(weatherLabel)}</div>
-        <div><strong>Par 합계</strong>: ${parSum || '-'}</div>
-        <div><strong>플레이 핸디</strong>: ${Number(round.my_handi ?? 0)}</div>
-        ${round.memo ? `<div style="grid-column: 1 / -1;"><strong>메모</strong>: ${escapeHtml(round.memo)}</div>` : ''}
-      </div>
-
-      <div class="table-wrap" style="margin-top: 14px;">
-        <table class="score-table">
-          <thead>
-            <tr>
-              <th>홀</th>
-              <th>Par</th>
-              <th>타수</th>
-              <th>퍼트</th>
-              <th>FIR/GIR</th>
-              <th>벌타</th>
-            </tr>
-          </thead>
-          <tbody>${holeRowsHtml}</tbody>
-        </table>
-      </div>
-
-      <div class="detail-actions">
-        <button type="button" class="btn btn-danger btn-block" id="btn-delete-round">
-          이 라운드 기록 삭제
-        </button>
-      </div>
-    </div>
-  `;
-
-  const btnBack = container.querySelector('#btn-back-to-list');
-  if (btnBack) {
-    btnBack.addEventListener('click', () => renderRoundTab(container));
-  }
-
-  const btnDelete = container.querySelector('#btn-delete-round');
-  if (btnDelete) {
-    btnDelete.addEventListener('click', async () => {
-      const ok = window.confirm(
-        `${clubName} (${round.round_date || '날짜 미지정'}) 라운드 기록을 삭제하시겠습니까?\n삭제 후에는 복구할 수 없습니다.`
-      );
-      if (!ok) return;
-
-      await deleteRoundWithCascade(targetId);
-      showToast('라운드 기록이 삭제되었습니다.');
-      await renderRoundTab(container);
-    });
-  }
-}
-
-/**
- * 스코어카드 탭 렌더링 (목록 카드 클릭 -> 상세 보기, 목록에는 삭제 버튼 미노출)
+ * 스코어카드 탭 렌더링
  */
 async function renderRoundTab(container) {
-  const [rounds, courses, clubs, holeCards] = await Promise.all([
-    getAll('rounds'),
-    getAll('course_info'),
-    getAll('club_info'),
-    getAll('hole_cards')
-  ]);
-
-  rounds.sort((a, b) => {
-    const ka = `${a.round_date || ''} ${a.start_time || ''}`;
-    const kb = `${b.round_date || ''} ${b.start_time || ''}`;
-    return kb.localeCompare(ka);
-  });
-
-  const courseById = new Map(courses.map((c) => [Number(c.id), c]));
-  const clubById = new Map(clubs.map((cl) => [Number(cl.id), cl]));
-  const cardsByRound = new Map();
-  for (const hc of holeCards) {
-    const rid = Number(hc.round_id);
-    if (!cardsByRound.has(rid)) cardsByRound.set(rid, []);
-    cardsByRound.get(rid).push(hc);
-  }
+  const rounds = await getAll('rounds');
+  rounds.sort((a, b) => String(b.round_date || '').localeCompare(String(a.round_date || '')));
 
   const rowsHtml = rounds.length
     ? rounds
         .map((r) => {
-          const course = courseById.get(Number(r.course_id));
-          const club = course ? clubById.get(Number(course.club_id)) : null;
-          const clubName =
-            club?.club_name || club?.name || course?.course_name || course?.name || '구장 미지정';
-          const courseName = course?.course_name || course?.name || 'Main Course';
-          const cards = cardsByRound.get(Number(r.id)) || [];
-          const holeCount = cards.length || Number(course?.hole_count || 18);
-          let scoreSum = 0;
-          let parSum = 0;
-          let playedHoles = 0;
-          for (const hc of cards) {
-            parSum += Number(hc.par || 0);
-            if (hc.my_score !== null && hc.my_score !== undefined && hc.my_score !== '') {
-              scoreSum += Number(hc.my_score);
-              playedHoles += 1;
-            }
-          }
-          const scoreDisplay = playedHoles > 0 ? String(scoreSum) : '-';
-          const handiDisplay =
-            r.my_handi !== null && r.my_handi !== undefined ? Number(r.my_handi) : '-';
           const statusLabel = Number(r.status) === 2 ? '완료' : '진행 중';
-          const statusClass = Number(r.status) === 2 ? 'done' : 'active';
-          const gameModeLabel = GAME_MODES[Number(r.game_mode || 1)] || '일반 스트로크';
-
-          return `
-            <button type="button" class="round-card" data-round-id="${Number(r.id)}">
-              <div class="round-card-top">
-                <span class="round-date">${escapeHtml(r.round_date || '날짜 미지정')} ${escapeHtml(r.start_time || '')}</span>
-                <span class="round-status-badge ${statusClass}">${statusLabel}</span>
-              </div>
-              <div class="round-card-main">
-                <span class="round-club-name">${escapeHtml(clubName)}</span>
-                <span class="round-score-wrap">
-                  <strong class="round-score">${scoreDisplay}/${handiDisplay}</strong>
-                  <span class="round-chevron" aria-hidden="true">›</span>
-                </span>
-              </div>
-              <div class="round-card-meta">
-                ${escapeHtml(courseName)} / ${holeCount}홀 / Par ${parSum || 72} / ${escapeHtml(gameModeLabel)}
-              </div>
-            </button>
-          `;
+          return `<li>${r.round_date || '날짜 미지정'} (${statusLabel})</li>`;
         })
         .join('')
-    : '<p style="color: var(--text-sub); margin: 0;">저장된 라운드 기록이 없습니다.</p>';
+    : '<li>저장된 라운드 기록이 없습니다.</li>';
 
   container.innerHTML = `
     <div class="card">
-      <h2 class="card-title">라운드 기록 목록 (${rounds.length}건)</h2>
-      <div class="round-list" id="round-list-container">
-        ${rowsHtml}
-      </div>
+      <h2 class="card-title">스코어카드</h2>
+      <p style="color: var(--text-sub); margin: 0 0 10px 0;">저장된 라운드 목록입니다.</p>
+      <ul style="margin: 0; padding-left: 18px;">${rowsHtml}</ul>
     </div>
   `;
-
-  const listEl = container.querySelector('#round-list-container');
-  if (listEl) {
-    listEl.addEventListener('click', (event) => {
-      const cardBtn = event.target.closest('.round-card[data-round-id]');
-      if (!cardBtn) return;
-      const roundId = cardBtn.dataset.roundId;
-      renderRoundDetail(container, roundId).catch((err) => {
-        console.error('[App] 라운드 상세 보기 오류:', err);
-        showToast('라운드 상세 정보를 불러오는 중 오류가 발생했습니다.');
-      });
-    });
-  }
 }
 
 /**
