@@ -4365,6 +4365,12 @@ async function renderStatsTab(container) {
   const recent5Shots = allShots.filter((s) => recent5CardIds.has(Number(s.hole_card_id)));
 
   const overall = calculateRoundStats(allCards);
+  const girP1Hits = allCards.filter((hc) => Number(hc.gir) === 2).length;
+  const girP1Opportunities = Math.max(0, overall.gir.opportunities - overall.gir.hits);
+  const girP1Rate =
+    girP1Opportunities > 0
+      ? ((girP1Hits / girP1Opportunities) * 100).toFixed(2)
+      : '-';
   const shotStats = analyzeShotTendencies(allShots, recent10Shots, recent5Shots);
 
   const avg18Score =
@@ -4537,8 +4543,16 @@ async function renderStatsTab(container) {
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
-            <strong style="font-size:20px;">${overall.gir.rate ?? '-'}%</strong>
-            <div style="font-size:11px; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</div>
+            <div style="display:flex; justify-content:center; align-items:flex-start; gap:8px; margin-top:2px;">
+              <div style="display:flex; flex-direction:column; align-items:center;">
+                <strong style="font-size:20px; line-height:1.2;">${overall.gir.rate ?? '-'}%</strong>
+                <div style="font-size:11px; color:var(--text-sub);">${overall.gir.hits}/${overall.gir.opportunities}</div>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:center;">
+                <span style="font-size:13px; font-weight:400; color:var(--text-main); line-height:24px;">(P-1 ${girP1Rate}%)</span>
+                <div style="font-size:11px; color:var(--text-sub);">(${girP1Hits}/${girP1Opportunities})</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
