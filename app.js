@@ -4404,36 +4404,46 @@ async function renderStatsTab(container) {
 
   // 트러블 컨택 코드 (뒷땅·탑핑·스카이·생크·약뒷땅·약탑핑·덜맞음)
   const TROUBLE_CONTACT_LABELS = ['뒷땅', '탑핑', '스카이', '생크', '약뒷땅', '약탑핑', '덜맞음'];
-  const isTroubleContactShot = (s) => {
+  const getTroubleContactType = (s) => {
     const label = s?.contact != null ? CONTACT_CODES[s.contact] : '';
-    return label ? TROUBLE_CONTACT_LABELS.some((k) => label.includes(k)) : false;
+    if (!label) return null;
+    if (label.includes('뒷땅')) return 'fat';
+    if (label.includes('탑핑')) return 'top';
+    if (TROUBLE_CONTACT_LABELS.some((k) => label.includes(k))) return 'other';
+    return null;
   };
 
   // 라이(경사)별 컨택 품질 집계: 강도 약함(2) 제외 -> 중간(3), 강함(4)만 포함
   const calcSlopeTroubleStats = (shotsArr) => {
     const buckets = {
-      d1_2: { key: 'd1_2', label: SLOPE_DIR_BALL_FEET[2] || '발낮음', total: 0, trouble: 0 },
-      d1_3: { key: 'd1_3', label: SLOPE_DIR_BALL_FEET[3] || '발높음', total: 0, trouble: 0 },
-      d2_2: { key: 'd2_2', label: SLOPE_DIR_LEFT_RIGHT[2] || '좌높음', total: 0, trouble: 0 },
-      d2_3: { key: 'd2_3', label: SLOPE_DIR_LEFT_RIGHT[3] || '우높음', total: 0, trouble: 0 }
+      d1_2: { key: 'd1_2', label: SLOPE_DIR_BALL_FEET[2] || '발낮음', total: 0, trouble: 0, fat: 0, top: 0, other: 0 },
+      d1_3: { key: 'd1_3', label: SLOPE_DIR_BALL_FEET[3] || '발높음', total: 0, trouble: 0, fat: 0, top: 0, other: 0 },
+      d2_2: { key: 'd2_2', label: SLOPE_DIR_LEFT_RIGHT[2] || '좌높음', total: 0, trouble: 0, fat: 0, top: 0, other: 0 },
+      d2_3: { key: 'd2_3', label: SLOPE_DIR_LEFT_RIGHT[3] || '우높음', total: 0, trouble: 0, fat: 0, top: 0, other: 0 }
     };
 
     for (const s of shotsArr || []) {
       const { d1, s1, d2, s2 } = parseSlopeCode(s.slope_code);
-      const trouble = isTroubleContactShot(s);
+      const tType = getTroubleContactType(s);
 
       if ((d1 === 2 || d1 === 3) && (s1 === 3 || s1 === 4)) {
         const b = buckets[`d1_${d1}`];
         if (b) {
           b.total += 1;
-          if (trouble) b.trouble += 1;
+          if (tType) {
+            b.trouble += 1;
+            b[tType] += 1;
+          }
         }
       }
       if ((d2 === 2 || d2 === 3) && (s2 === 3 || s2 === 4)) {
         const b = buckets[`d2_${d2}`];
         if (b) {
           b.total += 1;
-          if (trouble) b.trouble += 1;
+          if (tType) {
+            b.trouble += 1;
+            b[tType] += 1;
+          }
         }
       }
     }
@@ -4445,6 +4455,7 @@ async function renderStatsTab(container) {
   const slopeRecent5 = calcSlopeTroubleStats(recent5Shots);
   const slopeOrder = ['d1_2', 'd1_3', 'd2_2', 'd2_3'];
   const fmtSlopePct = (b) => (b && b.total > 0 ? `${((b.trouble / b.total) * 100).toFixed(1)}%` : '-');
+  const fmtSubPct = (count, total) => (total > 0 ? `${((count / total) * 100).toFixed(1)}%` : '-');
 
   const distItems = [
     { label: '이글 이상', count: overall.distribution.eagleOrBetter, color: '#eab308' },
@@ -4648,10 +4659,26 @@ async function renderStatsTab(container) {
                 .map((key) => {
                   const a = slopeAll[key];
                   return `
-                  <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
-                    <div style="font-size:11px; color:var(--text-sub);">${escapeHtml(a.label)}</div>
-                    <strong style="color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
-                    <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
+                  <div style="background:#fff; padding:6px 4px; border-radius:6px; border:1px solid var(--border); display:flex; flex-direction:column; gap:4px;">
+                    <div>
+                      <div style="font-size:11px; font-weight:700; color:var(--text-main);">${escapeHtml(a.label)}</div>
+                      <strong style="font-size:13px; color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
+                      <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
+                    </div>
+                    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:2px; border-top:1px solid var(--border); padding-top:4px; font-size:9.5px; line-height:1.25;">
+                      <div style="min-width:0;">
+                        <div style="color:var(--text-sub);">뒷땅</div>
+                        <strong style="color:${a.fat > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.fat, a.total)}</strong>
+                      </div>
+                      <div style="min-width:0; border-left:1px solid var(--border); border-right:1px solid var(--border);">
+                        <div style="color:var(--text-sub);">탑핑</div>
+                        <strong style="color:${a.top > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.top, a.total)}</strong>
+                      </div>
+                      <div style="min-width:0;">
+                        <div style="color:var(--text-sub);">그외</div>
+                        <strong style="color:${a.other > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.other, a.total)}</strong>
+                      </div>
+                    </div>
                   </div>
                 `;
                 })
