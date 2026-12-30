@@ -90,7 +90,7 @@ import {
 const state = {
   currentTab: 'home',
   roundViewMode: 'list', // 'list' | 'detail' (스코어카드 2단계 흐름)
-  statsView: 'stats', // 'stats' | 'bag' 분리
+  syncView: 'drive', // 'drive' | 'profile' 분리
   coursesView: 'courses', // 'courses' | 'players' 분리
   activeRoundId: null,
   selectedHoleNo: 1,
@@ -908,7 +908,7 @@ async function renderHomeTab(container) {
       e.preventDefault();
       if (submitting) return;
       if (isMyInfoMissing) {
-        showToast('구장 & 동반자 탭에서 내 정보를 먼저 입력해 주세요.');
+        showToast('설정 > 내 정보 탭에서 내 정보를 먼저 입력해 주세요.');
         return;
       }
       const fd = new FormData(e.target);
@@ -3193,7 +3193,6 @@ async function renderCoursesAndPlayersTab(container) {
   ]);
 
   const me = players.find((p) => Number(p.id) === 1);
-  const myAvgHandicap = computeMyAvgHandicap(rounds, allHoleCards, me);
   const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
 
   const editingPlayer =
@@ -3240,7 +3239,7 @@ async function renderCoursesAndPlayersTab(container) {
         ⛳ 구장 관리
       </button>
       <button type="button" id="btn-view-players" class="btn ${state.coursesView === 'players' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
-        👥 동반자 & 내 정보
+        🤝 동반자
       </button>
     </div>
   `;
@@ -3248,43 +3247,6 @@ async function renderCoursesAndPlayersTab(container) {
   container.innerHTML = `
     ${coursesSwitcherHtml}
     ${state.coursesView === 'players' ? `
-    <div class="card">
-      <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡</span></h2>
-      <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
-        <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
-          style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-        <input type="number" step="1" name="handicap" value="${myAvgHandicap}" placeholder="평균 타수" required
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-        <select name="default_tee" aria-label="출발 티박스"
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          <option value="" ${!me?.default_tee ? 'selected' : ''}>출발티</option>
-          ${TEE_ORDER.filter((k) => TEE_CODES[k])
-            .map(
-              (k) =>
-                `<option value="${k}" ${Number(me?.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
-            )
-            .join('')}
-        </select>
-        <select name="gender" aria-label="성별"
-          style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-          <option value="" ${!me?.gender ? 'selected' : ''}>성별</option>
-          ${Object.entries(GENDER_CODES)
-            .map(
-              ([k, v]) =>
-                `<option value="${k}" ${String(me?.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
-            )
-            .join('')}
-        </select>
-        <button type="submit" id="btn-save-my-profile" class="btn btn-secondary" ${
-          !getPlayerRawName(me) ? 'disabled' : ''
-        } style="grid-column: span 2; width:100%; min-width:0; min-height:42px; ${
-          !getPlayerRawName(me) ? 'opacity:0.5; cursor:not-allowed;' : ''
-        }">
-          내 정보 저장
-        </button>
-      </form>
-    </div>
-
     <div class="card" id="companion-manager-card">
       <h2 class="card-title"><span>👥 동반자 등록 및 목록 (${companions.length}명)</span></h2>
       <form id="add-player-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; margin-bottom:12px; min-width:0;">
@@ -3656,17 +3618,6 @@ async function renderCoursesAndPlayersTab(container) {
     await renderCurrentTab();
   });
 
-  const myNameInputEl = document.getElementById('my-player-name-input');
-  const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
-  const syncMyProfileBtnState = () => {
-    if (!myNameInputEl || !saveMyProfileBtn) return;
-    const empty = !myNameInputEl.value.trim();
-    saveMyProfileBtn.disabled = empty;
-    saveMyProfileBtn.style.opacity = empty ? '0.5' : '1';
-    saveMyProfileBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
-  };
-  myNameInputEl?.addEventListener('input', syncMyProfileBtnState);
-
   const addPlayerNameInputEl = document.getElementById('add-player-name-input');
   const addPlayerBtn = document.getElementById('btn-add-player');
   const syncAddPlayerBtnState = () => {
@@ -3677,22 +3628,6 @@ async function renderCoursesAndPlayersTab(container) {
     addPlayerBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
   };
   addPlayerNameInputEl?.addEventListener('input', syncAddPlayerBtnState);
-
-  document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const fullName = String(fd.get('player_name') || '').trim();
-    if (!fullName) return;
-    await putRecord('player_info', {
-      id: 1,
-      player_name: fullName,
-      handicap: Number(fd.get('handicap')),
-      default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
-      gender: String(fd.get('gender') || '')
-    });
-    showToast('내 프로필 정보가 저장되었습니다.');
-    await renderCurrentTab();
-  });
 
   document.getElementById('add-player-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -4459,10 +4394,6 @@ async function renderStatsTab(container) {
     { label: '트리플 이상', count: overall.distribution.tripleOrWorse, color: '#1f2937' }
   ];
 
-  const sortedBag = [...myBag].sort((a, b) => a.club_code - b.club_code);
-  const totalOwnedCount = sortedBag.length;
-  const activeSelectedCount = sortedBag.filter((item) => Number(item.is_active) === 1).length;
-
   const renderFreqList = (items, emptyMsg) => {
     if (!items || items.length === 0) {
       return `<p style="font-size:13px; color:var(--text-sub); margin:0;">${emptyMsg}</p>`;
@@ -4485,80 +4416,7 @@ async function renderStatsTab(container) {
     `;
   };
 
-  const switcherHtml = `
-    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px;">
-      <button type="button" id="btn-view-stats" class="btn ${state.statsView === 'stats' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
-        📊 통계 보기
-      </button>
-      <button type="button" id="btn-view-bag" class="btn ${state.statsView === 'bag' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
-        🎒 내 가방 설정
-      </button>
-    </div>
-  `;
-
-  if (state.statsView === 'bag') {
-    container.innerHTML = `
-      ${switcherHtml}
-      <div class="card">
-        <h2 class="card-title">
-          <span>🎒 내 가방 설정</span>
-          <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
-            보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
-          </span>
-        </h2>
-        <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
-          체크된 클럽만 스코어카드 샷 입력 목록에 표시됩니다. 모델명이나 캐리 거리를 수정한 뒤 저장하세요.
-        </p>
-
-        <div style="display:grid; gap:8px; margin-bottom:12px;">
-          ${sortedBag
-            .map((item) => {
-              const codeInfo = CLUB_CODES[item.club_code];
-              return `
-                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 84px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
-                  Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
-                }; min-width:0;">
-                  <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
-                Number(item.is_active) === 1 ? 'checked' : ''
-              } style="width:18px; height:18px;" />
-                  <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
-                  <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
-                item.brand_model || ''
-              )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
-                  <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
-                item.carry_distance ?? 0
-              }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
-                  <button type="button" class="btn-del-bag" data-id="${item.id}"
-                    style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
-
-        <button type="button" class="btn btn-primary btn-block" id="btn-save-bag" style="margin-bottom:12px;">
-          💾 골프백 변경사항 저장
-        </button>
-
-        <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
-          <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
-            ${Object.entries(CLUB_CODES)
-              .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
-              .join('')}
-          </select>
-          <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
-            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-          <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
-            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-          <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
-            + 내 골프백에 클럽 추가
-          </button>
-        </form>
-      </div>
-    `;
-  } else {
-    container.innerHTML = `
-      ${switcherHtml}
+  container.innerHTML = `
       <div class="card">
         <h2 class="card-title"><span>📊 통산 핵심 지표 (${rounds.length} 라운딩 · ${overall.playedHoles}홀${
           rawRounds.length > rounds.length
@@ -4720,95 +4578,244 @@ async function renderStatsTab(container) {
         ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
       </div>
     `;
-  }
-
-  document.getElementById('btn-view-stats')?.addEventListener('click', async () => {
-    state.statsView = 'stats';
-    await renderCurrentTab();
-  });
-
-  document.getElementById('btn-view-bag')?.addEventListener('click', async () => {
-    state.statsView = 'bag';
-    await renderCurrentTab();
-  });
-
-  container.querySelectorAll('.bag-active-chk').forEach((chk) => {
-    chk.addEventListener('change', () => {
-      const checkedCount = container.querySelectorAll('.bag-active-chk:checked').length;
-      const summaryEl = document.getElementById('bag-count-summary');
-      if (summaryEl) {
-        summaryEl.textContent = `보유 ${totalOwnedCount}개 / 선택 ${checkedCount}개`;
-      }
-      const rowEl = chk.closest('div');
-      if (rowEl) {
-        rowEl.style.background = chk.checked ? '#fff' : 'var(--bg)';
-      }
-    });
-  });
-
-  document.getElementById('btn-save-bag')?.addEventListener('click', async () => {
-    const saveBtn = document.getElementById('btn-save-bag');
-    if (saveBtn) saveBtn.disabled = true;
-    try {
-      const nowIso = new Date().toISOString();
-      for (const item of sortedBag) {
-        const chk = container.querySelector(`.bag-active-chk[data-id="${item.id}"]`);
-        const modelInp = container.querySelector(`.bag-model-inp[data-id="${item.id}"]`);
-        const distInp = container.querySelector(`.bag-dist-inp[data-id="${item.id}"]`);
-        const nextModel = modelInp ? modelInp.value.trim() : item.brand_model;
-        const nextItem = {
-          ...item,
-          is_active: chk?.checked ? 1 : 0,
-          brand_model: nextModel,
-          carry_distance: distInp ? Number(distInp.value || 0) : item.carry_distance
-        };
-
-        const oldKey = getMasterKey('my_bag', item);
-        const newKey = getMasterKey('my_bag', nextItem);
-        if (oldKey && newKey && oldKey !== newKey) {
-          recordMasterTombstone('my_bag', oldKey, nowIso);
-        }
-
-        await putRecord('my_bag', nextItem);
-      }
-      showToast('내 골프백 구성이 저장되었습니다.');
-      await renderCurrentTab();
-    } finally {
-      if (saveBtn) saveBtn.disabled = false;
-    }
-  });
-
-  document.getElementById('add-bag-club-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    await addRecord('my_bag', {
-      club_code: Number(fd.get('club_code')),
-      brand_model: String(fd.get('brand_model') || '').trim(),
-      carry_distance: Number(fd.get('carry_distance') || 0),
-      is_active: 1
-    });
-    showToast('골프백에 새 클럽이 추가되었습니다.');
-    await renderCurrentTab();
-  });
-
-  container.querySelectorAll('.btn-del-bag').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      if (!confirm('이 클럽을 골프백에서 삭제하시겠습니까?')) return;
-      const targetId = Number(btn.dataset.id);
-      const targetBag = await getById('my_bag', targetId);
-      if (targetBag) {
-        const bKey = getMasterKey('my_bag', targetBag);
-        if (bKey) recordMasterTombstone('my_bag', bKey, new Date().toISOString());
-      }
-      await deleteRecord('my_bag', targetId);
-      showToast('클럽이 삭제되었습니다.');
-      await renderCurrentTab();
-    });
-  });
 }
 
-// 드라이브 탭: 연결/동기화 상태, 대기 큐 경고, 로컬 JSON 백업/복원, 선택형/전체 초기화
+// 설정(구 드라이브) 탭: 드라이브 동기화 + 내 정보(내 프로필 & 기본 핸디캡 + 내 가방 설정)
 async function renderDriveSyncTab(container) {
+  const syncSwitcherHtml = `
+    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:8px; margin-bottom:12px;">
+      <button type="button" id="btn-view-sync-drive" class="btn ${state.syncView === 'drive' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        ☁️ 드라이브
+      </button>
+      <button type="button" id="btn-view-sync-profile" class="btn ${state.syncView === 'profile' ? 'btn-primary' : 'btn-outline'}" style="min-height:42px;">
+        👤 내 정보
+      </button>
+    </div>
+  `;
+
+  if (state.syncView === 'profile') {
+    const [players, rounds, allHoleCards, myBag] = await Promise.all([
+      getAll('player_info'),
+      getAll('rounds'),
+      getAll('hole_cards'),
+      getAll('my_bag')
+    ]);
+    const me = players.find((p) => Number(p.id) === 1);
+    const myAvgHandicap = computeMyAvgHandicap(rounds, allHoleCards, me);
+    const sortedBag = [...myBag].sort((a, b) => a.club_code - b.club_code);
+    const totalOwnedCount = sortedBag.length;
+    const activeSelectedCount = sortedBag.filter((item) => Number(item.is_active) === 1).length;
+
+    container.innerHTML = `
+      ${syncSwitcherHtml}
+      <div class="card">
+        <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡</span></h2>
+        <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
+          <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
+            style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
+          <input type="number" step="1" name="handicap" value="${myAvgHandicap}" placeholder="평균 타수" required
+            style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
+          <select name="default_tee" aria-label="출발 티박스"
+            style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <option value="" ${!me?.default_tee ? 'selected' : ''}>출발티</option>
+            ${TEE_ORDER.filter((k) => TEE_CODES[k])
+              .map(
+                (k) =>
+                  `<option value="${k}" ${Number(me?.default_tee || 0) === Number(k) ? 'selected' : ''}>${escapeHtml(TEE_CODES[k].label)}</option>`
+              )
+              .join('')}
+          </select>
+          <select name="gender" aria-label="성별"
+            style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+            <option value="" ${!me?.gender ? 'selected' : ''}>성별</option>
+            ${Object.entries(GENDER_CODES)
+              .map(
+                ([k, v]) =>
+                  `<option value="${k}" ${String(me?.gender || '') === k ? 'selected' : ''}>${escapeHtml(v)}</option>`
+              )
+              .join('')}
+          </select>
+          <button type="submit" id="btn-save-my-profile" class="btn btn-secondary" ${
+            !getPlayerRawName(me) ? 'disabled' : ''
+          } style="grid-column: span 2; width:100%; min-width:0; min-height:42px; ${
+            !getPlayerRawName(me) ? 'opacity:0.5; cursor:not-allowed;' : ''
+          }">
+            내 정보 저장
+          </button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">
+          <span>🎒 내 가방 설정</span>
+          <span id="bag-count-summary" style="font-size:13px; font-weight:700; background:var(--primary-soft); color:var(--primary); padding:3px 10px; border-radius:999px; flex-shrink:0;">
+            보유 ${totalOwnedCount}개 / 선택 ${activeSelectedCount}개
+          </span>
+        </h2>
+        <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
+          체크된 클럽만 스코어카드 샷 입력 목록에 표시됩니다. 모델명이나 캐리 거리를 수정한 뒤 저장하세요.
+        </p>
+
+        <div style="display:grid; gap:8px; margin-bottom:12px;">
+          ${sortedBag
+            .map((item) => {
+              const codeInfo = CLUB_CODES[item.club_code];
+              return `
+                <div style="display:grid; grid-template-columns: 28px 48px minmax(0, 1fr) 84px 28px; gap:6px; align-items:center; padding:6px 8px; border:1px solid var(--border); border-radius:8px; background:${
+                  Number(item.is_active) === 1 ? '#fff' : 'var(--bg)'
+                }; min-width:0;">
+                  <input type="checkbox" class="bag-active-chk" data-id="${item.id}" ${
+                Number(item.is_active) === 1 ? 'checked' : ''
+              } style="width:18px; height:18px;" />
+                  <strong style="font-size:13px;">${escapeHtml(codeInfo?.short || item.club_code)}</strong>
+                  <input type="text" class="bag-model-inp" data-id="${item.id}" value="${escapeHtml(
+                item.brand_model || ''
+              )}" placeholder="모델명" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px;" />
+                  <input type="number" class="bag-dist-inp" data-id="${item.id}" value="${
+                item.carry_distance ?? 0
+              }" placeholder="m" style="width:100%; min-width:0; padding:6px; border:1px solid var(--border); border-radius:6px; font-size:13px; text-align:center;" />
+                  <button type="button" class="btn-del-bag" data-id="${item.id}"
+                    style="border:none; background:none; color:var(--danger); font-weight:700; font-size:16px; cursor:pointer;">×</button>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block" id="btn-save-bag" style="margin-bottom:12px;">
+          💾 골프백 변경사항 저장
+        </button>
+
+        <form id="add-bag-club-form" style="display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr); gap:6px; border-top:1px solid var(--border); padding-top:10px; min-width:0;">
+          <select name="club_code" style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13px;">
+            ${Object.entries(CLUB_CODES)
+              .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
+              .join('')}
+          </select>
+          <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
+            style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
+            + 내 골프백에 클럽 추가
+          </button>
+        </form>
+      </div>
+    `;
+
+    document.getElementById('btn-view-sync-drive')?.addEventListener('click', async () => {
+      state.syncView = 'drive';
+      await renderCurrentTab();
+    });
+    document.getElementById('btn-view-sync-profile')?.addEventListener('click', async () => {
+      state.syncView = 'profile';
+      await renderCurrentTab();
+    });
+
+    const myNameInputEl = document.getElementById('my-player-name-input');
+    const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
+    const syncMyProfileBtnState = () => {
+      if (!myNameInputEl || !saveMyProfileBtn) return;
+      const empty = !myNameInputEl.value.trim();
+      saveMyProfileBtn.disabled = empty;
+      saveMyProfileBtn.style.opacity = empty ? '0.5' : '1';
+      saveMyProfileBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+    };
+    myNameInputEl?.addEventListener('input', syncMyProfileBtnState);
+
+    document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const fullName = String(fd.get('player_name') || '').trim();
+      if (!fullName) return;
+      await putRecord('player_info', {
+        id: 1,
+        player_name: fullName,
+        handicap: Number(fd.get('handicap')),
+        default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
+        gender: String(fd.get('gender') || '')
+      });
+      showToast('내 프로필 정보가 저장되었습니다.');
+      await renderCurrentTab();
+    });
+
+    container.querySelectorAll('.bag-active-chk').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const checkedCount = container.querySelectorAll('.bag-active-chk:checked').length;
+        const summaryEl = document.getElementById('bag-count-summary');
+        if (summaryEl) {
+          summaryEl.textContent = `보유 ${totalOwnedCount}개 / 선택 ${checkedCount}개`;
+        }
+        const rowEl = chk.closest('div');
+        if (rowEl) {
+          rowEl.style.background = chk.checked ? '#fff' : 'var(--bg)';
+        }
+      });
+    });
+
+    document.getElementById('btn-save-bag')?.addEventListener('click', async () => {
+      const saveBtn = document.getElementById('btn-save-bag');
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const nowIso = new Date().toISOString();
+        for (const item of sortedBag) {
+          const chk = container.querySelector(`.bag-active-chk[data-id="${item.id}"]`);
+          const modelInp = container.querySelector(`.bag-model-inp[data-id="${item.id}"]`);
+          const distInp = container.querySelector(`.bag-dist-inp[data-id="${item.id}"]`);
+          const nextModel = modelInp ? modelInp.value.trim() : item.brand_model;
+          const nextItem = {
+            ...item,
+            is_active: chk?.checked ? 1 : 0,
+            brand_model: nextModel,
+            carry_distance: distInp ? Number(distInp.value || 0) : item.carry_distance
+          };
+
+          const oldKey = getMasterKey('my_bag', item);
+          const newKey = getMasterKey('my_bag', nextItem);
+          if (oldKey && newKey && oldKey !== newKey) {
+            recordMasterTombstone('my_bag', oldKey, nowIso);
+          }
+
+          await putRecord('my_bag', nextItem);
+        }
+        showToast('내 골프백 구성이 저장되었습니다.');
+        await renderCurrentTab();
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('add-bag-club-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      await addRecord('my_bag', {
+        club_code: Number(fd.get('club_code')),
+        brand_model: String(fd.get('brand_model') || '').trim(),
+        carry_distance: Number(fd.get('carry_distance') || 0),
+        is_active: 1
+      });
+      showToast('골프백에 새 클럽이 추가되었습니다.');
+      await renderCurrentTab();
+    });
+
+    container.querySelectorAll('.btn-del-bag').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('이 클럽을 골프백에서 삭제하시겠습니까?')) return;
+        const targetId = Number(btn.dataset.id);
+        const targetBag = await getById('my_bag', targetId);
+        if (targetBag) {
+          const bKey = getMasterKey('my_bag', targetBag);
+          if (bKey) recordMasterTombstone('my_bag', bKey, new Date().toISOString());
+        }
+        await deleteRecord('my_bag', targetId);
+        showToast('클럽이 삭제되었습니다.');
+        await renderCurrentTab();
+      });
+    });
+
+    return;
+  }
+
   const isLoggedIn = isGoogleDriveLoggedIn();
   const syncMeta = getLocalSyncMeta();
   const dirtyUids = getDirtyRoundUids();
@@ -4828,6 +4835,7 @@ async function renderDriveSyncTab(container) {
     syncedMs > 0 && remoteMs > 0 && Math.abs(syncedMs - remoteMs) > 300000;
 
   container.innerHTML = `
+    ${syncSwitcherHtml}
     <div class="card">
       <h2 class="card-title">
         <span>☁️ Google Drive 동기화</span>
@@ -4920,6 +4928,15 @@ async function renderDriveSyncTab(container) {
       </div>
     </div>
   `;
+
+  document.getElementById('btn-view-sync-drive')?.addEventListener('click', async () => {
+    state.syncView = 'drive';
+    await renderCurrentTab();
+  });
+  document.getElementById('btn-view-sync-profile')?.addEventListener('click', async () => {
+    state.syncView = 'profile';
+    await renderCurrentTab();
+  });
 
   document.getElementById('btn-drive-login')?.addEventListener('click', async () => {
     try {
