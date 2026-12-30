@@ -4401,6 +4401,51 @@ async function renderStatsTab(container) {
   }
   const whsResult = calculateWHSHandicapIndex(whsDifferentials);
 
+
+  // 트러블 컨택 코드 (뒷땅·탑핑·스카이·생크·약뒷땅·약탑핑·덜맞음)
+  const TROUBLE_CONTACT_LABELS = ['뒷땅', '탑핑', '스카이', '생크', '약뒷땅', '약탑핑', '덜맞음'];
+  const isTroubleContactShot = (s) => {
+    const label = s?.contact != null ? CONTACT_CODES[s.contact] : '';
+    return label ? TROUBLE_CONTACT_LABELS.some((k) => label.includes(k)) : false;
+  };
+
+  // 라이(경사)별 컨택 품질 집계: 강도 약함(2) 제외 -> 중간(3), 강함(4)만 포함
+  const calcSlopeTroubleStats = (shotsArr) => {
+    const buckets = {
+      d1_2: { key: 'd1_2', label: SLOPE_DIR_BALL_FEET[2] || '발낮음', total: 0, trouble: 0 },
+      d1_3: { key: 'd1_3', label: SLOPE_DIR_BALL_FEET[3] || '발높음', total: 0, trouble: 0 },
+      d2_2: { key: 'd2_2', label: SLOPE_DIR_LEFT_RIGHT[2] || '좌높음', total: 0, trouble: 0 },
+      d2_3: { key: 'd2_3', label: SLOPE_DIR_LEFT_RIGHT[3] || '우높음', total: 0, trouble: 0 }
+    };
+
+    for (const s of shotsArr || []) {
+      const { d1, s1, d2, s2 } = parseSlopeCode(s.slope_code);
+      const trouble = isTroubleContactShot(s);
+
+      if ((d1 === 2 || d1 === 3) && (s1 === 3 || s1 === 4)) {
+        const b = buckets[`d1_${d1}`];
+        if (b) {
+          b.total += 1;
+          if (trouble) b.trouble += 1;
+        }
+      }
+      if ((d2 === 2 || d2 === 3) && (s2 === 3 || s2 === 4)) {
+        const b = buckets[`d2_${d2}`];
+        if (b) {
+          b.total += 1;
+          if (trouble) b.trouble += 1;
+        }
+      }
+    }
+    return buckets;
+  };
+
+  const slopeAll = calcSlopeTroubleStats(allShots);
+  const slopeRecent10 = calcSlopeTroubleStats(recent10Shots);
+  const slopeRecent5 = calcSlopeTroubleStats(recent5Shots);
+  const slopeOrder = ['d1_2', 'd1_3', 'd2_2', 'd2_3'];
+  const fmtSlopePct = (b) => (b && b.total > 0 ? `${((b.trouble / b.total) * 100).toFixed(1)}%` : '-');
+
   const distItems = [
     { label: '이글 이상', count: overall.distribution.eagleOrBetter, color: '#eab308' },
     { label: '버디', count: overall.distribution.birdie, color: '#dc2626' },
@@ -4558,39 +4603,6 @@ async function renderStatsTab(container) {
       </div>
 
       <div class="card">
-        <h2 class="card-title"><span>🎯 홀별 스코어 분포</span></h2>
-        ${
-          overall.playedHoles === 0
-            ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">아직 기록된 홀 스코어가 없습니다.</p>`
-            : `
-          <div style="display:grid; gap:8px;">
-            ${distItems
-              .map((item) => {
-                const pct = Math.round((item.count / overall.playedHoles) * 1000) / 10;
-                return `
-                  <div>
-                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:3px;">
-                      <span style="font-weight:600;">${item.label}</span>
-                      <span><strong>${item.count}홀</strong> (${pct}%)</span>
-                    </div>
-                    <div style="width:100%; height:10px; background:var(--bg); border-radius:999px; overflow:hidden;">
-                      <div style="width:${pct}%; height:100%; background:${item.color}; border-radius:999px;"></div>
-                    </div>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
-        `
-        }
-      </div>
-
-      <div class="card">
-        <h2 class="card-title"><span>🎯 에이밍 방향 분포</span></h2>
-        ${renderFreqList(shotStats.topAimings, '기록된 에이밍 데이터가 없습니다.')}
-      </div>
-
-      <div class="card">
         <h2 class="card-title">
           <span>💥 컨택 품질 분포</span>
           <span style="font-size:11px; color:var(--text-sub); font-weight:600;">전체 ${shotStats.totalShotsRecorded}샷 · 최근 ${sortedRecentRounds.length}R · 최근 ${recent5Rounds.length}R</span>
@@ -4625,17 +4637,88 @@ async function renderStatsTab(container) {
           `
             )
             .join('')}
+
+          <div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:var(--bg); border-radius:8px; font-size:13px; margin-top:4px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+              <span style="font-weight:800; color:var(--text-main);">⛰️ 라이별 컨택 품질 (트러블 샷)</span>
+              <span style="font-size:11px; color:var(--text-sub);">경사 강도 중간·강함만 집계 (약함 제외)</span>
+            </div>
+            <div style="display:grid; gap:6px;">
+              ${slopeOrder
+                .map((key) => {
+                  const a = slopeAll[key];
+                  const r10 = slopeRecent10[key];
+                  const r5 = slopeRecent5[key];
+                  return `
+                  <div style="background:#fff; padding:8px; border-radius:6px; border:1px solid var(--border);">
+                    <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:4px;">${escapeHtml(a.label)}</div>
+                    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px; text-align:center;">
+                      <div>
+                        <div style="font-size:10px; color:var(--text-sub);">전체</div>
+                        <strong style="font-size:13px; color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
+                        <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
+                      </div>
+                      <div>
+                        <div style="font-size:10px; color:var(--text-sub);">최근 10R</div>
+                        <strong style="font-size:13px; color:${r10.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(r10)}</strong>
+                        <div style="font-size:10px; color:var(--text-sub);">(${r10.trouble}/${r10.total})</div>
+                      </div>
+                      <div>
+                        <div style="font-size:10px; color:var(--text-sub);">최근 5R</div>
+                        <strong style="font-size:13px; color:${r5.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(r5)}</strong>
+                        <div style="font-size:10px; color:var(--text-sub);">(${r5.trouble}/${r5.total})</div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+                })
+                .join('')}
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="card">
-        <h2 class="card-title"><span>🧭 초기 공방향 분포</span></h2>
-        ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
+        <h2 class="card-title"><span>🎯 홀별 스코어 분포</span></h2>
+        ${
+          overall.playedHoles === 0
+            ? `<p style="font-size:13px; color:var(--text-sub); margin:0;">아직 기록된 홀 스코어가 없습니다.</p>`
+            : `
+          <div style="display:grid; gap:8px;">
+            ${distItems
+              .map((item) => {
+                const pct = Math.round((item.count / overall.playedHoles) * 1000) / 10;
+                return `
+                  <div>
+                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:3px;">
+                      <span style="font-weight:600;">${item.label}</span>
+                      <span><strong>${item.count}홀</strong> (${pct}%)</span>
+                    </div>
+                    <div style="width:100%; height:10px; background:var(--bg); border-radius:999px; overflow:hidden;">
+                      <div style="width:${pct}%; height:100%; background:${item.color}; border-radius:999px;"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        `
+        }
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🎯 에이밍 방향 분포</span></h2>
+        ${renderFreqList(shotStats.topAimings, '기록된 에이밍 데이터가 없습니다.')}
       </div>
 
       <div class="card">
         <h2 class="card-title"><span>🌀 구질(휘어짐) 분포</span></h2>
         ${renderFreqList(shotStats.topCurves, '기록된 구질 데이터가 없습니다.')}
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>🧭 초기 공방향 분포</span></h2>
+        ${renderFreqList(shotStats.topDirections, '기록된 공방향 데이터가 없습니다.')}
       </div>
     `;
   }
