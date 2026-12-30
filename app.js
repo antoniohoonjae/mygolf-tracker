@@ -554,15 +554,8 @@ export async function switchTab(tabName) {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
 
-  const titles = {
-    home: `⛳ MyGolf Tracker v${APP_VERSION}`,
-    round: `🏌️ 스코어카드 v${APP_VERSION}`,
-    courses: `⛳ 구장 & 동반자 v${APP_VERSION}`,
-    stats: `📊 통계 & 골프백 v${APP_VERSION}`,
-    sync: `☁️ 드라이브 백업 v${APP_VERSION}`
-  };
   const headerEl = document.getElementById('header-title');
-  if (headerEl) headerEl.textContent = titles[tabName] || `⛳ MyGolf Tracker v${APP_VERSION}`;
+  if (headerEl) headerEl.textContent = `⛳ MyGolf Tracker v${APP_VERSION}`;
 
   await renderCurrentTab();
 }
@@ -639,7 +632,7 @@ async function renderHomeTab(container) {
 
   container.innerHTML = `
     <div class="card">
-      <h2 class="card-title"><span>🆕 새 라운딩 시작 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      <h2 class="card-title"><span>🆕 새 라운딩 시작</span></h2>
 
       ${
         teeOptions.length === 0
@@ -1332,7 +1325,7 @@ async function renderRoundListStep(container) {
 
   container.innerHTML = `
     <div class="card">
-      <h2 class="card-title"><span>📋 라운드 기록 목록 (${sortedRounds.length}건) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      <h2 class="card-title"><span>📋 라운드 기록 목록 (${sortedRounds.length}건)</span></h2>
       ${
         sortedRounds.length === 0
           ? `
@@ -1661,7 +1654,7 @@ async function renderRoundTab(container) {
     <div class="card" style="padding:12px 14px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <span style="font-size:13px; font-weight:700; color:var(--text-sub);">
-          ${escapeHtml(round.round_date)} · ${stats.playedHoles}/${holeCards.length}홀 · v${escapeHtml(APP_VERSION)}
+          ${escapeHtml(round.round_date)} · ${stats.playedHoles}/${holeCards.length}홀
         </span>
         <button type="button" id="btn-toggle-round-status"
           style="border:1px solid var(--border); background:${
@@ -3256,7 +3249,7 @@ async function renderCoursesAndPlayersTab(container) {
     ${coursesSwitcherHtml}
     ${state.coursesView === 'players' ? `
     <div class="card">
-      <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+      <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡</span></h2>
       <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
         <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
           style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
@@ -4571,7 +4564,7 @@ async function renderStatsTab(container) {
           rawRounds.length > rounds.length
             ? ` <span style="font-size:11px; color:#991b1b; background:#fee2e2; padding:2px 6px; border-radius:999px;">제외 ${rawRounds.length - rounds.length}건</span>`
             : ''
-        }) <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span></h2>
+        })</span></h2>
         <div style="background:var(--primary-soft); border:1px solid var(--primary-light); padding:12px; border-radius:10px; text-align:center; margin-bottom:10px;">
           <div style="font-size:12px; font-weight:700; color:var(--primary);">공식 WHS 핸디캡 인덱스</div>
           <strong style="font-size:24px; color:var(--primary);">${whsResult.index !== null ? whsResult.index.toFixed(1) : '-'}</strong>
@@ -4837,7 +4830,7 @@ async function renderDriveSyncTab(container) {
   container.innerHTML = `
     <div class="card">
       <h2 class="card-title">
-        <span>☁️ Google Drive 동기화 <small style="font-weight:600;color:var(--text-sub);">v${escapeHtml(APP_VERSION)}</small></span>
+        <span>☁️ Google Drive 동기화</span>
         <span style="font-size:12px;padding:3px 10px;border-radius:999px;font-weight:700;background:${
           isLoggedIn ? 'var(--primary-soft)' : '#fef3c7'
         };color:${isLoggedIn ? 'var(--primary)' : '#b45309'}; flex-shrink:0;">
