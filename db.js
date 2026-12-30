@@ -1,5 +1,5 @@
 /**
- * db.js (v1.1.1.0-261224)
+ * db.js (v1.3.2.10.261230)
  * IndexedDB 관리, 선택형/전체 초기화, 임시 라운딩 패킷 생성, 충돌 없는 병합 및 JSON 내보내기/가져오기 모듈
  * - 라운드 단위 완료 패킷 보호 규칙(빈 카드 덮어쓰기 방지)
  * - golf_db_backup.json 내 device_sources 메타 기록 지원
@@ -11,7 +11,7 @@
 
 import { TEE_CODE_SCHEME_VERSION, migrateLegacyTeeCode, normalizeTeeCode } from './codes.js';
 
-export const APP_VERSION = '1.1.1.0-261224';
+export const APP_VERSION = '1.3.2.10.261230';
 export const openDB = initDB;
 
 // IndexedDB DB명 및 스키마 버전 (objectStore 구조 변경 시 DB_VERSION 상향)

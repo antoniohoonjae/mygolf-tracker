@@ -1,5 +1,5 @@
 /**
- * drive.js (v1.1.1.0-261224)
+ * drive.js (v1.3.2.10.261230)
  * Google Drive API v3 임시 라운딩 패킷 병합·삭제, 실패 라운드 재시도 큐(mygolf_dirty_round_uids),
  * 원격 우선 Pull -> 병합 -> 업로드 순서 고정 및 충돌 감지 메타 관리
  * - 동시 동기화 방지 락(mutex) 추가
