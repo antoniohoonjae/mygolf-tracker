@@ -4599,15 +4599,9 @@ async function renderStatsTab(container) {
           </div>
           <div style="background:var(--bg); padding:12px; border-radius:10px;">
             <div style="font-size:12px; color:var(--text-sub);">그린 적중률 (GIR)</div>
-            <div style="display:flex; justify-content:center; align-items:flex-start; gap:8px; margin-top:2px;">
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <strong style="font-size:20px; line-height:1.2;">${overall.gir.rate ?? '-'}%</strong>
-                <div style="font-size:11px; color:var(--text-sub);">${overall.gir.hits}/${overall.gir.opportunities}</div>
-              </div>
-              <div style="display:flex; flex-direction:column; align-items:center;">
-                <span style="font-size:13px; font-weight:400; color:var(--text-main); line-height:24px;">(P-1 ${girP1Rate}%)</span>
-                <div style="font-size:11px; color:var(--text-sub);">(${girP1Hits}/${girP1Opportunities})</div>
-              </div>
+            <div style="display:flex; flex-direction:column; align-items:center; gap:2px; margin-top:2px;">
+              <div style="font-size:18px; font-weight:800; line-height:1.2; white-space:nowrap;">${overall.gir.rate ?? '-'}% <span style="font-size:13px; font-weight:600; color:var(--text-sub);">(${overall.gir.hits}/${overall.gir.opportunities})</span></div>
+              <div style="font-size:12px; font-weight:400; color:var(--text-sub); line-height:1.2; white-space:nowrap;">(P-1 ${girP1Rate}% ${girP1Hits}/${girP1Opportunities})</div>
             </div>
           </div>
         </div>
@@ -4654,28 +4648,30 @@ async function renderStatsTab(container) {
               <span style="font-weight:800; color:var(--text-main);">⛰️ 라이별 컨택 품질 (트러블 샷)</span>
               <span style="font-size:11px; color:var(--text-sub);">경사 강도 중간·강함만 집계 (약함 제외)</span>
             </div>
-            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
+            <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
               ${slopeOrder
                 .map((key) => {
                   const a = slopeAll[key];
                   return `
-                  <div style="background:#fff; padding:6px 4px; border-radius:6px; border:1px solid var(--border); display:flex; flex-direction:column; gap:4px;">
+                  <div style="background:#fff; padding:8px 6px; border-radius:6px; border:1px solid var(--border); display:flex; flex-direction:column; gap:5px; min-width:0;">
                     <div>
-                      <div style="font-size:11px; font-weight:700; color:var(--text-main);">${escapeHtml(a.label)}</div>
-                      <strong style="font-size:13px; color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
-                      <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
+                      <div style="font-size:12px; font-weight:700; color:var(--text-main);">${escapeHtml(a.label)}</div>
+                      <div style="margin-top:2px; white-space:nowrap;">
+                        <strong style="font-size:13px; color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
+                        <span style="font-size:11px; color:var(--text-sub);">(${a.trouble}/${a.total})</span>
+                      </div>
                     </div>
-                    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:2px; border-top:1px solid var(--border); padding-top:4px; font-size:9.5px; line-height:1.25;">
+                    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:2px; border-top:1px solid var(--border); padding-top:4px; font-size:10px; line-height:1.3;">
                       <div style="min-width:0;">
-                        <div style="color:var(--text-sub);">뒷땅</div>
+                        <div style="color:var(--text-sub); white-space:nowrap;">뒷땅</div>
                         <strong style="color:${a.fat > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.fat, a.total)}</strong>
                       </div>
                       <div style="min-width:0; border-left:1px solid var(--border); border-right:1px solid var(--border);">
-                        <div style="color:var(--text-sub);">탑핑</div>
+                        <div style="color:var(--text-sub); white-space:nowrap;">탑핑</div>
                         <strong style="color:${a.top > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.top, a.total)}</strong>
                       </div>
                       <div style="min-width:0;">
-                        <div style="color:var(--text-sub);">그외</div>
+                        <div style="color:var(--text-sub); white-space:nowrap;">그외</div>
                         <strong style="color:${a.other > 0 ? TROUBLE_TEXT_COLOR : 'var(--text-main)'};">${fmtSubPct(a.other, a.total)}</strong>
                       </div>
                     </div>
