@@ -4645,8 +4645,8 @@ async function renderStatsTab(container) {
 
           <div style="display:flex; flex-direction:column; gap:6px; padding:10px; background:var(--bg); border-radius:8px; font-size:13px; margin-top:4px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
-              <span style="font-weight:800; color:var(--text-main);">⛰️ 라이별 컨택 품질 (트러블 샷)</span>
-              <span style="font-size:11px; color:var(--text-sub);">경사 강도 중간·강함만 집계 (약함 제외)</span>
+              <span style="font-weight:800; color:var(--text-main);">⛰️ 라이별 컨택 (트러블 샷)</span>
+              <span style="font-size:11px; color:var(--text-sub);">약함 제외</span>
             </div>
             <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
               ${slopeOrder
