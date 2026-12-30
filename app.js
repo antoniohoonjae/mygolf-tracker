@@ -4643,32 +4643,15 @@ async function renderStatsTab(container) {
               <span style="font-weight:800; color:var(--text-main);">⛰️ 라이별 컨택 품질 (트러블 샷)</span>
               <span style="font-size:11px; color:var(--text-sub);">경사 강도 중간·강함만 집계 (약함 제외)</span>
             </div>
-            <div style="display:grid; gap:6px;">
+            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; text-align:center; margin-top:2px;">
               ${slopeOrder
                 .map((key) => {
                   const a = slopeAll[key];
-                  const r10 = slopeRecent10[key];
-                  const r5 = slopeRecent5[key];
                   return `
-                  <div style="background:#fff; padding:8px; border-radius:6px; border:1px solid var(--border);">
-                    <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:4px;">${escapeHtml(a.label)}</div>
-                    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:6px; text-align:center;">
-                      <div>
-                        <div style="font-size:10px; color:var(--text-sub);">전체</div>
-                        <strong style="font-size:13px; color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
-                        <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
-                      </div>
-                      <div>
-                        <div style="font-size:10px; color:var(--text-sub);">최근 10R</div>
-                        <strong style="font-size:13px; color:${r10.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(r10)}</strong>
-                        <div style="font-size:10px; color:var(--text-sub);">(${r10.trouble}/${r10.total})</div>
-                      </div>
-                      <div>
-                        <div style="font-size:10px; color:var(--text-sub);">최근 5R</div>
-                        <strong style="font-size:13px; color:${r5.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(r5)}</strong>
-                        <div style="font-size:10px; color:var(--text-sub);">(${r5.trouble}/${r5.total})</div>
-                      </div>
-                    </div>
+                  <div style="background:#fff; padding:6px; border-radius:6px; border:1px solid var(--border);">
+                    <div style="font-size:11px; color:var(--text-sub);">${escapeHtml(a.label)}</div>
+                    <strong style="color:${a.trouble > 0 ? TROUBLE_TEXT_COLOR : 'var(--primary)'};">${fmtSlopePct(a)}</strong>
+                    <div style="font-size:10px; color:var(--text-sub);">(${a.trouble}/${a.total})</div>
                   </div>
                 `;
                 })
