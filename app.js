@@ -2487,6 +2487,50 @@ async function renderRoundTab(container) {
           return;
         }
       }
+
+      // 18홀(전체 홀) 점수 입력 검사
+      const sortedHoles = [...holeCards].sort((a, b) => Number(a.hole_no) - Number(b.hole_no));
+      const isScoreEmpty = (val) => val === null || val === undefined || val === '';
+
+      const missingMyHoles = sortedHoles
+        .filter((h) => isScoreEmpty(h.my_score))
+        .map((h) => Number(h.hole_no));
+
+      if (missingMyHoles.length > 0) {
+        const holeListStr = missingMyHoles.map((n) => `${n}번 홀`).join(', ');
+        alert(
+          `${holeListStr} 점수가 입력되지 않았습니다.\n완료하려면 입력을 완료하세요.\n기록을 삭제하려면 화면 하단에 삭제 버튼이 있습니다.`
+        );
+        return;
+      }
+
+      const missingCompLines = [];
+      for (const idx of [1, 2, 3]) {
+        if (!round[`comp${idx}_id`]) continue;
+        const scoreField = `comp${idx}_score`;
+        const missingHoles = sortedHoles
+          .filter((h) => isScoreEmpty(h[scoreField]))
+          .map((h) => Number(h.hole_no));
+        if (missingHoles.length > 0) {
+          missingCompLines.push(
+            `- ${playerNames[`comp${idx}`]}: ${missingHoles.map((n) => `${n}번 홀`).join(', ')}`
+          );
+        }
+      }
+
+      if (missingCompLines.length > 0) {
+        const proceed = confirm(
+          `동반자 기록이 입력되지 않은 홀이 있습니다.\n\n${missingCompLines.join('\n')}\n\n그래도 완료 처리하시겠습니까?`
+        );
+        if (!proceed) return;
+      }
+
+      // 완료 시간 기록 (HH:mm 및 ISO)
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      round.end_time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      round.completed_at = now.toISOString();
+
       await finalizeRoundTeeSettings(round, players);
       await updateCompanionHandicapsOnRoundFinish(round, holeCards, players);
 
