@@ -577,7 +577,7 @@ export async function createNewRound(roundInput) {
     comp3_tee: roundInput.comp3_id ? normalizeTeeCode(roundInput.comp3_tee) : null,
     include_in_stats:
       typeof roundInput.include_in_stats === 'boolean' ? roundInput.include_in_stats : true,
-    weather: Number(roundInput.weather ?? 1),
+    shot_input_mode: roundInput.shot_input_mode === 'simple' ? 'simple' : 'detail',
     memo: roundInput.memo || '',
     status: 1,
     created_at: nowIso,

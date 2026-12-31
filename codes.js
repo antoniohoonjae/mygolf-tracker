@@ -54,11 +54,9 @@ export const GENDER_CODES = {
   F: '여성'
 };
 
-export const WEATHER_CODES = {
-  1: '맑음 ☀️',
-  2: '구름/흐림 ⛅',
-  3: '바람 강함 💨',
-  4: '비/소나기 🌧️'
+export const SHOT_INPUT_MODES = {
+  detail: '상세 입력',
+  simple: '간단 입력'
 };
 
 // 클럽 코드 맵 (10=DR, 21~23=우드, 31~36=유틸, 43~50=아이언/PW, 51~60=웨지, 90=퍼터)

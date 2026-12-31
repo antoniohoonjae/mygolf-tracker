@@ -14,7 +14,7 @@ import {
   TEE_ORDER,
   GENDER_CODES,
   GAME_MODES,
-  WEATHER_CODES,
+  SHOT_INPUT_MODES,
   CLUB_CODES,
   START_SPOT_CODES,
   AIMING_CODES,
@@ -728,10 +728,10 @@ async function renderHomeTab(container) {
               </select>
             </div>
             <div style="min-width:0;">
-              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">날씨</label>
-              <select name="weather" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
-                ${Object.entries(WEATHER_CODES)
-                  .map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`)
+              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:4px;">샷 기록</label>
+              <select name="shot_input_mode" style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+                ${Object.entries(SHOT_INPUT_MODES)
+                  .map(([k, v]) => `<option value="${k}" ${k === 'detail' ? 'selected' : ''}>${escapeHtml(v)}</option>`)
                   .join('')}
               </select>
             </div>
@@ -981,7 +981,7 @@ async function renderHomeTab(container) {
           comp3_handi: c3 ? Number(fd.get('comp3_handi') || 0) : null,
           comp3_tee: c3 ? c3Tee : null,
           include_in_stats: includeInStats,
-          weather: Number(fd.get('weather')),
+          shot_input_mode: fd.get('shot_input_mode') === 'simple' ? 'simple' : 'detail',
           memo: fd.get('memo')
         });
 
@@ -1996,6 +1996,7 @@ async function renderRoundTab(container) {
         : ''
     }
 
+    ${round.shot_input_mode === 'simple' ? '' : `
     <div class="card" id="shot-recorder-card">
       <h2 class="card-title">
         <span>🎯 Hole ${currentCard.hole_no} 상세 샷 기록 (${holeShots.length}타)</span>
@@ -2328,6 +2329,7 @@ async function renderRoundTab(container) {
       `
       }
     </div>
+    `}
 
     <div style="margin-top: 12px;">
       <button type="button" id="btn-delete-active-round" class="btn btn-outline btn-block"
