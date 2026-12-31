@@ -1355,8 +1355,11 @@ async function renderRoundListStep(container) {
               const rCards = holeCards.filter((h) => Number(h.round_id) === Number(r.id));
               const rStats = calculateRoundStats(rCards);
               const isFinished = Number(r.status) === 2;
+              const isEditingCompleted = !isFinished && Boolean(r.completed_at);
               const statusBadge = isFinished
                 ? `<span style="background:#e8f5ee; color:#0f5132; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">완료</span>`
+                : isEditingCompleted
+                ? `<span style="background:#dbeafe; color:#1d4ed8; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">수정중</span>`
                 : `<span style="background:#fef3c7; color:#b45309; font-size:11px; font-weight:700; padding:2px 7px; border-radius:999px;">진행중</span>`;
               const diffVal = rStats.playedHoles > 0 ? calcDifferential(rStats.totalScore, rTee) : null;
               const idxStr = diffVal != null ? diffVal.toFixed(1) : '-';
