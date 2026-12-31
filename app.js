@@ -393,6 +393,29 @@ function computeMyAvgHandicap(rounds, holeCards, myPlayer) {
  * - 기존 핸디캡이 0 이하: 첫 라운딩 총 점수
  * - 기존 핸디캡이 0 초과: Math.floor((저장된 핸디캡 + 라운딩 총 점수) / 2)
  */
+async function promptAndUpdateHandicapAfterDelete() {
+  const [players, allRounds, allCards] = await Promise.all([
+    getAll('player_info'),
+    getAll('rounds'),
+    getAll('hole_cards')
+  ]);
+  const mePlayer = players.find((p) => Number(p.id) === 1);
+  if (!mePlayer) return;
+
+  const suggestedHc = computeMyAvgHandicap(allRounds, allCards, mePlayer);
+  const curHc = Number(mePlayer.handicap ?? 0);
+  if (suggestedHc !== curHc) {
+    const applyHc = confirm(
+      `라운드 기록이 삭제되었습니다.\n\n현재 내 HC: ${curHc} → 평균 총타수 기준 HC: ${suggestedHc}\n\n다시 계산하여 내 HC를 ${suggestedHc}로 반영하시겠습니까?`
+    );
+    if (applyHc) {
+      mePlayer.handicap = suggestedHc;
+      await putRecord('player_info', mePlayer);
+      showToast(`내 HC가 ${suggestedHc}로 업데이트되었습니다.`);
+    }
+  }
+}
+
 // 라운드 완료 시 동반자 핸디캡 누적 평균 갱신
 async function updateCompanionHandicapsOnRoundFinish(round, holeCards, players) {
   const byId = new Map(players.map((p) => [Number(p.id), p]));
@@ -1037,6 +1060,7 @@ async function renderHomeTab(container) {
 
       if (state.activeRoundId === rId) state.activeRoundId = null;
       showToast('라운딩 기록이 삭제되었습니다.');
+      await promptAndUpdateHandicapAfterDelete();
       await renderCurrentTab();
     });
   });
@@ -1302,6 +1326,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     state.roundViewMode = 'list';
     resetShotDraft();
     showToast('라운딩 기록이 삭제되었습니다.');
+    await promptAndUpdateHandicapAfterDelete();
     await renderCurrentTab();
   });
 
@@ -2423,6 +2448,7 @@ async function renderRoundTab(container) {
     state.roundViewMode = 'list';
     resetShotDraft();
     showToast('라운딩 기록이 삭제되었습니다.');
+    await promptAndUpdateHandicapAfterDelete();
     await renderCurrentTab();
   });
 
