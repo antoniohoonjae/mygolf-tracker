@@ -4666,11 +4666,11 @@ async function renderDriveSyncTab(container) {
       <div class="card">
         <h2 class="card-title"><span>👤 내 프로필 & 기본 핸디캡</span></h2>
         <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
-          <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
+          <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름" required
             style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-          <input type="number" step="0.1" name="handicap" value="${me?.handicap ?? myAvgHandicap}" placeholder="핸디캡 / 평균 타수" required
+          <input type="number" step="0.1" name="handicap" value="${me?.handicap !== null && me?.handicap !== undefined && me?.handicap !== '' && Number(me?.handicap) !== 0 ? escapeHtml(me.handicap) : ''}" placeholder="핸디캡"
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
-          <select name="default_tee" aria-label="출발 티박스"
+          <select name="default_tee" id="my-default-tee-select" aria-label="출발 티박스" required
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
             <option value="" ${!me?.default_tee ? 'selected' : ''}>출발티</option>
             ${TEE_ORDER.filter((k) => TEE_CODES[k])
@@ -4680,7 +4680,7 @@ async function renderDriveSyncTab(container) {
               )
               .join('')}
           </select>
-          <select name="gender" aria-label="성별"
+          <select name="gender" id="my-gender-select" aria-label="성별" required
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
             <option value="" ${!me?.gender ? 'selected' : ''}>성별</option>
             ${Object.entries(GENDER_CODES)
@@ -4691,9 +4691,9 @@ async function renderDriveSyncTab(container) {
               .join('')}
           </select>
           <button type="submit" id="btn-save-my-profile" class="btn btn-secondary" ${
-            !getPlayerRawName(me) ? 'disabled' : ''
+            (!getPlayerRawName(me) || !me?.default_tee || !me?.gender) ? 'disabled' : ''
           } style="grid-column: span 2; width:100%; min-width:0; min-height:42px; ${
-            !getPlayerRawName(me) ? 'opacity:0.5; cursor:not-allowed;' : ''
+            (!getPlayerRawName(me) || !me?.default_tee || !me?.gender) ? 'opacity:0.5; cursor:not-allowed;' : ''
           }">
             내 정보 저장
           </button>
@@ -4747,9 +4747,9 @@ async function renderDriveSyncTab(container) {
               .map(([k, v]) => `<option value="${k}">${v.short} (${v.name})</option>`)
               .join('')}
           </select>
-          <input type="text" name="brand_model" placeholder="모델명 (예: 7U)" required
+          <input type="text" name="brand_model" placeholder="모델명"
             style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-          <input type="number" name="carry_distance" placeholder="거리(m)" value="140" required
+          <input type="number" name="carry_distance" placeholder="거리(m)"
             style="width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
           <button type="submit" class="btn btn-secondary" style="grid-column: span 3; width:100%; min-width:0; min-height:40px;">
             + 내 골프백에 클럽 추가
@@ -4768,27 +4768,37 @@ async function renderDriveSyncTab(container) {
     });
 
     const myNameInputEl = document.getElementById('my-player-name-input');
+    const myTeeSelectEl = document.getElementById('my-default-tee-select');
+    const myGenderSelectEl = document.getElementById('my-gender-select');
     const saveMyProfileBtn = document.getElementById('btn-save-my-profile');
     const syncMyProfileBtnState = () => {
       if (!myNameInputEl || !saveMyProfileBtn) return;
-      const empty = !myNameInputEl.value.trim();
-      saveMyProfileBtn.disabled = empty;
-      saveMyProfileBtn.style.opacity = empty ? '0.5' : '1';
-      saveMyProfileBtn.style.cursor = empty ? 'not-allowed' : 'pointer';
+      const invalid = !myNameInputEl.value.trim() || !myTeeSelectEl?.value || !myGenderSelectEl?.value;
+      saveMyProfileBtn.disabled = invalid;
+      saveMyProfileBtn.style.opacity = invalid ? '0.5' : '1';
+      saveMyProfileBtn.style.cursor = invalid ? 'not-allowed' : 'pointer';
     };
     myNameInputEl?.addEventListener('input', syncMyProfileBtnState);
+    myTeeSelectEl?.addEventListener('change', syncMyProfileBtnState);
+    myGenderSelectEl?.addEventListener('change', syncMyProfileBtnState);
 
     document.getElementById('my-profile-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
       const fullName = String(fd.get('player_name') || '').trim();
-      if (!fullName) return;
+      const defaultTee = fd.get('default_tee') ? Number(fd.get('default_tee')) : null;
+      const gender = String(fd.get('gender') || '').trim();
+      if (!fullName || !defaultTee || !gender) {
+        showToast('내 이름, 출발티, 성별은 필수 입력 항목입니다.');
+        return;
+      }
+      const rawHc = String(fd.get('handicap') ?? '').trim();
       await putRecord('player_info', {
         id: 1,
         player_name: fullName,
-        handicap: Number(fd.get('handicap')),
-        default_tee: fd.get('default_tee') ? Number(fd.get('default_tee')) : null,
-        gender: String(fd.get('gender') || '')
+        handicap: rawHc === '' ? null : Number(rawHc),
+        default_tee: defaultTee,
+        gender
       });
       showToast('내 프로필 정보가 저장되었습니다.');
       await renderCurrentTab();
