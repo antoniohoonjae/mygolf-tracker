@@ -4382,7 +4382,7 @@ async function renderStatsTab(container) {
 
   const avg18Score =
     overall.playedHoles > 0
-      ? Math.round((overall.totalScore / overall.playedHoles) * 180) / 10
+      ? Math.floor((overall.totalScore / overall.playedHoles) * 18)
       : null;
 
   const sortedAllStatsRounds = [...rounds].sort(compareRoundsDesc);
