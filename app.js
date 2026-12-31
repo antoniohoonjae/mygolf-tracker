@@ -1216,20 +1216,25 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     }
 
     <div class="card">
-      <h2 class="card-title"><span>🎯 전 홀 샷 기록 (탭하여 수정)</span></h2>
-      <div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">
+      <h2 class="card-title"><span>🎯 ${round.shot_input_mode === 'simple' ? '전 홀 기록 (탭하여 수정)' : '전 홀 샷 기록 (탭하여 수정)'}</span></h2>
+      ${
+        round.shot_input_mode === 'simple'
+          ? ''
+          : `<div style="font-size:11px; color:var(--text-sub); margin-bottom:8px;">
         형식: ${SHOT_FORMAT_GUIDE} · <span style="color:${TROUBLE_TEXT_COLOR}; font-weight:700;">붉은색 글자 = 트러블/마이너스</span>
-      </div>
+      </div>`
+      }
       <div style="display:grid; gap:10px;">
         ${holeCards
           .map((hc) => {
             const hShots = roundShots
               .filter((s) => Number(s.hole_card_id) === Number(hc.id))
               .sort((a, b) => a.shot_no - b.shot_no);
+            const hideEmptyShotRow = round.shot_input_mode === 'simple' && hShots.length === 0;
 
             return `
               <div style="border:1px solid var(--border); border-radius:10px; padding:10px; background:#fff; min-width:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;${hideEmptyShotRow ? '' : ' margin-bottom:6px;'}">
                   <strong style="font-size:13px; color:var(--primary);">
                     ${hc.hole_no}H (Par ${hc.par}) · 내 점수 ${hc.my_score ?? '-'}타
                   </strong>
@@ -1240,7 +1245,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
                 </div>
                 ${
                   hShots.length === 0
-                    ? `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`
+                    ? (round.shot_input_mode === 'simple' ? '' : `<div style="font-size:12px; color:var(--text-sub);">- | - | - | - | - | - | - | - | -</div>`)
                     : `<div style="display:grid; gap:4px;">
                         ${hShots
                           .map(
