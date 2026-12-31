@@ -592,12 +592,13 @@ async function renderCurrentTab() {
 
 // 홈 탭: 새 라운딩 생성 폼, 일시 피커, 동반자 중복 선택 방지 및 검증
 async function renderHomeTab(container) {
-  const [clubs, courses, tees, players, rounds] = await Promise.all([
+  const [clubs, courses, tees, players, rounds, holeCards] = await Promise.all([
     getAll('club_info'),
     getAll('course_info'),
     getAll('tee_info'),
     getAll('player_info'),
-    getAll('rounds')
+    getAll('rounds'),
+    getAll('hole_cards')
   ]);
 
   const me = players.find((p) => Number(p.id) === 1) || {
@@ -607,6 +608,11 @@ async function renderHomeTab(container) {
     default_tee: null,
     gender: ''
   };
+  const myAvgHandicap = computeMyAvgHandicap(rounds, holeCards, me);
+  const homeMyHandiValue =
+    me.handicap !== null && me.handicap !== undefined && me.handicap !== ''
+      ? me.handicap
+      : myAvgHandicap;
   const myRawName = getPlayerRawName(me);
   const isMyInfoMissing = !myRawName;
   const companions = sortPlayersAlphabetically(players.filter((p) => Number(p.id) !== 1));
@@ -718,7 +724,7 @@ async function renderHomeTab(container) {
                   ? `<span style="color:var(--danger); font-weight:700;">(정보입력)</span>`
                   : `(${escapeHtml(myRawName)})`
               }</label>
-              <input type="number" step="1" name="my_handi" value="${me.handicap ?? 0}" required
+              <input type="number" step="0.1" name="my_handi" value="${homeMyHandiValue}" required
                 style="width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px;" />
             </div>
             <div style="min-width:0;">
@@ -4620,7 +4626,7 @@ async function renderDriveSyncTab(container) {
         <form id="my-profile-form" style="display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap:8px; min-width:0;">
           <input type="text" name="player_name" id="my-player-name-input" value="${escapeHtml(getPlayerRawName(me))}" placeholder="내 이름 (예: 이훈제)" required
             style="width:100%; min-width:0; padding:9px 10px; border:1px solid var(--border); border-radius:8px;" />
-          <input type="number" step="1" name="handicap" value="${myAvgHandicap}" placeholder="평균 타수" required
+          <input type="number" step="0.1" name="handicap" value="${me?.handicap ?? myAvgHandicap}" placeholder="핸디캡 / 평균 타수" required
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px;" />
           <select name="default_tee" aria-label="출발 티박스"
             style="width:100%; min-width:0; padding:9px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
