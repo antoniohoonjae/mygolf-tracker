@@ -497,6 +497,8 @@ function syncSpotDraftStateFromCode(spotCode) {
 
 // 앱 부팅: 네비게이션/온라인복귀 리스너 바인딩 -> 티 마이그레이션 -> 일일 Pull -> 활성 라운드 복원
 export async function initApp() {
+  const headerElInit = document.getElementById('header-title');
+  if (headerElInit) headerElInit.textContent = `⛳ MyGolf Tracker v${APP_VERSION}`;
   const navButtons = document.querySelectorAll('.nav-btn');
   navButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
