@@ -1671,12 +1671,24 @@ async function renderRoundTab(container) {
           ${escapeHtml(round.round_date)} · ${stats.playedHoles}/${holeCards.length}홀
         </span>
         <button type="button" id="btn-toggle-round-status"
-          style="border:1px solid var(--border); background:${
-            Number(round.status) === 1 ? '#fef3c7' : '#e5e7eb'
+          style="border:1px solid ${
+            Number(round.status) === 1 && Boolean(round.completed_at)
+              ? '#93c5fd'
+              : 'var(--border)'
+          }; background:${
+            Number(round.status) === 1
+              ? (Boolean(round.completed_at) ? '#dbeafe' : '#fef3c7')
+              : '#e5e7eb'
           }; color:${
-            Number(round.status) === 1 ? '#b45309' : '#374151'
+            Number(round.status) === 1
+              ? (Boolean(round.completed_at) ? '#1d4ed8' : '#b45309')
+              : '#374151'
           }; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; cursor:pointer; flex-shrink:0;">
-          ${Number(round.status) === 1 ? '진행 중 (완료 처리)' : '완료됨 (재개)'}
+          ${
+            Number(round.status) === 1
+              ? (Boolean(round.completed_at) ? '수정 완료' : '진행 중 (완료 처리)')
+              : '완료됨 (재개)'
+          }
         </button>
       </div>
 
