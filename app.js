@@ -2550,6 +2550,7 @@ async function renderRoundTab(container) {
       round.completed_at = now.toISOString();
 
       await finalizeRoundTeeSettings(round, players);
+      await putRecord('rounds', round);
       await updateCompanionHandicapsOnRoundFinish(round, holeCards, players);
 
       const mePlayer = players.find((p) => Number(p.id) === 1);
@@ -2562,7 +2563,7 @@ async function renderRoundTab(container) {
         const curHc = Number(mePlayer.handicap ?? 0);
         if (suggestedHc > 0 && suggestedHc !== curHc) {
           const applyHc = confirm(
-            `현재 내 HC: ${curHc} → 평균 총점 기준 HC: ${suggestedHc}\n\n내 HC를 ${suggestedHc}로 반영하시겠습니까?`
+            `현재 내 HC: ${curHc} → 평균 총타수 기준 HC: ${suggestedHc}\n\n내 HC를 ${suggestedHc}로 반영하시겠습니까?`
           );
           if (applyHc) {
             mePlayer.handicap = suggestedHc;
