@@ -538,6 +538,9 @@ export async function initApp() {
     state.activeRoundId = rounds.sort((a, b) => b.id - a.id)[0].id;
   }
 
+  const headerEl = document.getElementById('header-title');
+  if (headerEl) headerEl.textContent = `⛳ MyGolf Tracker v${APP_VERSION}`;
+
   await renderCurrentTab();
 }
 
