@@ -2525,10 +2525,8 @@ async function renderRoundTab(container) {
         if (!proceed) return;
       }
 
-      // 완료 시간 기록 (HH:mm 및 ISO)
+      // 완료 시간 기록 (ISO)
       const now = new Date();
-      const pad = (n) => String(n).padStart(2, '0');
-      round.end_time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
       round.completed_at = now.toISOString();
 
       await finalizeRoundTeeSettings(round, players);
