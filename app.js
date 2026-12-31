@@ -2552,19 +2552,23 @@ async function renderRoundTab(container) {
       await finalizeRoundTeeSettings(round, players);
       await updateCompanionHandicapsOnRoundFinish(round, holeCards, players);
 
-      const roundTee = tees.find((t) => Number(t.id) === Number(round.tee_id));
-      const diffVal = calcDifferential(stats.totalScore, roundTee);
       const mePlayer = players.find((p) => Number(p.id) === 1);
-      if (mePlayer && diffVal != null) {
+      if (mePlayer && stats.playedHoles > 0) {
+        const [allRoundsForHc, allCardsForHc] = await Promise.all([
+          getAll('rounds'),
+          getAll('hole_cards')
+        ]);
+        const suggestedHc = computeMyAvgHandicap(allRoundsForHc, allCardsForHc, mePlayer);
         const curHc = Number(mePlayer.handicap ?? 0);
-        const suggestedHc = Math.round(((curHc + diffVal) / 2) * 10) / 10;
-        const applyHc = confirm(
-          `이번 라운드 Differential: ${diffVal.toFixed(1)}\n현재 내 HC: ${curHc} → 참고 평균 HC: ${suggestedHc}\n\n내 HC를 ${suggestedHc}로 반영하시겠습니까?`
-        );
-        if (applyHc) {
-          mePlayer.handicap = suggestedHc;
-          await putRecord('player_info', mePlayer);
-          showToast(`내 HC가 ${suggestedHc}로 업데이트되었습니다.`);
+        if (suggestedHc > 0 && suggestedHc !== curHc) {
+          const applyHc = confirm(
+            `현재 내 HC: ${curHc} → 평균 총점 기준 HC: ${suggestedHc}\n\n내 HC를 ${suggestedHc}로 반영하시겠습니까?`
+          );
+          if (applyHc) {
+            mePlayer.handicap = suggestedHc;
+            await putRecord('player_info', mePlayer);
+            showToast(`내 HC가 ${suggestedHc}로 업데이트되었습니다.`);
+          }
         }
       }
     }
