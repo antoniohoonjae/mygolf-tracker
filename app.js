@@ -1122,7 +1122,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
   )}</div>
         </div>
         <button type="button" id="btn-reopen-round" class="btn btn-outline" style="min-height:36px; padding:6px 10px; font-size:12px; flex-shrink:0;">
-          진행 중으로 전환
+          수정
         </button>
       </div>
 
@@ -1279,7 +1279,7 @@ async function renderCompletedRoundReport(container, round, holeCards, players, 
     round.status = 1;
     stampUpdatedAt(round);
     await putRecord('rounds', round);
-    showToast('라운딩을 진행 중 상태로 전환했습니다.');
+    showToast('라운딩 수정 모드로 전환했습니다.');
     await renderCurrentTab();
   });
 
